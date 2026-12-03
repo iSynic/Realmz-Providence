@@ -4,6 +4,39 @@ Notable changes to Providence. Each release on the
 [Releases](https://github.com/iSynic/Realmz-Providence/releases) page has the
 full notes and downloads.
 
+## 0.6.0-beta.6
+
+- Redesigned tool screens. Each tool family has one row of route tabs and
+  resizable sidebars that remember their width, and Providence opens on a
+  welcome screen with View Scenario, New, Open and Open Recent.
+- Safe Scenario Actions: in a project that targets Rebuilt Enhanced, write
+  scenario scripts visually or as code, with references to your scenario's
+  records checked as you write. Enhanced Timelines add these steps to Action
+  Points, XAPs and Simple and Complex Encounters, and Status Effects and record
+  Script Hooks extend spells, items and monsters. Packages that use them
+  publish as schema v8. Classic Compatible projects are unchanged.
+- Undo and Redo name the step they will undo, and ask before reverting a step
+  made by another editor or an earlier session.
+- When another editor changes a record you have open, an unedited record
+  refreshes in place; an edited one warns you and must be reopened before it
+  can apply.
+- Imported monsters keep their Classic hostile team, so two enemy teams that
+  fight each other in Classic still do in Rebuilt. Packages that need this
+  publish as schema v9, which requires Realmz Rebuilt 0.2.13 or later.
+- Imported scenarios keep monster rows that have no difficulty counterpart,
+  such as those in Araman's Ring and Dark Portal, so Rebuilt can install them.
+- Converter fixes from the public converter line: an imported Player Map
+  reference that cannot be shown is deferred instead of blocking readiness,
+  every imported Extra Action Point can be allocated, and random-region writes
+  to empty slots work in Rebuilt.
+- Change Action Point State (Code 13) targets are described and checked the way
+  Rebuilt runs them, and dungeon ranges are chosen by record number.
+- New monsters start hostile and one cell wide, as most shipped monsters are.
+- Set Rebuilt preview paths in Edit > Preferences.
+- Scenario-owned monster artwork and portraits preview in Assets.
+- A new project is no longer blocked by a stock door item it never uses.
+- Updated rusqlite, rmcp and rustix for published security advisories.
+
 ## 0.6.0-beta.5
 
 - Closing Providence while a file or folder dialog is still open, even one

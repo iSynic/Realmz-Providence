@@ -1,41 +1,44 @@
-# v0.6.0-beta.5 release notes
+# v0.6.0-beta.6 release notes
 
-Providence v0.6.0-beta.5 updates the native Godot/Rust scenario editor.
+Providence v0.6.0-beta.6 updates the native Godot/Rust scenario editor.
 The final web release remains available as v0.5.9 and on `legacy/tauri`.
 
-Changes since beta.4:
+Scenarios exported as schema v9 packages need Realmz Rebuilt 0.2.13 or later.
+Most imported Classic scenarios now export as v9, because they have monsters on
+more than one hostile team.
 
-- Unzip faster: the download is now about 75 files instead of nearly
-  3,500.
-- Close Providence while a file or folder dialog is still open, even one hidden
-  behind the editor window, without it hanging.
-- Start faster: workbench pages are built the first time you open them, so the
-  packaged editor opens in about 1.9 seconds instead of 4.6.
-- Interface scaling follows your display automatically, or keeps a size you
-  choose.
-- Read the offline Help that now ships with the editor.
-- Let MCP clients author in your open project through a shared native session,
-  attach to a project folder you grant them, and generate terrain.
-- Special Land fills in missing collision data from the reviewed Data Solids,
-  and paint collection actions no longer fail while another operation runs.
-- Imported scenarios publish as schema v7 packages that keep every complete
-  native record, including dormant and unplaced ones. Newly authored scenarios
-  and application libraries publish as schema v6.
-- Readiness reports item slots in shops and treasures that no program opens or
-  awards as one summary per file; shops and treasures a program does use still
-  list every broken slot.
-- Saving after an edit keeps everything that edit changed. A few edits (creating
-  a monster, editing its description, generating variants, repairing battle
-  monster references, updating a map cell and adding a quest label) could
-  previously leave related changes out of the save.
-- A rejected command is rolled back, a change the native host never confirmed
-  is reported as outcome-unknown, and a host that fails mid-request stops
-  without saving so you reopen from your last save.
-- Fixed a stray library folder created by empty launch arguments, and text that
-  had been garbled as Windows-1252.
-- In an imported scenario you can add the first record of a kind the original
-  scenario had no file for, such as its first player map or XAP. Export builds
-  that file the same way Classic export does and says so in the result.
+Changes since beta.5:
+
+- Work in redesigned tool screens: each tool family has one row of route tabs
+  and resizable sidebars that remember their width. Providence opens on a
+  welcome screen with View Scenario, New, Open and Open Recent.
+- Write Safe Scenario Actions in a project that targets Rebuilt Enhanced,
+  visually or as code, with references to your scenario's records checked as
+  you write. Enhanced Timelines add these steps to Action Points, XAPs and
+  Simple and Complex Encounters, and Status Effects and record Script Hooks
+  extend spells, items and monsters. Packages that use them publish as schema
+  v8. Classic Compatible projects are unchanged.
+- Undo and Redo name the step they will undo, and ask before reverting a step
+  made by another editor or an earlier session.
+- When another editor changes a record you have open, an unedited record
+  refreshes in place; an edited one warns you and must be reopened before it
+  can apply.
+- Imported monsters keep their Classic hostile team, so two enemy teams that
+  fight each other in Classic still do in Rebuilt. Packages that need this
+  publish as schema v9.
+- Imported scenarios keep monster rows that have no difficulty counterpart,
+  such as those in Araman's Ring and Dark Portal, so Rebuilt can install them.
+- Converter fixes from the public converter line: an imported Player Map
+  reference that cannot be shown is deferred instead of blocking readiness,
+  every imported Extra Action Point can be allocated, and random-region writes
+  to empty slots work in Rebuilt.
+- Change Action Point State (Code 13) targets are described and checked the way
+  Rebuilt runs them, and dungeon ranges are chosen by record number.
+- New monsters start hostile and one cell wide, as most shipped monsters are.
+- Set Rebuilt preview paths in **Edit > Preferences**.
+- Preview scenario-owned monster artwork and portraits in Assets.
+- A new project is no longer blocked by a stock door item it never uses.
+- rusqlite, rmcp and rustix are updated for published security advisories.
 
 Included native workflows:
 
@@ -45,6 +48,8 @@ Included native workflows:
   variants; library drag and drop and bulk variant generation.
 - Items, shops, treasure, spells, races, castes, strings, startup and media tools.
 - Actionable validation, retained-source preservation and reviewed repairs.
+- Safe Scenario Actions, Enhanced Timelines, Status Effects and Script Hooks
+  for Rebuilt Enhanced projects.
 - Classic folder/StuffIt export and compiled Rebuilt scenario packages.
 - Formatted Divinity Manual with the Red Dragon shortcut, and offline Help.
 

@@ -679,7 +679,7 @@ dependencies = [
 
 [[package]]
 name = "providence-application-library"
-version = "0.6.0-beta.5"
+version = "0.6.0-beta.6"
 dependencies = [
  "png",
  "providence-core",
@@ -693,7 +693,7 @@ dependencies = [
 
 [[package]]
 name = "providence-cli"
-version = "0.6.0-beta.5"
+version = "0.6.0-beta.6"
 dependencies = [
  "base64",
  "providence-core",
@@ -706,7 +706,7 @@ dependencies = [
 
 [[package]]
 name = "providence-core"
-version = "0.6.0-beta.5"
+version = "0.6.0-beta.6"
 dependencies = [
  "adler2",
  "crc32fast",
@@ -717,7 +717,7 @@ dependencies = [
 
 [[package]]
 name = "providence-mcp"
-version = "0.6.0-beta.5"
+version = "0.6.0-beta.6"
 dependencies = [
  "providence-core",
  "providence-session-client",
@@ -732,7 +732,7 @@ dependencies = [
 
 [[package]]
 name = "providence-native-adapter"
-version = "0.6.0-beta.5"
+version = "0.6.0-beta.6"
 dependencies = [
  "base64",
  "encoding_rs",
@@ -752,7 +752,7 @@ dependencies = [
 
 [[package]]
 name = "providence-publication"
-version = "0.6.0-beta.5"
+version = "0.6.0-beta.6"
 dependencies = [
  "rustix",
  "tempfile",
@@ -761,7 +761,7 @@ dependencies = [
 
 [[package]]
 name = "providence-rebuilt-package"
-version = "0.6.0-beta.5"
+version = "0.6.0-beta.6"
 dependencies = [
  "providence-core",
  "serde",
@@ -772,7 +772,7 @@ dependencies = [
 
 [[package]]
 name = "providence-rebuilt-preview"
-version = "0.6.0-beta.5"
+version = "0.6.0-beta.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -782,7 +782,7 @@ dependencies = [
 
 [[package]]
 name = "providence-session-client"
-version = "0.6.0-beta.5"
+version = "0.6.0-beta.6"
 dependencies = [
  "interprocess",
  "serde",
@@ -796,7 +796,7 @@ dependencies = [
 
 [[package]]
 name = "providence-storage"
-version = "0.6.0-beta.5"
+version = "0.6.0-beta.6"
 dependencies = [
  "flate2",
  "providence-core",
