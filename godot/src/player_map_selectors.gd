@@ -12,7 +12,8 @@ func initialize(view: ProvidencePlayerMapsEditor, resource: Window, map: Window)
 	view.get_node("%ChooseMarker").pressed.connect(func(): choose_resource("marker", view.get_node("%ChooseMarker")))
 	view.get_node("%ChoosePicture").pressed.connect(func(): choose_resource("picture", view.get_node("%ChoosePicture")))
 	view.get_node("%ChooseText").pressed.connect(func(): choose_resource("scrollingText", view.get_node("%ChooseText")))
-	view.get_node("%ChooseTarget").pressed.connect(choose_map)
+	view.get_node("%ChooseTarget").pressed.connect(choose_map.bind("land"))
+	view.get_node("%ChooseDungeonTarget").pressed.connect(choose_map.bind("dungeon"))
 	_resource.search_requested.connect(func(query: Dictionary, generation: int): _search("resource", query, generation))
 	_map.search_requested.connect(func(query: Dictionary, generation: int): _search("map", query, generation))
 	_resource.preview_requested.connect(_preview)
@@ -27,19 +28,22 @@ func cancel() -> void:
 	_pending.clear()
 
 
-func choose_resource(field: String, focus: Control) -> void:
+# reset_show: the author switched Source to Picture, so accepting a picture also sets Show 1.
+func choose_resource(field: String, focus: Control, reset_show := false) -> void:
 	if not _view.can_edit() or _view.controller == null: return
 	var current := int(_view.get_node("%MarkerIcon").value) if field == "marker" else int(_view.get_node("%PlayerMapPictureId").value) if field == "picture" else int(_view.get_node("%PlayerMapShow").value)
 	var token := _view.draft_token()
 	_resource.begin({"field": field, "currentValue": current, "label": field,
 		"destination": "Player Map %d · %s" % [int(token.record.nativeId), "Marker slot %d" % (int(token.slot) + 1) if field == "marker" else field],
-		"token": token, "allowNone": field == "marker", "picturePreview": field != "scrollingText", "requireAppearancePair": false}, focus)
+		"token": token, "resetShow": reset_show, "allowNone": field == "marker", "picturePreview": field != "scrollingText", "requireAppearancePair": false}, focus)
 
 
-func choose_map() -> void:
+# reset_source: the author switched Source to a crop, so accepting a map also sets Picture ID 0 and Show 1.
+func choose_map(level_type: String, reset_source := false) -> void:
 	if not _view.can_edit() or _view.controller == null: return
+	_view.get_node("%DisplayMode").select(1 if level_type == "dungeon" else 0)
 	_map.begin({"destination": "Player Map %d · Target map" % int(_view.current_player_map().nativeId),
-		"current": _view.target_identity(), "levelType": "dungeon" if _view.get_node("%PlayerMapDungeon").button_pressed else "land",
+		"current": _view.target_identity(), "levelType": level_type, "resetSource": reset_source,
 		"description": "Use this exact source map for this Player Map draft.", "token": _view.draft_token()}, _view.get_node("%ChooseTarget"))
 
 
@@ -87,17 +91,23 @@ func _accept_resource(choice: Dictionary, context: Dictionary) -> void:
 		_view.get_node("%MarkerIcon").value = value
 		_view.arm_marker_paint()
 		return
+	if context.get("resetShow", false): _view.get_node("%PlayerMapShow").value = 1
 	if value == int(context.currentValue): return
 	if context.field == "picture": _view.get_node("%PlayerMapPictureId").value = value
 	elif value < 0: _view.get_node("%PlayerMapShow").value = value
 
 
+# Kind, level and source values change only here, so a cancelled picker leaves the draft as it was.
 func _accept_map(identity: String, context: Dictionary) -> void:
-	if not _matches(context) or identity == _view.target_identity(): return
+	var reset := bool(context.get("resetSource", false))
+	if not _matches(context) or (identity == _view.target_identity() and not reset): return
 	var parts := identity.split(":")
 	if parts.size() != 2 or parts[0] != context.get("levelType", "land") or not parts[1].is_valid_int(): return
 	var index := int(parts[1])
 	if index < 0 or identity != "%s:%d" % [parts[0], index]: return
+	if reset:
+		_view.get_node("%PlayerMapPictureId").value = 0; _view.get_node("%PlayerMapShow").value = 1
+	_view.get_node("%PlayerMapDungeon").button_pressed = parts[0] == "dungeon"
 	_view.get_node("%PlayerMapLevel").value = index
 
 

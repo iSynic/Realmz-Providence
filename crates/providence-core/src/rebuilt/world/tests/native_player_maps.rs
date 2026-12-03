@@ -89,10 +89,12 @@ fn unsafe_imported_map_keeps_its_caller_without_a_fabricated_display_definition(
         raw_opcode: 29,
         target_native_id: 1,
     }];
-    assert!(matches!(
-        project_rebuilt_v3_world(&snapshot),
-        Err(RebuiltV3WorldError::MissingPlayerMap { native_id: 1, .. })
-    ));
+    assert!(
+        project_rebuilt_v3_world(&snapshot)
+            .unwrap()
+            .player_maps
+            .is_empty()
+    );
     let world = compile_imported_world(&snapshot, None, None)
         .unwrap()
         .document;

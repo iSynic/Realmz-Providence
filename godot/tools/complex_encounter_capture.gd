@@ -35,7 +35,7 @@ static func prepare(editor: Control, tree: SceneTree) -> void:
 		"manual": view.call("_open_manual")
 	for _frame in range(10): await tree.process_frame
 	if OS.get_environment("PROVIDENCE_CAPTURE_ACTION_STATE") == "results":
-		(view.get_node("EncounterDetailScroll") as ScrollContainer).scroll_vertical = 680
+		(view.get_node("%EncounterDetailScroll") as ScrollContainer).scroll_vertical = 680
 		for _frame in range(4): await tree.process_frame
 
 static func _summary(id: int, label: String) -> Dictionary:

@@ -37,7 +37,6 @@ def verify(root):
     contract = (root / 'crates/providence-session-client/src/capabilities/contract.rs').read_text(encoding='utf-8')
     references = set(re.findall(r'"(tools/[^"\n]+\.(?:py|ps1))"', contract))
     references.update(['support/mcp/README.md', 'support/mcp/client-config.example.json',
-                       'support/mcp/sdk/LICENSE-APACHE', 'support/mcp/sdk/provenance.json',
                        'tools/mcp_test_client.py', 'tools/mcp_rule_journey.py',
                        'tools/verify-mcp-collaboration.py', 'tools/prepare-mcp-application-library.py'])
     for relative in sorted(references):

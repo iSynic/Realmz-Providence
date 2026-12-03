@@ -189,6 +189,18 @@ fn validate_assets(
     Ok(())
 }
 
+/// Only v9 carries the exact side, on every Monster, and its boolean must still agree.
+fn classic_side_fits_schema(
+    schema_version: u8,
+    monster: &providence_core::rebuilt::RebuiltV3MonsterDefinition,
+) -> bool {
+    match (schema_version, monster.classic_traitor) {
+        (9, Some(side)) => monster.traitor == (side != 0),
+        (9, None) => false,
+        (_, side) => side.is_none(),
+    }
+}
+
 fn validate_monster_schema_ranges(
     schema_version: u8,
     content: &RebuiltV3ContentDocument,
@@ -202,14 +214,14 @@ fn validate_monster_schema_ranges(
     for monster in monsters {
         let invalid = match schema_version {
             3 => monster.magic_to_hit < 0 || monster.random_weapon_table > 10,
-            4..=7 => monster.random_weapon_table > 32_768,
+            4..=9 => monster.random_weapon_table > 32_768,
             _ => true,
-        };
+        } || !classic_side_fits_schema(schema_version, monster);
         if invalid {
             return Err(RebuiltV3ArchiveError::InvalidDocument {
                 path: "content.json".into(),
                 reason: format!(
-                    "monster '{}' contains a numeric value outside schema v{schema_version}",
+                    "monster '{}' contains a value outside schema v{schema_version}",
                     monster.id.0
                 ),
             });

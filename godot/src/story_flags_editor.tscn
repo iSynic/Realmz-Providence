@@ -1,89 +1,158 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 [ext_resource path="res://src/quest_editor.gd" type="Script" id="1"]
 [ext_resource path="res://src/quest_role_panel.tscn" type="PackedScene" id="2"]
 [ext_resource path="res://src/discovery_theme.tres" type="Theme" id="3"]
-[ext_resource path="res://theme/authoring_heading.tres" type="Font" id="4"]
-[ext_resource path="res://src/script_route_navigation.tscn" type="PackedScene" id="5"]
+[ext_resource path="res://src/story_scripts_type.tres" type="Theme" id="4"]
+[ext_resource path="res://src/width_cap_container.gd" type="Script" id="5"]
 [node name="Quests" type="HSplitContainer"]
-custom_minimum_size = Vector2(900, 0)
+custom_minimum_size = Vector2(820, 0)
 size_flags_horizontal = 3
 size_flags_vertical = 3
-split_offset = 280
+split_offset = 300
 script = ExtResource("1")
 theme = ExtResource("3")
-[node name="QuestBrowser" type="VBoxContainer" parent="."]
-custom_minimum_size = Vector2(280, 0)
-[node name="QuestHeader" type="Label" parent="QuestBrowser"]
-theme_type_variation = &"QuestTitle"
-text = "QUESTS"
-[node name="ContextRoutes" parent="QuestBrowser" instance=ExtResource("5")]
-active_route = "scripts.quests"
-[node name="QuestSearch" type="LineEdit" parent="QuestBrowser"]
-placeholder_text = "Filter quest ID, name or note…"
-[node name="QuestFilters" type="HBoxContainer" parent="QuestBrowser"]
-[node name="All" type="Button" parent="QuestBrowser/QuestFilters"]
+[node name="QuestBrowserPanel" type="PanelContainer" parent="."]
+custom_minimum_size = Vector2(240, 0)
+theme = ExtResource("4")
+metadata/max_width = 560.0
+[node name="Margin" type="MarginContainer" parent="QuestBrowserPanel"]
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+[node name="QuestBrowser" type="VBoxContainer" parent="QuestBrowserPanel/Margin"]
+theme_override_constants/separation = 8
+[node name="QuestHeader" type="Label" parent="QuestBrowserPanel/Margin/QuestBrowser"]
+theme = ExtResource("4")
+theme_type_variation = &"ScriptTitle"
+text = "Quests"
+[node name="QuestSearch" type="LineEdit" parent="QuestBrowserPanel/Margin/QuestBrowser"]
+custom_minimum_size = Vector2(0, 30)
+placeholder_text = "Search quests…"
+tooltip_text = "Search by number, name or author note."
+[node name="QuestFilters" type="HFlowContainer" parent="QuestBrowserPanel/Margin/QuestBrowser"]
+theme_override_constants/h_separation = 4
+[node name="All" type="Button" parent="QuestBrowserPanel/Margin/QuestBrowser/QuestFilters"]
+toggle_mode = true
+theme_override_font_sizes/font_size = 12
 text = "All"
-[node name="Used" type="Button" parent="QuestBrowser/QuestFilters"]
+[node name="Named" type="Button" parent="QuestBrowserPanel/Margin/QuestBrowser/QuestFilters"]
+toggle_mode = true
+theme_override_font_sizes/font_size = 12
+text = "Named"
+[node name="Unlabeled" type="Button" parent="QuestBrowserPanel/Margin/QuestBrowser/QuestFilters"]
+toggle_mode = true
+theme_override_font_sizes/font_size = 12
+text = "Unnamed"
+[node name="Used" type="Button" parent="QuestBrowserPanel/Margin/QuestBrowser/QuestFilters"]
+toggle_mode = true
+theme_override_font_sizes/font_size = 12
 text = "Used"
-[node name="Unlabeled" type="Button" parent="QuestBrowser/QuestFilters"]
-text = "Unlabeled"
-[node name="QuestCollection" type="Tree" parent="QuestBrowser"]
+[node name="QuestCollection" type="Tree" parent="QuestBrowserPanel/Margin/QuestBrowser"]
 size_flags_vertical = 3
+theme_override_constants/v_separation = 0
 hide_root = true
-[node name="BrowserStatus" type="Label" parent="QuestBrowser"]
+[node name="BrowserStatus" type="Label" parent="QuestBrowserPanel/Margin/QuestBrowser"]
+theme_override_font_sizes/font_size = 12
 text = "126 Classic quest flags"
-[node name="QuestDetail" type="VBoxContainer" parent="."]
-custom_minimum_size = Vector2(560, 0)
+[node name="QuestDetailPanel" type="PanelContainer" parent="."]
+custom_minimum_size = Vector2(520, 0)
+theme = ExtResource("4")
 size_flags_horizontal = 3
 size_flags_vertical = 3
+[node name="Margin" type="MarginContainer" parent="QuestDetailPanel"]
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+[node name="QuestDetail" type="VBoxContainer" parent="QuestDetailPanel/Margin"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+[node name="Header" type="HBoxContainer" parent="QuestDetailPanel/Margin/QuestDetail"]
 theme_override_constants/separation = 8
-[node name="QuestIdentity" type="Label" parent="QuestDetail"]
-theme_type_variation = &"QuestTitle"
+[node name="QuestIdentity" type="Label" parent="QuestDetailPanel/Margin/QuestDetail/Header"]
+size_flags_horizontal = 3
+theme = ExtResource("4")
+theme_type_variation = &"ScriptTitle"
 text = "Select a Quest"
-[node name="Summary" type="Label" parent="QuestDetail"]
+clip_text = true
+text_overrun_behavior = 3
+[node name="ViewFlow" type="Button" parent="QuestDetailPanel/Margin/QuestDetail/Header"]
+custom_minimum_size = Vector2(0, 30)
+text = "View Flow…"
+[node name="DeleteLabel" type="Button" parent="QuestDetailPanel/Margin/QuestDetail/Header"]
+custom_minimum_size = Vector2(0, 30)
+disabled = true
+text = "Remove name…"
+[node name="Summary" type="Label" parent="QuestDetailPanel/Margin/QuestDetail"]
 visible = false
 text = ""
-[node name="Metadata" type="HBoxContainer" parent="QuestDetail"]
+[node name="Metadata" type="HBoxContainer" parent="QuestDetailPanel/Margin/QuestDetail"]
 theme_override_constants/separation = 18
-[node name="Name" type="VBoxContainer" parent="QuestDetail/Metadata"]
-custom_minimum_size = Vector2(330, 0)
-size_flags_horizontal = 3
-[node name="FlagLabelCaption" type="Label" parent="QuestDetail/Metadata/Name"]
+[node name="Name" type="VBoxContainer" parent="QuestDetailPanel/Margin/QuestDetail/Metadata"]
+custom_minimum_size = Vector2(320, 0)
+theme_override_constants/separation = 4
+[node name="FlagLabelCaption" type="Label" parent="QuestDetailPanel/Margin/QuestDetail/Metadata/Name"]
+theme = ExtResource("4")
+theme_type_variation = &"ScriptSection"
 text = "QUEST NAME"
-[node name="QuestLabel" type="LineEdit" parent="QuestDetail/Metadata/Name"]
+[node name="QuestLabel" type="LineEdit" parent="QuestDetailPanel/Margin/QuestDetail/Metadata/Name"]
+custom_minimum_size = Vector2(0, 30)
 placeholder_text = "Quest name"
-[node name="Note" type="VBoxContainer" parent="QuestDetail/Metadata"]
-size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.6
-[node name="FlagNotesCaption" type="Label" parent="QuestDetail/Metadata/Note"]
+[node name="DisabledReason" type="Label" parent="QuestDetailPanel/Margin/QuestDetail/Metadata/Name"]
+theme_override_font_sizes/font_size = 12
+autowrap_mode = 3
+text = "Removing a name does not reset its quest value."
+[node name="Note" type="VBoxContainer" parent="QuestDetailPanel/Margin/QuestDetail/Metadata"]
+custom_minimum_size = Vector2(480, 0)
+theme_override_constants/separation = 4
+[node name="FlagNotesCaption" type="Label" parent="QuestDetailPanel/Margin/QuestDetail/Metadata/Note"]
+theme = ExtResource("4")
+theme_type_variation = &"ScriptSection"
 text = "AUTHOR NOTE"
-[node name="ContextNotes" type="TextEdit" parent="QuestDetail/Metadata/Note"]
-custom_minimum_size = Vector2(0, 76)
-placeholder_text = "Multiline author context"
-[node name="QuestActions" type="HBoxContainer" parent="QuestDetail"]
-[node name="ApplyLabel" type="Button" parent="QuestDetail/QuestActions"]
-disabled = true
-text = "Apply label"
-[node name="DiscardLabel" type="Button" parent="QuestDetail/QuestActions"]
-text = "Discard"
-[node name="DeleteLabel" type="Button" parent="QuestDetail/QuestActions"]
-disabled = true
-text = "Remove label…"
-[node name="ViewFlow" type="Button" parent="QuestDetail/QuestActions"]
-text = "View Flow…"
-
-[node name="DisabledReason" type="Label" parent="QuestDetail"]
-autowrap_mode = 2
-text = "Labels and notes describe intent. Removing a label does not clear the gameplay flag."
-[node name="Roles" type="HBoxContainer" parent="QuestDetail"]
+[node name="ContextNotes" type="TextEdit" parent="QuestDetailPanel/Margin/QuestDetail/Metadata/Note"]
+custom_minimum_size = Vector2(0, 88)
+theme = ExtResource("4")
+placeholder_text = "What this quest tracks, for other authors"
+wrap_mode = 1
+autowrap_mode = 3
+[node name="UsesHeading" type="Label" parent="QuestDetailPanel/Margin/QuestDetail"]
+theme = ExtResource("4")
+theme_type_variation = &"ScriptSection"
+text = "WHERE THIS QUEST IS USED"
+[node name="EnhancedUsesNote" type="Label" parent="QuestDetailPanel/Margin/QuestDetail"]
+visible = false
+theme_override_colors/font_color = Color(1, 0.827451, 0.478431, 1)
+theme_override_font_sizes/font_size = 12
+autowrap_mode = 3
+text = "Scenario Action uses are not counted yet. This list shows Classic script steps only, so a quest a Scenario Action reads or sets may look unused."
+[node name="RolesWidth" type="Container" parent="QuestDetailPanel/Margin/QuestDetail"]
+layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 18
-[node name="Checks" parent="QuestDetail/Roles" instance=ExtResource("2")]
+script = ExtResource("5")
+[node name="Roles" type="VBoxContainer" parent="QuestDetailPanel/Margin/QuestDetail/RolesWidth"]
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+[node name="Checks" parent="QuestDetailPanel/Margin/QuestDetail/RolesWidth/Roles" instance=ExtResource("2")]
 role = "checks"
-[node name="Changes" parent="QuestDetail/Roles" instance=ExtResource("2")]
+[node name="Changes" parent="QuestDetailPanel/Margin/QuestDetail/RolesWidth/Roles" instance=ExtResource("2")]
 role = "changes"
+[node name="QuestActions" type="HBoxContainer" parent="QuestDetailPanel/Margin/QuestDetail"]
+theme_override_constants/separation = 8
+[node name="DraftState" type="Label" parent="QuestDetailPanel/Margin/QuestDetail/QuestActions"]
+size_flags_horizontal = 3
+size_flags_vertical = 4
+text = "No unapplied changes"
+[node name="DiscardLabel" type="Button" parent="QuestDetailPanel/Margin/QuestDetail/QuestActions"]
+custom_minimum_size = Vector2(0, 30)
+text = "Revert"
+[node name="ApplyLabel" type="Button" parent="QuestDetailPanel/Margin/QuestDetail/QuestActions"]
+custom_minimum_size = Vector2(0, 30)
+disabled = true
+text = "Apply quest"
 [node name="RemoveConfirmation" type="ConfirmationDialog" parent="."]
-title = "Remove Quest label"
+title = "Remove quest name"
 dialog_text = "Remove this name and author note? The gameplay flag remains unchanged."
 
-[connection signal="pressed" from="QuestDetail/QuestActions/ViewFlow" to="." method="emit_signal" binds= ["discovery_requested", "flow"]]
+[connection signal="pressed" from="QuestDetailPanel/Margin/QuestDetail/Header/ViewFlow" to="." method="emit_signal" binds= ["discovery_requested", "flow"]]

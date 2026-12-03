@@ -1,11 +1,48 @@
+use super::super::runtime_ids::resolve_enhanced_timeline_program_id;
 use super::super::scenario::source_resolved_runtime_noop_opcode;
 use super::action_dependencies::dependency_extra_code_opcode;
 use super::{
     ReachabilityBuilder, RebuiltV3ReachabilityRelation, RebuiltV3ReachabilityTarget, StableId,
     xap_program,
 };
+use crate::model::EnhancedTimelineStep;
+use crate::safe_script::{ContentNameIndex, collect_safe_action_battle_ids};
+
 impl ReachabilityBuilder<'_> {
     pub(super) fn visit_program(&mut self, id: &StableId) {
+        if let Some(timeline) = self.snapshot.enhanced_timelines.iter().find(|timeline| {
+            resolve_enhanced_timeline_program_id(self.snapshot, &timeline.owner_id).as_ref()
+                == Some(id)
+        }) {
+            let content_index = ContentNameIndex::from_snapshot(self.snapshot);
+            for (index, step) in timeline.steps.iter().enumerate() {
+                match step {
+                    EnhancedTimelineStep::Classic { action } => {
+                        self.visit_action(id, &format!("enhanced[{index}]"), action);
+                    }
+                    EnhancedTimelineStep::CallScenarioAction {
+                        action_id,
+                        arguments,
+                        ..
+                    } => {
+                        for battle_id in collect_safe_action_battle_ids(
+                            self.snapshot,
+                            action_id,
+                            arguments,
+                            &content_index,
+                        ) {
+                            self.reference(
+                                id.clone(),
+                                format!("enhanced[{index}].action({})", action_id.0),
+                                RebuiltV3ReachabilityRelation::StartsBattle,
+                                RebuiltV3ReachabilityTarget::Battle(battle_id),
+                            );
+                        }
+                    }
+                }
+            }
+            return;
+        }
         let Some(source) = self.catalog.programs.get(id).copied() else {
             return;
         };

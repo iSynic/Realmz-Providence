@@ -55,7 +55,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Specific/Body/References/SpecificRaceField"]
 layout_mode = 2
-text = "SPECIFIC RACE"
+text = "Specific race"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="Row" type="HBoxContainer" parent="Specific/Body/References/SpecificRaceField"]
@@ -78,7 +78,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Specific/Body/References/SpecificCasteField"]
 layout_mode = 2
-text = "SPECIFIC CASTE"
+text = "Specific caste"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="Row" type="HBoxContainer" parent="Specific/Body/References/SpecificCasteField"]

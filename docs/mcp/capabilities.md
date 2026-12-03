@@ -10,7 +10,7 @@ a check to run; it does not claim a current passing receipt or runtime behavior.
 Read `providence://authoring/capabilities` for the complete machine-readable input
 schemas, mutation flags, prerequisites, ownership and verification scope.
 
-Success output schemas are advertised for 1 of 258 registered routes.
+Success output schemas are advertised for 1 of 282 registered routes.
 This count excludes lifecycle controls and does not measure author-task completion.
 
 ## application-media-discovery
@@ -321,6 +321,7 @@ Allocate identities; retain difficulty-set identity and native text limits.
 
 | Tool | Native command | Effect / history | Output schema | Defined MCP regression |
 |---|---|---|---|---|
+| `providence_record_changes_since` | `record.changes-since` | read-only; no Undo entry | pending | route-certification-pending |
 | `providence_record_list` | `record.list` | read-only; no Undo entry | pending | route-certification-pending |
 | `providence_record_open` | `record.open` | read-only; no Undo entry | pending | route-certification-pending |
 
@@ -430,6 +431,46 @@ Native ownership: `crates/providence-native-adapter/src/random_regions.rs`.
 
 Native slots 0–19, exclusive edges and reference checks; imported untouched residue remains source-owned.
 
+## rebuilt-enhanced-scripting
+
+| Tool | Native command | Effect / history | Output schema | Defined MCP regression |
+|---|---|---|---|---|
+| `providence_authoring_target_get` | `authoring-target.get` | read-only; no Undo entry | pending | route-certification-pending |
+| `providence_authoring_target_set` | `authoring-target.set` | project; one shared Undo entry per committed change set | pending | route-certification-pending |
+| `providence_enhanced_timeline_clear` | `enhanced-timeline.clear` | project; one shared Undo entry per committed change set | pending | route-certification-pending |
+| `providence_enhanced_timeline_counts` | `enhanced-timeline.counts` | read-only; no Undo entry | pending | route-certification-pending |
+| `providence_enhanced_timeline_open` | `enhanced-timeline.open` | read-only; no Undo entry | pending | route-certification-pending |
+| `providence_enhanced_timeline_upsert` | `enhanced-timeline.upsert` | project; one shared Undo entry per committed change set | pending | route-certification-pending |
+| `providence_scenario_action_apply_code` | `scenario-action.apply-code` | project; one shared Undo entry per committed change set | pending | route-certification-pending |
+| `providence_scenario_action_apply_outline` | `scenario-action.apply-outline` | project; one shared Undo entry per committed change set | pending | route-certification-pending |
+| `providence_scenario_action_delete` | `scenario-action.delete` | project; one shared Undo entry per committed change set | pending | route-certification-pending |
+| `providence_scenario_action_host_catalog` | `scenario-action.host-catalog` | read-only; no Undo entry | pending | route-certification-pending |
+| `providence_scenario_action_list` | `scenario-action.list` | read-only; no Undo entry | pending | route-certification-pending |
+| `providence_scenario_action_open` | `scenario-action.open` | read-only; no Undo entry | pending | route-certification-pending |
+| `providence_state_variable_delete` | `state-variable.delete` | project; one shared Undo entry per committed change set | pending | route-certification-pending |
+| `providence_state_variable_list` | `state-variable.list` | read-only; no Undo entry | pending | route-certification-pending |
+| `providence_state_variable_upsert` | `state-variable.upsert` | project; one shared Undo entry per committed change set | pending | route-certification-pending |
+
+Native ownership: `crates/providence-native-adapter/src/session_routes/safe_actions.rs`.
+
+Rebuilt Enhanced authoring target for mutations; Safe DSL typechecking, transitive yield-class safety, and exact stable content references.
+
+## rebuilt-phase3-domains
+
+| Tool | Native command | Effect / history | Output schema | Defined MCP regression |
+|---|---|---|---|---|
+| `providence_script_hooks_get` | `script-hooks.get` | read-only; no Undo entry | pending | route-certification-pending |
+| `providence_script_hooks_set` | `script-hooks.set` | project; one shared Undo entry per committed change set | pending | route-certification-pending |
+| `providence_status_effect_check_draft` | `status-effect.check-draft` | read-only; no Undo entry | pending | route-certification-pending |
+| `providence_status_effect_delete` | `status-effect.delete` | project; one shared Undo entry per committed change set | pending | route-certification-pending |
+| `providence_status_effect_list` | `status-effect.list` | read-only; no Undo entry | pending | route-certification-pending |
+| `providence_status_effect_open` | `status-effect.open` | read-only; no Undo entry | pending | route-certification-pending |
+| `providence_status_effect_upsert` | `status-effect.upsert` | project; one shared Undo entry per committed change set | pending | route-certification-pending |
+
+Native ownership: `crates/providence-native-adapter/src/session_routes/status_effects.rs`.
+
+Rebuilt Enhanced authoring target for mutations; Phase 3 StatusEffect/Form definitions and Spell/Item/Monster hook bindings with static sync-yield enforcement.
+
 ## reusable-scripts
 
 | Tool | Native command | Effect / history | Output schema | Defined MCP regression |
@@ -437,6 +478,7 @@ Native slots 0–19, exclusive edges and reference checks; imported untouched re
 | `providence_extra_action_point_apply_draft` | `extra-action-point.apply-draft` | project; one shared Undo entry per committed change set | pending | route-certification-pending |
 | `providence_extra_action_point_create` | `extra-action-point.create` | project; one shared Undo entry per committed change set | pending | process-regression-defined |
 | `providence_extra_action_point_delete` | `extra-action-point.delete` | project; one shared Undo entry per committed change set | pending | route-certification-pending |
+| `providence_extra_action_point_discard_unused` | `extra-action-point.discard-unused` | project; one shared Undo entry per committed change set | pending | route-certification-pending |
 | `providence_extra_action_point_duplicate` | `extra-action-point.duplicate` | project; one shared Undo entry per committed change set | pending | route-certification-pending |
 | `providence_extra_action_point_list` | `extra-action-point.list` | read-only; no Undo entry | pending | route-certification-pending |
 | `providence_extra_action_point_open` | `extra-action-point.open` | read-only; no Undo entry | pending | route-certification-pending |

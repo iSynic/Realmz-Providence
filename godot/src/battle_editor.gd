@@ -1,5 +1,5 @@
 class_name ProvidenceBattleEditor
-extends HBoxContainer
+extends HSplitContainer
 
 signal document_applied(result: Dictionary)
 signal commit_requested
@@ -39,6 +39,7 @@ var _set_id := 0
 var _offset := 0
 var _palette_offset := 0
 var _total := 0
+var _catalog_total := -1
 var _palette_total := 0
 var _applied: Dictionary = {}
 var _guard_action: Callable
@@ -88,14 +89,12 @@ func _bind_record_controls() -> void:
 	%BattleRecordList.item_selected.connect(func(index): record_requested.emit(int(%BattleRecordList.get_item_metadata(index))))
 	for pair in [[%NewBattle, "new"], [%CopyBattle, "copy"], [%ClearBattle, "clear"]]:
 		pair[0].pressed.connect(func(): operation_requested.emit(pair[1]))
+	%CreateFirstBattle.pressed.connect(func(): operation_requested.emit("new"))
 	%UsedBy.pressed.connect(used_by_requested.emit)
 	%Preview.pressed.connect(func(): guard_navigation(preview_requested.emit))
 	%Apply.pressed.connect(commit_requested.emit)
 	%Discard.pressed.connect(discard_draft)
 	%Recovery.pressed.connect(recovery_requested.emit)
-	%BattleTab.pressed.connect(func(): %BattleTab.set_pressed_no_signal(true))
-	%MonsterTab.pressed.connect(func(): route_requested.emit("combat.monsters"))
-	%LibraryTab.pressed.connect(func(): route_requested.emit("combat.scrapbook"))
 
 
 func _bind_palette_controls() -> void:
@@ -122,6 +121,12 @@ func _bind_palette_controls() -> void:
 		monster_open_requested.emit(_brush, _set_id))
 	%OpenPaletteMonster.pressed.connect(func(): monster_open_requested.emit(_brush, _set_id))
 	%ForceFriends.toggled.connect(func(_value): _render_draft())
+	%Body.resized.connect(_fit_palette_width)
+
+
+# Wide windows give their spare width to the palette (four 96 px tiles) rather than the grid margins.
+func _fit_palette_width() -> void:
+	%PalettePanel.custom_minimum_size.x = 420.0 if %Body.size.x >= 2000.0 else 320.0
 
 
 func _bind_grid_controls() -> void:
@@ -169,13 +174,28 @@ func set_inventory(result: Dictionary) -> void:
 	_total = int(result.total)
 	%BattleRecordList.clear()
 	for row in _summaries:
-		%BattleRecordList.add_item("%03d  Battle %d" % [int(row.nativeId), int(row.nativeId)])
+		var placed := int(row.get("placedMonsters", 0))
+		var problems := int(row.get("problems", 0))
+		%BattleRecordList.add_item("Battle %03d · %d monster%s%s" % [int(row.nativeId), placed, "" if placed == 1 else "s", " · %d problem%s" % [problems, "" if problems == 1 else "s"] if problems > 0 else ""])
 		%BattleRecordList.set_item_metadata(%BattleRecordList.item_count - 1, int(row.nativeId))
-		if int(row.nativeId) == current_selection():
-			%BattleRecordList.select(%BattleRecordList.item_count - 1)
-	%BattleRecordStatus.text = "%d records · %d matching" % [int(result.get("catalogTotal", _total)), _total]
+	_highlight_open_record()
+	_catalog_total = int(result.get("catalogTotal", _total))
+	%BattleHeading.text = "BATTLES (%d)" % _catalog_total
+	_sync_empty_state()
+	%BattleRecordStatus.text = "%d matching · scroll to browse" % _total
+	%BattleRecordStatus.visible = _total > 24
 	%Page.text = "%d entries · scroll to browse" % _total
 	%Previous.hide(); %Next.hide()
+
+
+# With no battles at all the author page gives way to one create-first card, until a new
+# Battle draft exists to author.
+func _sync_empty_state() -> void:
+	var empty := _catalog_total == 0 and not draft.creation
+	%BattleEmptyState.visible = empty
+	$AuthorPage/Author.visible = not empty
+	%BattleSearch.visible = _catalog_total != 0
+	%BattleRecordList.visible = _catalog_total != 0
 
 
 func set_monsters(rows: Array, reset := false) -> void:
@@ -192,6 +212,7 @@ func set_palette(result: Dictionary) -> void:
 	_palette_total = int(page.get("total", 0))
 	set_monsters(_palette_rows)
 	%MonsterPalette.render_page(_palette_rows, _brush, ["Normal", "Monster", "Mega"][[0, 1, -1].find(_set_id)])
+	%PaletteHeading.text = "SCENARIO MONSTERS (%d)" % int(page.get("placeableTotal", 0))
 	%PaletteStatus.text = "%d matching · %d placeable" % [_palette_total, int(page.get("placeableTotal", 0))]
 	%PaletteEmpty.visible = _palette_total == 0
 	%PaletteEmpty.text = "No matches. Clear the search or show unavailable entries." if int(page.get("placeableTotal", 0)) > 0 else "Create or transfer a scenario Monster in Monsters or Monster Library."
@@ -351,9 +372,11 @@ func _render_draft() -> void:
 	if not is_node_ready():
 		return
 	_binding = true
+	_sync_empty_state()
 	var empty := draft.record.is_empty()
 	var locked := _locked or _recovery or empty
-	%BattleIdentity.text = "No Battle selected" if empty else "Battle %d · %s" % [current_selection(), ("Apply result unknown" if _write_submitted else "Connection lost") if _recovery else ("Unapplied draft" if draft.has_changes() else "Saved")]
+	%BattleIdentity.text = "No Battle selected" if empty else "Battle %03d" % current_selection()
+	_highlight_open_record()
 	%Distance.editable = not locked
 	var distance_text := "" if empty else str(draft.record.get("distance", ""))
 	if not empty and draft.record.get("distance") is float and draft.record.distance == floor(draft.record.distance):
@@ -364,6 +387,7 @@ func _render_draft() -> void:
 		pair[0].set_value(0 if empty else int(draft.record.get(pair[1], 0)), _reference_rows.get(pair[1], {}))
 		pair[0].set_locked(locked)
 	%NewBattle.disabled = _locked or _recovery
+	%CreateFirstBattle.disabled = %NewBattle.disabled
 	for control in [%CopyBattle, %ClearBattle, %UsedBy, %Preview]: control.disabled = locked or draft.creation
 	%MonsterSet.disabled = _locked or _recovery
 	%PaintTool.disabled = locked or not _brush_available()
@@ -371,17 +395,24 @@ func _render_draft() -> void:
 	%BattleCanvas.locked = locked or (%BattleCanvas.mode == "paint" and %PaintTool.disabled)
 	%BattleCanvas.bind(draft.record.get("grid", []), _monster_rows)
 	var count: int = draft.record.get("grid", []).filter(func(value): return int(value) != 0).size()
-	%OccupantCount.text = "%d / 100 occupants" % count
+	%OccupantCount.text = "%d monster%s placed (max 100)" % [count, "" if count == 1 else "s"]
 	%Recovery.visible = _recovery
 	%Discard.disabled = _locked or _recovery or not draft.has_changes()
 	%Apply.disabled = locked or not draft.has_changes() or not draft.issue().is_empty()
-	%DraftStatus.text = (("Apply result unknown" if _write_submitted else "Connection lost") + " · editing and history locked · awaiting status check") if _recovery else (draft.issue() if not draft.issue().is_empty() else ("Unapplied changes" if draft.has_changes() else "Saved"))
+	%DraftStatus.text = (("Apply result unknown" if _write_submitted else "Connection lost") + " · editing and history locked · awaiting status check") if _recovery else (draft.issue() if not draft.issue().is_empty() else ("● Unapplied changes" if draft.has_changes() else "No unapplied changes"))
 	if _checking:
 		%DraftStatus.text = "Checking original result · editing and history locked · Apply will not be repeated"
 	elif _locked and not _recovery and not _loading_label.is_empty():
 		%DraftStatus.text = _loading_label
 	_binding = false
 	_render_inspector()
+
+
+# The sidebar row of the open Battle stays selected, whichever of the list or the document loaded first.
+func _highlight_open_record() -> void:
+	%BattleRecordList.deselect_all()
+	for index in %BattleRecordList.item_count:
+		if int(%BattleRecordList.get_item_metadata(index)) == current_selection(): %BattleRecordList.select(index)
 
 
 func _selected_value() -> int:
@@ -394,8 +425,10 @@ func _render_inspector() -> void:
 	var value := _selected_value()
 	var row: Dictionary = _monster_rows.get(absi(value), {})
 	var record: Dictionary = row.get("monster", {}) if row.get("monster") is Dictionary else {}
-	%PlacementIdentity.text = "No occupant selected" if slot < 0 else "ANCHOR CELL (%d, %d)" % [slot / 13, slot % 13]
-	%PlacementValue.text = "Empty cell" if value == 0 else "%s · %d" % [str(row.get("label", "Missing Monster")), absi(value)]
+	# An empty or unselected cell shows one sentence, not empty occupant controls.
+	for control in [%PictureFrame, %MonsterFacts, %CellActions, %OpenSelectedMonster]: control.visible = value != 0
+	%PlacementIdentity.text = "No cell selected" if slot < 0 else "Cell %d, %d · %s" % [slot / 13, slot % 13, "empty" if value == 0 else "anchor"]
+	%PlacementValue.text = ("Paint with the brush, or select an occupied cell to replace, move or clear it." if value == 0 else "%s · Monster %d" % [str(row.get("label", "Missing Monster")), absi(value)])
 	%PlacementState.text = "" if value == 0 else ("Force Friend" if value < 0 else "Hostile") + " · " + ["Normal", "Monster", "Mega"][[0, 1, -1].find(_set_id)]
 	if value != 0:
 		var footprint: Vector2i = %BattleCanvas.footprint(value)
@@ -421,8 +454,9 @@ func current_battle() -> Dictionary: return _applied.get("battle", {}).duplicate
 func has_unapplied_changes() -> bool: return draft.has_changes() or _recovery
 func authoring_generation() -> Vector2i: return Vector2i(_session_generation, draft.generation)
 func command_state(_command_id: String) -> String: return "working"
-func workbench_title() -> String: return "Combat / Battles"
+func workbench_title() -> String: return "  COMBAT  /  BATTLE EDITOR"
 func apply_label() -> String: return "Apply Battle"
+func owns_apply_action() -> bool: return true
 func draft_error() -> Dictionary:
 	var problem := "Check the original Apply result." if _recovery else draft.issue()
 	return {} if problem.is_empty() else {"ok": false, "error": problem, "control": %Recovery if _recovery else %Distance}

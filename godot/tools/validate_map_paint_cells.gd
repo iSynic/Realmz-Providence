@@ -36,7 +36,7 @@ func _run() -> void:
 
 func _open_cell(shell,x: int,y: int) -> void:
 	shell._workbenches.land.select_cell(x,y); await _settle(shell)
-	shell._workbenches.land.get_node("PaintSelectionContext/CellDetails").pressed.emit(); await _settle(shell)
+	shell._map_inspector.get_node("%CellBehavior").pressed.emit(); await _settle(shell)
 
 
 func _cell_edit(shell) -> void:
@@ -47,7 +47,7 @@ func _cell_edit(shell) -> void:
 	await controller.review()
 	_check(window.review_is_current() and _tiles(shell)[273] == before and shell._session_view.revision == revision,"Secret preview wrote early")
 	window.get_node("%DiscardCellBehavior").pressed.emit(); window.cancel(); await _frames(2)
-	_check(not window.visible and shell._workbenches.land.get_node("PaintSelectionContext/CellDetails").has_focus() and _tiles(shell)[273] == before,"Cell Cancel changed terrain or lost focus")
+	_check(not window.visible and shell._map_inspector.get_node("%CellBehavior").has_focus() and _tiles(shell)[273] == before,"Cell Cancel changed terrain or lost focus")
 	await controller.open(); window.get_node("%SecretState").select(1); window.get_node("%SecretState").item_selected.emit(1)
 	await controller.review(); await controller.apply_review(); await _settle(shell)
 	_check(_tiles(shell)[273] == (0x6000|3112) and shell._session_view.revision == revision + 1,"Secret Apply lost metadata or was not atomic")

@@ -42,6 +42,9 @@ func initialize(tabs: TabContainer) -> void:
 		for route in domain.routes:
 			var tab := int(route[1])
 			if tab >= 0: _route_tabs[str(route[3])] = tab
+	for identity in Routes.LEGACY_ROUTE_DESTINATIONS:
+		var tab := int(Routes.LEGACY_ROUTE_DESTINATIONS[identity])
+		if tab >= 0 and not _route_tabs.has(identity): _route_tabs[identity] = tab
 	# Connected before any presentation listener, so the current tab is always a real page.
 	if not tabs.tab_changed.is_connected(realize_tab): tabs.tab_changed.connect(realize_tab)
 

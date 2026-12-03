@@ -187,6 +187,7 @@ fn action_point_create_duplicate_clear_and_history_keep_fixed_slots_and_map_mark
         ]
     );
     assert!(action_point_is_reusable(
+        session.snapshot(),
         &session.snapshot().world.action_points[0]
     ));
     assert_eq!(
@@ -570,6 +571,7 @@ fn assert_cleared_row_history_restores_its_marker(session: &mut EditorSession) {
         })
         .expect("redo clear");
     assert!(action_point_is_reusable(
+        session.snapshot(),
         &session.snapshot().world.action_points[0]
     ));
 }

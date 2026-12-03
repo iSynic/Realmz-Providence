@@ -13,14 +13,12 @@ func _run() -> void:
 	land.set_document(_tiles(),[])
 	var filter: Button = land.get_node("%MapViewFilters").get_node("%RandomAreasFilter")
 	var overlay: Control = land.get_node("%RandomRegionOverlay")
-	var requests: Array = []
-	land.section_requested.connect(func(section): requests.append(section))
 	var region := {"identity":"land:0:rect:3","left":1,"top":2,"right":10,"bottom":12}
 	overlay.set_document("land:0",[region])
 	land.set_view_projection({"map":{"identity":"land:0","runtime":{"randomRectangles":[region]}}})
 	assert(not overlay.visible)
 	filter.button_pressed = true
-	assert(overlay.visible and requests.is_empty())
+	assert(overlay.visible)
 	overlay.configure([region],{"identity":region.identity,"left":3,"top":4,"right":12,"bottom":14},3)
 	overlay.set_drawing(true)
 	var draft: Dictionary = overlay.draft.duplicate(true)

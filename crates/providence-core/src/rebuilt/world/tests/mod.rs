@@ -63,42 +63,45 @@ fn world_projects_dungeon_topology_and_refuses_duplicate_map_identity() {
 }
 
 #[test]
-fn opcode_92_materializes_an_inert_rebuilt_identity_for_an_empty_classic_slot() {
-    let mut snapshot = snapshot();
-    snapshot.world.action_points[0].actions = vec![ClassicAction {
-        slot: 0,
-        raw_opcode: 92,
-        target_native_id: 8,
-    }];
-    snapshot.extra_codes = vec![
-        ExtraCodeRow {
-            native_id: NativeRecordId(8),
-            values: [0, 1, 0, 0, 0],
-        },
-        ExtraCodeRow {
-            native_id: NativeRecordId(9),
-            values: [7, 7, 8, 8, 0],
-        },
-    ];
+fn region_mutations_materialize_an_inert_identity_for_an_empty_native_slot() {
+    for opcode in [23, 92] {
+        let mut snapshot = snapshot();
+        snapshot.world.action_points[0].actions = vec![ClassicAction {
+            slot: 0,
+            raw_opcode: opcode,
+            target_native_id: 8,
+        }];
+        snapshot.extra_codes = vec![
+            ExtraCodeRow {
+                native_id: NativeRecordId(8),
+                values: [0, 1, 0, 0, 0],
+            },
+            ExtraCodeRow {
+                native_id: NativeRecordId(9),
+                values: [7, 7, 8, 8, 0],
+            },
+        ];
 
-    let world = project_rebuilt_v3_world(&snapshot).expect("project opcode 92 placeholder");
-    let map = &world.maps[0];
-    let placeholder = map
-        .random_rectangles
-        .iter()
-        .find(|rectangle| rectangle.id.0 == "land:0:rect:1")
-        .expect("all-zero physical slot receives a runtime identity");
-    assert_eq!(placeholder.top, 0);
-    assert_eq!(placeholder.left, 0);
-    assert_eq!(placeholder.bottom, 0);
-    assert_eq!(placeholder.right, 0);
-    assert_eq!(placeholder.chance_ten_thousand, 0);
-    assert!(
-        map.cells
+        let world = project_rebuilt_v3_world(&snapshot)
+            .unwrap_or_else(|error| panic!("project opcode {opcode} placeholder: {error}"));
+        let map = &world.maps[0];
+        let placeholder = map
+            .random_rectangles
             .iter()
-            .all(|cell| !cell.5.contains(&placeholder.id)),
-        "the inert placeholder must not invent authored cell membership"
-    );
+            .find(|rectangle| rectangle.id.0 == "land:0:rect:1")
+            .unwrap_or_else(|| panic!("opcode {opcode} gives the empty slot a runtime identity"));
+        assert_eq!(placeholder.top, 0);
+        assert_eq!(placeholder.left, 0);
+        assert_eq!(placeholder.bottom, 0);
+        assert_eq!(placeholder.right, 0);
+        assert_eq!(placeholder.chance_ten_thousand, 0);
+        assert!(
+            map.cells
+                .iter()
+                .all(|cell| !cell.5.contains(&placeholder.id)),
+            "the inert placeholder must not invent authored cell membership"
+        );
+    }
 }
 
 #[test]

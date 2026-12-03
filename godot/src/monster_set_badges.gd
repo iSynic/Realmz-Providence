@@ -19,7 +19,9 @@ func set_availability(available: Variant, current_set: int) -> void:
 		var state := "available" if present else ("missing" if known else "unknown")
 		badge.set_meta("availability", state)
 		badge.set_meta("current_set", active)
-		badge.text = node_name.to_upper() + (" —" if state == "missing" else (" ?" if state == "unknown" else ""))
+		badge.text = "no %s" % node_name if state == "missing" else node_name.to_upper() + (" ?" if state == "unknown" else "")
+		# Variants show only when a monster has more than one set; a missing set shows while current.
+		badge.visible = (state == "available" and ids.size() > 1) or state == "unknown" or (state == "missing" and active)
 		badge.tooltip_text = "%s: %s%s" % [node_name, state, " · current set" if active else ""]
 		var panel := badge.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
 		panel.border_color = Color("2b8fd8") if active else (Color("225a3b") if present else Color("263847"))

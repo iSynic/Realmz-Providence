@@ -31,7 +31,6 @@ var ap_placement := preload("res://src/map_ap_placement_controller.gd").new()
 var world_special := preload("res://src/world_special_catalog_controller.gd").new()
 var chrome := preload("res://src/map_workspace_chrome.gd").new()
 var context_tools := preload("res://src/map_context_tools.gd").new()
-const SECTION_ROUTES := ["maps.dungeon", "maps.layout", "maps.special-land"]
 var mode := "select"
 var _registry
 var _operations: ProvidenceEditorOperation
@@ -69,28 +68,24 @@ func initialize(registry, operations: ProvidenceEditorOperation, inspector: Prov
 		registry.register_controller(route, preload("res://src/workbench_controller.gd").new(
 			route, registry.view(route), document.refresh_history, Callable(), true))
 	_sidebar.tool_selected.connect(set_tool_mode)
+	_inspector.tool_sets_mode = true
+	_sidebar.map_chosen.connect(choose_tool_map)
+	_registry.on_realize("maps.layout", _bind_layout_chooser)
 	_inspector.collapse_requested.connect(collapse_inspector)
 	_inspector.commit_tile_requested.connect(paint.commit_cell)
 	_inspector.open_action_point_requested.connect(open_action_point)
+	_inspector.create_action_point_requested.connect(_open_cell_script)
+	_inspector.tile_choice_requested.connect(_choose_cell_tile)
+	_land.focus_companion = _inspector
+	_inspector.tile_label = tile_catalog.label_for_tile
+	_inspector.tile_texture = _land.get_node("%LandMapCanvas").terrain_texture
+	_inspector.scenario_action_requested.connect(attach_scenario_action)
+	_registry.view("maps.dungeon").scenario_action_requested.connect(func(): attach_scenario_action(str(document.selected_action_point.get("identity", ""))))
 	_inspector.open_reference_requested.connect(open_reference)
 	_inspector.mode_selected.connect(set_tool_mode)
 	_inspector.tool_requested.connect(_open_cell_tool)
-	_land.script_authoring_requested.connect(_open_cell_script)
-	_land.section_requested.connect(_open_land_section)
-	for route in SECTION_ROUTES: registry.on_realize(route, _bind_world_sections.bind(route))
 	_registry.view("maps.dungeon").script_authoring_requested.connect(_open_cell_script)
 
-
-
-# Each World page carries its own section bar; a page realized later binds its bar then.
-func _bind_world_sections(page: Control, route: String) -> void:
-	var sections := _world_sections(page, route)
-	sections.section_requested.connect(_open_land_section)
-	if _read_context.is_valid(): sections.set_context(not document.identity.is_empty() and bool(_read_context.call().connected))
-
-
-func _world_sections(page: Control, route: String) -> Control:
-	return page.get_node("%WorldSpecialCatalog").get_node("%WorldSections") if route == "maps.special-land" else page.get_node("%WorldSections")
 
 
 func configure_commands(read_context: Callable, read_references: Callable, accept_response: Callable, accept_draft: Callable, navigation, scripts) -> void:
@@ -249,7 +244,7 @@ func has_unapplied_changes() -> bool:
 	if settings.has_unapplied_changes(): return true
 	if not regions.pinned and regions.has_unapplied_changes(): return true
 	if document.is_dungeon: return _registry.view("maps.dungeon").has_unapplied_changes()
-	return document.selected_cell.x >= 0 and _inspector.tile_value() != document.original_tile
+	return _inspector.has_tile_draft()
 
 
 func discard_draft() -> void:
@@ -351,14 +346,43 @@ func present_paint_workspace() -> void:
 	paint.workspace.set_environment(active, bool(context.connected), document.is_dungeon)
 	if is_instance_valid(chrome.land_inspector): chrome.present(_land.visible or _registry.view("maps.dungeon").visible, bool(context.connected), paint.workspace.can_paint())
 	_land.set_authoring_context(not document.identity.is_empty() and bool(context.connected) and not document.is_dungeon, document.selected_cell.x >= 0)
+	_present_map_chooser()
 	if is_instance_valid(paint.workspace.tiles_dock):
 		paint.workspace.tiles_dock.set_map_context(not document.identity.is_empty() and bool(context.connected) and not document.is_dungeon)
-	for route in SECTION_ROUTES:
-		var page: Control = _registry.peek(route)
-		if page != null: _world_sections(page, route).set_context(not document.identity.is_empty() and bool(context.connected))
 	if active:
 		if _inspector.get_parent() == _inspector_host: _inspector.hide()
 		_record_inspector.hide()
+
+
+# Layout and Special Land Tiles borrow the Maps list to choose a Land map.
+func _chooser_page() -> Control:
+	for route in ["maps.layout", "maps.special-land"]:
+		var page: Control = _registry.peek(route)
+		if page != null and page.is_visible_in_tree() and (route == "maps.layout" or _navigation.special_land_world_context): return page
+	return null
+
+
+func _bind_layout_chooser(page: Control) -> void:
+	page.chooser_changed.connect(_present_map_chooser)
+
+
+func _present_map_chooser() -> void:
+	var page := _chooser_page()
+	if page == null: _sidebar.present_chooser("", document.identity)
+	elif page is ProvidenceLandLayoutEditor: _sidebar.present_chooser("layout", page.chosen_map(), page.has_selected_cell())
+	else: _sidebar.present_chooser("special", "" if document.is_dungeon else document.identity)
+
+
+# Layout and Special Land Tiles take a Land map from the sidebar or their own suggestion.
+func choose_tool_map(identity: String) -> void:
+	var page := _chooser_page()
+	if page is ProvidenceLandLayoutEditor: page.choose_map(identity)
+	elif page != null: await _navigation.request_authoring_navigation(world_special.choose_destination.bind(identity), "choosing a Land map")
+	_present_map_chooser()
+
+
+func focus_map_chooser() -> void:
+	_sidebar.open_map_picker()
 
 
 func paint_context() -> Dictionary:
@@ -370,7 +394,7 @@ func paint_context() -> Dictionary:
 
 
 func select_cell(x: int, y: int, tile: int, action_point: Dictionary) -> void:
-	_land.set_script_destination(true,not action_point.is_empty())
+	if x >= 0 and Vector2i(x, y) != document.selected_cell: status_changed.emit("%s · cell %d, %d" % [document.title, x, y])
 	document.select_cell(x, y, tile, action_point)
 	_land.set_authoring_context(not document.identity.is_empty() and bool(_read_context.call().connected), x >= 0)
 	references.select_cell()
@@ -378,7 +402,7 @@ func select_cell(x: int, y: int, tile: int, action_point: Dictionary) -> void:
 
 
 func select_dungeon_cell(x: int, y: int, tile: int, action_point: Dictionary) -> void:
-	_registry.view("maps.dungeon").set_script_destination(true,not action_point.is_empty())
+	_registry.view("maps.dungeon").set_script_destination(true,action_point)
 	document.select_cell(x, y, tile, action_point)
 	selection_changed.emit()
 
@@ -388,17 +412,18 @@ func _cell_committed(tile: int) -> void:
 
 
 func _document_opened(_map: Dictionary, reset_selection: bool) -> void:
-	title_changed.emit("  WORLD  /  %s" % ("DUNGEON EDITOR" if document.is_dungeon else "LAND EDITOR"))
+	# Layout and Special Land Tiles open a Land map as their target without becoming the Land Editor.
+	if _chooser_page() == null: title_changed.emit("  MAPS  /  %s" % ("DUNGEON EDITOR" if document.is_dungeon else "LAND EDITOR"))
 	_navigation.sync_selection()
 	if reset_selection:
-		_land.set_script_destination(false,false); _registry.view("maps.dungeon").set_script_destination(false,false)
+		_registry.view("maps.dungeon").set_script_destination(false,{})
 		set_tool_mode("select")
 		references.show_overview()
 	selection_changed.emit()
 
 
 func _document_cleared() -> void:
-	_land.set_script_destination(false,false); _registry.view("maps.dungeon").set_script_destination(false,false)
+	_registry.view("maps.dungeon").set_script_destination(false,{})
 	references.show_overview()
 	_registry.view("scripts.action-points").set_summaries({"items": [], "total": 0}, int(_read_context.call().revision))
 	set_tool_mode("select")
@@ -419,11 +444,30 @@ func open_action_point(identity: String) -> void:
 	await _navigation.open_script_target("same-map-action-point",0,identity,{})
 
 
+func set_authoring_target(target: String) -> void:
+	var enhanced := target == "rebuilt-enhanced"
+	_inspector.set_enhanced(enhanced)
+	_registry.view("maps.dungeon").set_enhanced(enhanced)
+
+
+# Scenario Actions attach through the Action Point's own timeline; this opens it and focuses the add step.
+func attach_scenario_action(identity: String) -> void:
+	if identity.is_empty(): return
+	if _operations.busy: status_changed.emit("Busy · try Attach again when the current task finishes"); return
+	await _navigation.open_script_target("same-map-action-point",0,identity,{"focusCallStep":true})
+
+
 func _open_cell_script() -> void:
 	if document.identity.is_empty() or document.selected_cell.x<0: return
 	if not document.selected_action_point.is_empty(): await open_action_point(str(document.selected_action_point.identity)); return
 	var cell := document.selected_cell
-	await _navigation.open_script_target("new-action-point",0,"",{"mapIdentity":document.identity,"x":cell.x,"y":cell.y})
+	# Once Create succeeds at this cell, the new Action Point opens with + Call Action focused.
+	await _navigation.open_script_target("new-action-point",0,"",{"mapIdentity":document.identity,"x":cell.x,"y":cell.y,"focusCallStep":true})
+
+
+func _choose_cell_tile() -> void:
+	var cell := document.selected_cell
+	_inspector.open_tile_picker(_land.atlas_projection, "%s · Cell %d, %d" % [document.identity, cell.x, cell.y])
 
 
 func _open_details_script() -> void:
@@ -465,7 +509,7 @@ func select_special_land(resource_id: int) -> void:
 
 func reveal_cell_behavior(identity: String, x: int, y: int) -> void:
 	await reveal_coordinate(identity, x, y)
-	while _operations.busy: await _operations.completed
+	await _operations.wait_until_idle()
 	if document.identity == identity and not document.is_dungeon and document.selected_cell == Vector2i(x, y) and _navigation.current_route() == "maps.land": await cell_behavior.open()
 
 

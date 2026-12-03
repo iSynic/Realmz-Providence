@@ -118,6 +118,7 @@ func commit_cell() -> void:
 	var actual_tile := int(painted[0].get("tile", committed_tile))
 	_editor.update_cell(current.cell.x, current.cell.y, actual_tile)
 	_editor.apply_terrain_delta(projection)
+	_editor.apply_display_hints(projection.get("displayHints", []))
 	cell_committed.emit(actual_tile)
 	_operations.finish(response)
 	if current.originalTile < 0 or actual_tile < 0: special_land_changed.emit()
@@ -136,6 +137,7 @@ func _commit_raw_stroke(context: Dictionary, positions: Array) -> Dictionary:
 	for painted: Dictionary in projection.get("paintedCells", []):
 		_editor.update_cell(int(painted.x), int(painted.y), int(painted.tile))
 	_editor.apply_terrain_delta(projection)
+	_editor.apply_display_hints(projection.get("displayHints", []))
 	var last: Vector2i = positions.back()
 	_editor.select_cell(last.x, last.y)
 	status_changed.emit("Painted %d cells · revision %d" % [cells.size(), projection.revision])
@@ -159,6 +161,7 @@ func _commit_terrain_stroke(context: Dictionary, positions: Array) -> Dictionary
 	if not _accept_response.call(response): return response
 	projection_applied.emit(response.result)
 	_editor.apply_painted_terrain(response.result.paintedCells, planned.cells)
+	_editor.apply_display_hints(response.result.get("displayHints", []))
 	var last: Vector2i = positions.back()
 	_editor.select_cell(last.x, last.y)
 	status_changed.emit("Painted %d terrain cells · revision %d" % [response.result.paintedCells.size(), response.result.revision])

@@ -7,6 +7,7 @@ mod media;
 mod outputs;
 mod paint;
 mod queries;
+mod rebuilt_enhanced;
 mod reference_media;
 mod repairs;
 mod schemas;
@@ -54,6 +55,7 @@ fn build() -> Vec<Capability> {
         .chain(terrain_generation::READS)
         .chain(reference_media::READS)
         .chain(imports::READS)
+        .chain(rebuilt_enhanced::READS)
     {
         tools.push(make(method, description, fields, false));
     }
@@ -64,6 +66,7 @@ fn build() -> Vec<Capability> {
         .chain(terrain::EDITS)
         .chain(reference_media::EDITS)
         .chain(imports::EDITS)
+        .chain(rebuilt_enhanced::EDITS)
     {
         tools.push(make(method, description, fields, true));
     }
@@ -97,6 +100,9 @@ pub fn by_method(method: &str) -> Option<Capability> {
         .cloned()
 }
 
+/// Every routed record edit accepts the revision its caller read the record at.
+const BASE_REVISION: &str = "Revision at which the edited record was read. When another client changed a record this edit writes after it, the edit is refused with record-base-changed and nothing is written; read the record again. With a base, expectedRevision may be older than the current revision, so changes to other records do not refuse the edit.";
+
 fn make(
     method: &'static str,
     description: &'static str,
@@ -124,6 +130,8 @@ fn make(
     if mutation {
         properties["operationId"] = json!({"type":"string","minLength":1,"maxLength":128});
         required.push("operationId");
+        properties["baseRevision"] =
+            json!({"type":"integer","minimum":0,"description":BASE_REVISION});
     }
     let mut input_schema = json!({"type":"object","properties":properties,"required":required,"additionalProperties":false});
     schemas::apply(method, &mut input_schema);
@@ -156,6 +164,20 @@ mod tests {
     }
 
     #[test]
+    fn history_navigation_accepts_only_a_deliberate_boolean_confirmation() {
+        for method in ["history.undo", "history.redo"] {
+            let tool = by_method(method).unwrap();
+            assert!(!tool.stageable && tool.description.contains("confirmOtherClient"));
+            let mut call = serde_json::json!({"expectedRevision":1,"projectId":"p","sessionGeneration":"g","operationId":"o"});
+            validate(&tool.input_schema, &call).unwrap();
+            call["confirmOtherClient"] = serde_json::json!(true);
+            validate(&tool.input_schema, &call).unwrap();
+            call["confirmOtherClient"] = serde_json::json!("yes");
+            assert!(validate(&tool.input_schema, &call).is_err());
+        }
+    }
+
+    #[test]
     fn every_tool_has_a_real_native_owner_and_attributable_verification_scope() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         for tool in all() {
@@ -173,5 +195,27 @@ mod tests {
             }
             assert!(!contract.verification.limitation.is_empty());
         }
+    }
+
+    #[test]
+    fn every_record_edit_accepts_the_revision_its_record_was_read_at() {
+        let edit = find("providence_message_update").expect("message edit tool");
+        let mut arguments = json!({"expectedRevision":3,"projectId":"p","sessionGeneration":"g",
+            "operationId":"o","identity":"message:1","text":"edited","baseRevision":2});
+        validate(&edit.input_schema, &arguments).unwrap();
+        arguments["baseRevision"] = json!(-1);
+        assert!(validate(&edit.input_schema, &arguments).is_err());
+        for tool in all() {
+            let accepts = tool.input_schema["properties"]
+                .get("baseRevision")
+                .is_some();
+            assert_eq!(accepts, tool.mutation, "{}", tool.method);
+        }
+        let changes = by_method("record.changes-since").expect("record change read");
+        assert!(!changes.mutation);
+        assert_eq!(
+            changes.input_schema["properties"]["sinceRevision"]["type"],
+            "integer"
+        );
     }
 }

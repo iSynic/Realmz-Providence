@@ -26,7 +26,8 @@ class Bridge extends ProvidenceNativeBridge:
 				return {"ok": true, "result": {"commit": "fixture-commit", "version": "fixture"}}
 			"project.inspect-classic-readiness", "project.inspect-rebuilt-readiness":
 				return {"ok": true, "result": {"status": readiness, "revision": 7, "groups": [], "blockerCount": 0,
-					"warningCount":1 if readiness == "ready-with-warnings" else 0,"warnings":[{"message":"Preserved imported missing message."}] if readiness == "ready-with-warnings" else []}}
+					"warningCount":1 if readiness == "ready-with-warnings" else 0,"warnings":[{"message":"Preserved imported missing message."}] if readiness == "ready-with-warnings" else [],
+					"problems": [{"severity": "error", "source": "classic.item.662", "field": "special[4]", "targetKind": "extra-action-point", "targetId": "69"}] if readiness == "blocked" else []}}
 			"project.inspect-classic-plan":
 				return {"ok": true, "result": _classic_plan(params)}
 			"project.inspect-classic-stuffit":
@@ -38,6 +39,8 @@ class Bridge extends ProvidenceNativeBridge:
 				return {"ok": true, "result": _rebuilt_plan(params)}
 			"project.benchmark":
 				return {"ok": true, "result": _benchmark()}
+			"item.open":
+				return {"ok": true, "result": {"item": {"name": "Crown of Safe Return"}}}
 			"project.compile-classic-slice":
 				return {"ok": true, "result": {"directory": params.directory, "revision": 7, "files": [{}, {}]}}
 			"project.compile-rebuilt-package":
@@ -88,6 +91,7 @@ func _run() -> void:
 	_operations = Operation.new()
 	root.add_child(_operations)
 	_view = preload("res://src/publish_workbench.tscn").instantiate()
+	_view.page_size = 4
 	root.add_child(_view)
 	_controller = Controller.new()
 	_controller.initialize(_view, _operations, _context.read, func(): return _bridge)
@@ -181,7 +185,7 @@ func _stuffit_check() -> void:
 		await process_frame
 		var panel: Control = _view.get_node("PublishPanel")
 		for control: Control in [_view.target_selector, _view.export_button, _view.get_node("%ApplicationLibraryStatus")]:
-			_check(panel.get_global_rect().encloses(control.get_global_rect()), "StuffIt target clips at %s" % viewport)
+			if control.is_visible_in_tree(): _check(panel.get_global_rect().encloses(control.get_global_rect()), "StuffIt target clips at %s" % viewport)
 	_bridge.calls.clear()
 	var response := await _controller.publish_to("stuffit", "fixture.sit")
 	_check(response.get("ok", false), "StuffIt publication failed")
@@ -193,10 +197,17 @@ func _route_geometry_and_focus() -> void:
 	for viewport in [Vector2i(1600, 900), Vector2i(1920, 1080)]:
 		root.size = viewport
 		_view.size = Vector2(viewport.x - 356, viewport.y - 76)
+		_view.apply_route_mode("export.export-plan")
 		await process_frame
 		for node: Control in [_view.get_node("PublishPanel"), _view.get_node("Columns/Left"), _view.get_node("Columns/Right")]:
 			_check(_view.get_global_rect().encloses(node.get_global_rect()), "Publish region clips at %s" % viewport)
 		for route in ["export.export-plan", "linter.readiness", "export.benchmark"]:
+			_view.apply_route_mode(route)
+			await process_frame
+			var shown: Dictionary = {"export.export-plan": ["Columns/Right", "%DiagnosticsPanel"], "linter.readiness": ["%ReadinessPanel"], "export.benchmark": ["%BenchmarkPanel"]}
+			for path: String in shown[route]:
+				_check(_view.get_node(path).is_visible_in_tree(), "%s did not show %s" % [route, path])
+			_check(_view.get_node("Columns/Right").visible == (route == "export.export-plan"), "%s showed the file plan" % route)
 			_view.focus_route(route)
 			await process_frame
 			var expected: Control = {"export.export-plan": _view.export_button,
@@ -214,8 +225,34 @@ func _warning_readiness() -> void:
 	_bridge.readiness = "blocked"
 	await _controller.recheck()
 	_check(not _view._plan_ready,"Blocked readiness must remain unavailable")
+	var records: VBoxContainer = _view.get_node("%BlockerRecords")
+	_check(records.visible and records.count() == 1 and records.get_child(0).get_node("OpenRecord").visible and _view.get_node("%OpenReadiness").visible and not _view.get_node("%DiagnosticsPanel").visible, "A blocked Export Plan did not list its blocking records with Open record")
+	_view.apply_route_mode("linter.readiness")
+	_check(records.visible and records.count() == 1 and records.get_child(0).get_child(0).text == "Item 662 · Crown of Safe Return uses Extra Action Point 69, which does not exist.", "Readiness did not name its blocking record")
+	var opened: Array = []
+	_view.source_open_requested.connect(func(reference: Dictionary): opened.append(reference))
+	records.get_child(0).get_node("OpenRecord").pressed.emit()
+	_check(opened == [{"source": "classic.item.662", "field": "special[4]"}], "Open record did not name the blocking source")
+	_check(not _view.files.visible and _view.files_notice.visible, "A blocked plan still showed an empty file list")
+	await _long_blocker_shrinks(records)
+	_view.apply_route_mode("export.export-plan")
 	_bridge.readiness = "ready"
 	await _controller.recheck()
+
+
+# A long blocker that widened its row at 2536 must not hold the page wide at 1600.
+func _long_blocker_shrinks(records: VBoxContainer) -> void:
+	var before: Array = records.get_children().map(func(row): return row.get_child(0).text)
+	records.present([{"text": "Item 662 · " + "Crown of Safe Return uses a missing point. ".repeat(7), "source": "classic.item.662", "field": "special[4]"}])
+	for viewport in [Vector2i(2536, 1426), Vector2i(1600, 900)]:
+		root.size = viewport
+		_view.size = Vector2(viewport.x - 356, viewport.y - 76)
+		for _frame in 3: await process_frame
+		var row: Control = records.get_child(0)
+		var open: Control = row.get_node("OpenRecord")
+		_check(_view.get_combined_minimum_size().x <= _view.size.x and row.get_global_rect().encloses(open.get_global_rect()) and records.get_combined_minimum_size().x < 400,
+			"A long blocker held Readiness wider than the window at %s" % viewport)
+	records.present(before.map(func(text): return {"text": text, "source": "classic.item.662", "field": "special[4]"}))
 
 
 func _destination_paths() -> void:

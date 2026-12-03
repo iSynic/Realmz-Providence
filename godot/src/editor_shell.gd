@@ -58,10 +58,10 @@ var _scenario_import := preload("res://src/scenario_import_controller.gd").new()
 var _publish_targets_dialog
 var _publishing := preload("res://src/publish_targets_controller.gd").new()
 var _rebuilt_preview_controller: ProvidenceRebuiltPreviewController
-var _open_project_dialog: FileDialog
-var _save_as_project_dialog: FileDialog
+var _entry := preload("res://src/project_entry.gd").new()
 var _unapplied_dialog: ConfirmationDialog
 var _draft_navigation := preload("res://src/draft_navigation.gd").new()
+var _split_memory := ProvidenceSplitLayoutMemory.new()
 var _explorer_panel: PanelContainer
 var _primary_workspace: HSplitContainer
 var _issues
@@ -137,6 +137,7 @@ func _compose_shell() -> void:
 	_bind_command_bar()
 	_bind_document_workspace()
 	_bind_domain_navigation()
+	_split_memory.attach(self)
 	await get_tree().process_frame
 	_inspector_panel = %InspectorPanel
 	_layout.initialize(_explorer_panel, _domain_sidebar, _primary_workspace, _document_inspector_split, %InspectorHost)
@@ -204,11 +205,8 @@ func _bind_project_dialogs() -> void:
 	_publishing.status_changed.connect(func(message: String): _status.text = message)
 	_publishing.failed.connect(_show_error)
 
-	_open_project_dialog = $OpenProjectDialog
-	_open_project_dialog.dir_selected.connect(_project_session.open_project)
-	_save_as_project_dialog = $SaveAsProjectDialog
-	_save_as_project_dialog.file_selected.connect(_project_session.save_as)
-	_workbenches.configure_publish_recovery(_document_tabs.get_current_tab_control, _show_open_project, _show_import_scenario, _show_save_as_project, func(message: String): _status.text = message)
+	_entry.initialize(self, _primary_workspace, _project_session, _session_view.context, _new_project_dialog.popup_new)
+	_workbenches.configure_publish_recovery(_document_tabs.get_current_tab_control, _entry.show_open_project, _show_import_scenario, _entry.show_save_as, func(message: String): _status.text = message)
 
 	_unapplied_dialog = $UnappliedChangesDialog
 	_draft_navigation.initialize(_unapplied_dialog, _draft_apply, _operations, _active_text_dialog, _issues.guard.prepare_pending_input, _document_tabs.get_current_tab_control)
@@ -229,21 +227,6 @@ func _bind_draft_controller() -> void:
 	_draft_apply.initialize(_document_tabs, _accept, _active_text_dialog)
 	_maps.register_drafts(_draft_apply)
 	for route in ["economy.treasure", "economy.shops"]: _documents.on_realize(route, func(page: Control): page.navigation_requested.connect(_draft_navigation.request))
-
-
-func _show_open_project() -> void:
-	var documents := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
-	if not documents.is_empty():
-		_open_project_dialog.current_dir = documents
-	_open_project_dialog.popup_centered_ratio(0.72)
-
-
-func _show_save_as_project() -> void:
-	var current_path := _bridge.current_project_path()
-	if not current_path.is_empty():
-		_save_as_project_dialog.current_dir = current_path.get_base_dir()
-		_save_as_project_dialog.current_file = "%s-copy" % _session_view.project_id
-	_save_as_project_dialog.popup_centered_ratio(0.72)
 
 
 func _show_import_scenario() -> void:
@@ -278,6 +261,7 @@ func _close_project() -> void:
 	_scenario_import.teardown()
 	_set_item_inspector({})
 	_commands.refresh()
+	_entry.present(false)
 	_status.text = "No project open"
 
 
@@ -357,6 +341,7 @@ func _bind_command_bar() -> void:
 	_command_bar.validate_requested.connect(_validate)
 	_command_bar.save_requested.connect(_project_session.save)
 	_command_bar.compile_requested.connect(func(): await _navigation.select_route("export.export-plan"))
+	_command_bar.authoring_target_requested.connect(func(): await _navigation.select_route("scripts.scenario-actions"))
 
 
 func _bind_domain_navigation() -> void:
@@ -393,7 +378,8 @@ func _build_document_area() -> Control:
 	_issues = preload("res://src/issues_workspace_controller.gd").new()
 	_issues.initialize(self, _document_tabs, _documents_host, _draft_apply, _active_text_dialog, _documents, _operations)
 	_presentation.initialize(_document_tabs, _documents, _document_changes, _operations, _navigation, _layout, _command_bar)
-	_presentation.configure_inspectors(_inspector_panel, %MapInspector, %InspectorHost, _maps, _issues, _session_view.context, func(): return _session_view.references, _layout.workspace_width, %EncounterRouteTabs, _navigation)
+	_presentation.configure_inspectors(_inspector_panel, %MapInspector, %InspectorHost, _maps, _issues, _session_view.context, func(): return _session_view.references, _layout.workspace_width, %DomainRouteTabs, _navigation)
+	(%DomainRouteTabs as ProvidenceDomainRouteTabs).bind(_domain_navigation)
 	_presentation.selection_changed.connect(_commands.refresh)
 	return _document_tabs
 
@@ -409,11 +395,26 @@ func _bind_workbench_events() -> void:
 	_workbenches.action_point_activated.connect(_maps.open_action_point)
 	_workbenches.scrolling_text_requested.connect(_preview_workspace.select_scrolling_text)
 	_workbenches.picture_preview_requested.connect(_open_player_map_picture)
+	_workbenches.authoring_target_changed.connect(func(target: String):
+		_command_bar.set_authoring_target(target)
+		_maps.set_authoring_target(target)
+		_scripts.set_authoring_target(target))
+	_workbenches.script_action_open_requested.connect(_open_scenario_action_from_hook)
+	_workbenches.new_hook_action_requested.connect(func(_ctx: String): await _navigation.select_route("scripts.scenario-actions"))
+
+
+func _open_scenario_action_from_hook(action_id: String) -> void:
+	await _navigation.select_route("scripts.scenario-actions")
+	await _scripts.open_scenario_action(action_id)
 
 
 func _bind_record_workbenches() -> void:
 	_scripts.initialize(_documents, _maps.document, _session_view.context, _accept, _draft_apply.accept, _operations, _draft_navigation.request)
 	_scripts.projection_applied.connect(_session_view.apply)
+	_scripts.authoring_target_changed.connect(func(target: String):
+		_command_bar.set_authoring_target(target)
+		_maps.set_authoring_target(target)
+		_workbenches.set_authoring_target(target))
 	_scripts.message_requested.connect(func(native_id: int): _strings.open_native(native_id))
 	_scripts.sound_requested.connect(_navigation.open_script_sound)
 	_scripts.sound_preview_requested.connect(_navigation.preview_script_sound)
@@ -442,7 +443,7 @@ func _bind_item_workbench(items: ProvidenceItemEditor) -> void:
 	items.return_to_assets_requested.connect(func(): _draft_navigation.request(_assets.return_to_artwork, "returning to Assets"))
 	items.artwork_choice_requested.connect(func(): _draft_navigation.request(_assets.choose_item_artwork, "choosing library artwork"))
 	items.save_requested.connect(_project_session.save)
-	items.save_as_requested.connect(_show_save_as_project)
+	items.save_as_requested.connect(_entry.show_save_as)
 
 
 func _show_script_inspector(kind: String, document: Dictionary, references: Array) -> void:
@@ -458,10 +459,6 @@ func _bind_media_workbenches() -> void:
 	_media.initialize(_documents, _operations, _session_view.context, _accept, _draft_apply.accept, _assets.refresh_visible)
 	_media.projection_applied.connect(_session_view.apply)
 	_media.inspector_requested.connect(_show_media_inspector)
-	_media.route_requested.connect(_navigation.select_route)
-	_media.special_land_requested.connect(_navigation.open_special_land.bind(false))
-	_media.library_requested.connect(func(scope: String): _draft_navigation.request(
-		_assets.return_to_scenario if scope == "scenario" else _assets.open_library.bind(scope), "opening the asset library"))
 	_media.paint_tile_requested.connect(_maps.select_special_land)
 	_media.compile_requested.connect(func(): await _navigation.select_route("export.export-plan"))
 	_media.status_changed.connect(func(message: String): _status.text = message)
@@ -496,7 +493,13 @@ func _bind_inspector() -> void:
 func _apply_session(session: Dictionary, projection_attached := false) -> void:
 	if not projection_attached: _session_view.attach(session)
 	_navigation.clear_history()
-	_command_bar.set_project_identity(_session_view.project_id, _bridge.is_project_backed())
+	_command_bar.set_project_identity(_session_view.project_id, _bridge.is_project_backed(), _bridge.viewed_scenario())
+	_entry.present(true)
+	var target := str(session.get("authoringTarget", "classic-compatible"))
+	_command_bar.set_authoring_target(target)
+	_scripts.set_authoring_target(target)
+	_workbenches.set_authoring_target(target)
+	_maps.set_authoring_target(target)
 	_documents.attach_session()
 	_preview_workspace.selection.clear_scrolling_text()
 	_item_commands.reset_items(_session_view.revision)
@@ -652,7 +655,7 @@ func _initialize_assets_workspace() -> void:
 	_assets.artwork_applied.connect(_on_vault_artwork_applied)
 	_assets.projection_applied.connect(_session_view.apply)
 	_assets.save_requested.connect(_project_session.save)
-	_assets.save_as_requested.connect(_show_save_as_project)
+	_assets.save_as_requested.connect(_entry.show_save_as)
 	_assets.status_changed.connect(func(message: String): _status.text = message)
 	_assets.failed.connect(_show_error)
 
@@ -681,15 +684,16 @@ func _bind_application_commands() -> void:
 	_history_workspace.status_changed.connect(func(message: String): _status.text = message)
 	_collaboration = preload("res://src/collaboration_session.gd").new()
 	add_child(_collaboration)
-	_collaboration.initialize(func(): return _bridge, _operations, _draft_apply, _issues.guard.prepare_pending_input, _session_view.context, _history_workspace.refresh_external, _maps.paint_resources.refresh_external)
+	_collaboration.initialize(func(): return _bridge, _operations, _draft_apply, _issues.guard.prepare_pending_input, _session_view.context, _history_workspace.refresh_external, _maps.paint_resources.refresh_external, %RecordSyncNotice, _session_view.apply)
 	_collaboration.failed.connect(func(message: String): _status.text = message)
+	_session_view.revision_changed.connect(_collaboration.record_sync.acknowledge)
 	_collaboration.external_change.connect(func(summary: Dictionary):
 		_document_changes.invalidate({"changedEntities": [summary.projectId], "truncated": true}, _session_view.project_id))
 	_commands.initialize(_command_bar, _palette, _operations, _document_tabs, _documents)
 	_commands.configure_workspace(_navigation, _presentation, _maps, _issues, _preview_workspace, _layout, %ExplorerHost, %InspectorHost, _problem_dock)
 	_commands.configure_session(_session_view, _draft_apply, func(): return _bridge, _draft_navigation.request, {
-		&"file.new-project": _new_project_dialog.popup_new, &"file.open-project": _show_open_project, &"file.import-scenario": _show_import_scenario, &"file.save": _project_session.save,
-		&"file.save-as": _show_save_as_project, &"file.compile-targets": _publishing.show_targets, &"file.close-project": _close_project, &"file.exit": get_tree().quit})
+		&"file.new-project": _new_project_dialog.popup_new, &"file.open-project": _entry.show_open_project, &"file.import-scenario": _show_import_scenario, &"file.save": _project_session.save,
+		&"file.save-as": _entry.show_save_as, &"file.compile-targets": _publishing.show_targets, &"file.close-project": _close_project, &"file.exit": get_tree().quit})
 	_commands.configure_collaboration(_collaboration, _draft_apply, func(): return _bridge, _session_view.context, %MCPStatus)
 	EditorHelpBinding.bind_commands(_commands, %DivinityCodeHelper, %DivinityManualReader, _command_bar.get_node("RailCap/ProvidenceMark"))
 	_commands.status_changed.connect(func(message: String): _status.text = message)

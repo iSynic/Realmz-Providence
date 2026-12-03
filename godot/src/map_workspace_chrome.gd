@@ -30,6 +30,8 @@ func initialize(sidebar: Control, land: Control, dungeon: Control, host: Control
 	_sidebar = sidebar; _land = land; _dungeon = dungeon; _map = map; _paint = paint; _smart = smart; _regions = regions
 	_guard = guard; _setup = setup; _section = section; _cell_tool = cell_tool
 	land_inspector = preload("res://src/map_inspector_workspace.tscn").instantiate(); host.add_child(land_inspector)
+	land_inspector.align_header_with(land.get_node("MapToolbar"))
+	inspector.visibility_changed.connect(func(): land.inspector_hidden = not inspector.is_visible_in_tree())
 	land_inspector.mount(paint.workspace.tiles_dock, "paint")
 	land_inspector.mount(inspector, "selection")
 	_magic=magic
@@ -40,6 +42,7 @@ func initialize(sidebar: Control, land: Control, dungeon: Control, host: Control
 	land_inspector.mount(regions.view, "regions")
 	dungeon_inspector = dungeon.get_node("%DungeonCellInspector")
 	dungeon_inspector.mount(dungeon.get_node("%DungeonCellBody"), "draw")
+	dungeon_inspector.align_header_with(dungeon.get_node("DungeonWorkbench/DungeonCanvasRegion/DungeonHeader"))
 	land_inspector.pane_requested.connect(_pane)
 	dungeon_inspector.pane_requested.connect(_pane)
 	land_inspector.width_changed.connect(width_changed.emit)

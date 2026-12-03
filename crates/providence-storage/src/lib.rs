@@ -25,6 +25,7 @@ mod session_history;
 mod snapshot_backup;
 mod snapshot_segments;
 pub use application_library::ReferenceLibraryStore;
+pub use atomic_file::extended_length_path;
 pub use errors::StoreError;
 pub use monster_library::MonsterLibraryStore;
 pub use monster_operations::MonsterOperationStore;

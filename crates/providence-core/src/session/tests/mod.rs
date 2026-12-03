@@ -92,6 +92,7 @@ mod encounter_references;
 mod extra_action_points;
 mod extra_codes;
 mod history;
+mod history_origin;
 mod imported_action_drafts;
 mod imports;
 mod labels;
@@ -104,9 +105,14 @@ mod monster_operations;
 mod monsters;
 mod player_maps;
 mod random_rectangles;
+mod read_only;
+mod record_bases;
 mod rules;
+mod scenario_action_quests;
+mod scenario_action_references;
 mod scenario_application;
 mod scenario_metadata;
+mod script_owner_records;
 mod semantic_reference_sources;
 mod settings_preservation;
 mod simple_encounters;
@@ -185,5 +191,11 @@ fn sample_snapshot() -> ProjectSnapshot {
         battles: Vec::new(),
         treasures: Vec::new(),
         shops: Vec::new(),
+        authoring_target: crate::model::AuthoringTarget::ClassicCompatible,
+        scenario_actions: Vec::new(),
+        state_definitions: Vec::new(),
+        enhanced_timelines: Vec::new(),
+        status_effects: Vec::new(),
+        record_script_hooks: Vec::new(),
     }
 }

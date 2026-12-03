@@ -199,3 +199,207 @@ fn complex_settings_impact_accepts_all_four_result_groups_without_mutation() {
     assert!(impact.steps.iter().any(|step| step.slot == 31));
     assert_eq!(session.snapshot(), &snapshot);
 }
+
+fn result_timeline(owner: &str, steps: usize) -> crate::model::EnhancedProgramTimeline {
+    crate::model::EnhancedProgramTimeline {
+        owner_id: StableId(owner.into()),
+        steps: (0..steps)
+            .map(|_| crate::model::EnhancedTimelineStep::Classic {
+                action: ClassicAction {
+                    slot: 0,
+                    raw_opcode: 1,
+                    target_native_id: 4,
+                },
+            })
+            .collect(),
+    }
+}
+
+fn timeline_owners(session: &EditorSession) -> Vec<(String, usize)> {
+    session
+        .snapshot()
+        .enhanced_timelines
+        .iter()
+        .map(|item| (item.owner_id.0.clone(), item.steps.len()))
+        .collect()
+}
+
+#[test]
+fn copying_an_encounter_keeps_its_result_timelines_in_one_edit() {
+    let mut snapshot = sample_snapshot();
+    snapshot.complex_encounters = vec![complex(0)];
+    snapshot.enhanced_timelines = vec![
+        result_timeline("complex-encounter:0:result:0", 3),
+        result_timeline("complex-encounter:0:result:2", 1),
+        // A stale timeline at the next free ID must not survive the copy.
+        result_timeline("complex-encounter:1:result:3", 2),
+    ];
+    let mut session = EditorSession::new(snapshot);
+    let change = session
+        .execute(ExpectedRevisionCommand {
+            expected_revision: Revision(0),
+            command: EditorCommand::CopyComplexEncounter {
+                source: StableId("complex-encounter:0".into()),
+            },
+        })
+        .expect("copy the encounter and its timelines");
+    assert_eq!(
+        timeline_owners(&session),
+        vec![
+            ("complex-encounter:0:result:0".into(), 3),
+            ("complex-encounter:0:result:2".into(), 1),
+            ("complex-encounter:1:result:0".into(), 3),
+            ("complex-encounter:1:result:2".into(), 1),
+        ]
+    );
+    for owner in [
+        "complex-encounter:1",
+        "complex-encounter:1:result:0",
+        "complex-encounter:1:result:2",
+        "complex-encounter:1:result:3",
+    ] {
+        assert!(
+            change.changed_entities.contains(&StableId(owner.into())),
+            "{owner} missing from {:?}",
+            change.changed_entities
+        );
+    }
+    session
+        .execute(ExpectedRevisionCommand {
+            expected_revision: Revision(1),
+            command: EditorCommand::Undo,
+        })
+        .expect("one undo removes the copy and its timelines");
+    assert_eq!(session.snapshot().complex_encounters.len(), 1);
+    assert_eq!(timeline_owners(&session).len(), 3);
+}
+
+fn copying_apply(
+    record: ComplexEncounterRecordDraft,
+    source: &str,
+    timeline: Option<crate::model::EnhancedProgramTimeline>,
+) -> EditorCommand {
+    EditorCommand::ApplyEncounterDraftCopyingResults {
+        record: Box::new(EditorCommand::ApplyComplexEncounterDraft {
+            draft: Box::new(record),
+        }),
+        copy_results_from: StableId(source.into()),
+        timeline: timeline.map(Box::new),
+    }
+}
+
+#[test]
+fn copy_from_applies_with_the_record_and_open_result_in_one_edit() {
+    let mut snapshot = sample_snapshot();
+    snapshot.authoring_target = crate::model::AuthoringTarget::RebuiltEnhanced;
+    snapshot.message_references.clear();
+    snapshot.complex_encounters = vec![complex(0), complex(1)];
+    snapshot.enhanced_timelines = vec![
+        result_timeline("complex-encounter:0:result:1", 2),
+        result_timeline("complex-encounter:0:result:2", 1),
+        result_timeline("complex-encounter:1:result:3", 5),
+    ];
+    let mut session = EditorSession::new(snapshot);
+    let before = session.snapshot().clone();
+
+    let mut refused = draft(&before.complex_encounters[1]);
+    refused.texts[0] = "x".repeat(40);
+    assert!(
+        session
+            .execute(ExpectedRevisionCommand {
+                expected_revision: Revision(0),
+                command: copying_apply(refused, "complex-encounter:0", None),
+            })
+            .is_err(),
+        "a refused record copies nothing"
+    );
+    assert!(
+        session
+            .execute(ExpectedRevisionCommand {
+                expected_revision: Revision(0),
+                command: copying_apply(
+                    draft(&before.complex_encounters[0]),
+                    "complex-encounter:0",
+                    None
+                ),
+            })
+            .is_err(),
+        "an encounter never copies from itself"
+    );
+    assert_eq!(session.snapshot(), &before);
+
+    let mut next = draft(&before.complex_encounters[1]);
+    next.texts[0] = "Pick the lock".into();
+    let change = session
+        .execute(ExpectedRevisionCommand {
+            expected_revision: Revision(0),
+            command: copying_apply(
+                next,
+                "complex-encounter:0",
+                Some(result_timeline("complex-encounter:1:result:1", 3)),
+            ),
+        })
+        .expect("record, copied results and edited result land together");
+    assert_eq!(
+        session.snapshot().complex_encounters[1].texts[0],
+        "Pick the lock"
+    );
+    assert_eq!(
+        timeline_owners(&session),
+        vec![
+            ("complex-encounter:0:result:1".into(), 2),
+            ("complex-encounter:0:result:2".into(), 1),
+            ("complex-encounter:1:result:1".into(), 3),
+            ("complex-encounter:1:result:2".into(), 1),
+        ]
+    );
+    for owner in [
+        "complex-encounter:1",
+        "complex-encounter:1:result:1",
+        "complex-encounter:1:result:2",
+        "complex-encounter:1:result:3",
+    ] {
+        assert!(
+            change.changed_entities.contains(&StableId(owner.into())),
+            "{owner} missing from {:?}",
+            change.changed_entities
+        );
+    }
+    session
+        .execute(ExpectedRevisionCommand {
+            expected_revision: Revision(1),
+            command: EditorCommand::Undo,
+        })
+        .expect("one undo takes back the record and every copied result");
+    assert_eq!(session.snapshot(), &before);
+}
+
+#[test]
+fn copy_from_refuses_a_timeline_owned_by_another_encounter() {
+    let mut snapshot = sample_snapshot();
+    snapshot.authoring_target = crate::model::AuthoringTarget::RebuiltEnhanced;
+    snapshot.message_references.clear();
+    snapshot.complex_encounters = vec![complex(0), complex(1), complex(2)];
+    let mut session = EditorSession::new(snapshot);
+    let before = session.snapshot().clone();
+    let record = draft(&before.complex_encounters[1]);
+    for owner in [
+        "complex-encounter:2:result:0",
+        "complex-encounter:10:result:0",
+    ] {
+        assert!(
+            session
+                .execute(ExpectedRevisionCommand {
+                    expected_revision: Revision(0),
+                    command: copying_apply(
+                        record.clone(),
+                        "complex-encounter:0",
+                        Some(result_timeline(owner, 1)),
+                    ),
+                })
+                .is_err(),
+            "{owner} does not belong to complex-encounter:1"
+        );
+    }
+    assert_eq!(session.snapshot(), &before);
+}

@@ -1,6 +1,8 @@
 extends RefCounted
 
 signal projection_applied(projection: Dictionary)
+## Entering the route clears the previous route's status message.
+signal status_changed(message: String)
 
 var _view: ProvidenceSpellEditor
 var _operations: ProvidenceEditorOperation
@@ -80,7 +82,9 @@ func reload(operation: ProvidenceEditorOperation = null) -> Dictionary:
 	if _bridge != _read_bridge.call(): attach_session(_read_bridge.call())
 	if _bridge == null: return _failure("Open a project before loading spells.")
 	if _view.has_unapplied_changes(): return _failure("Apply or discard the spell draft before refreshing.")
-	return await _operations.run_workflow(_bridge, "Load Spells", _reload, operation)
+	var response: Dictionary = await _operations.run_workflow(_bridge, "Load Spells", _reload, operation)
+	if operation == null and response.get("ok", false): status_changed.emit("")
+	return response
 
 
 func _reload(operation: ProvidenceEditorOperation) -> Dictionary:
@@ -159,7 +163,7 @@ func validate_draft() -> void:
 	if _bridge == null or _view.draft.definition.is_empty() or not _view.draft.editable: return
 	if _operations.busy: _validation_timer.start(); return
 	var params := {"expectedRevision": _view.draft.revision, "draft": _view.draft.submitted()}
-	var response: Dictionary = await _operations.run_workflow(_bridge, "Check Spell draft", func(operation): return await operation.request("spell.draft.prepare", params))
+	var response: Dictionary = await _operations.run_workflow(_bridge, "", func(operation): return await operation.request("spell.draft.prepare", params))
 	if generation != _generation or state != _view.read_state(): return
 	if response.get("ok", false): _view.show_validation(response.result)
 	else: _view.show_submission(response)

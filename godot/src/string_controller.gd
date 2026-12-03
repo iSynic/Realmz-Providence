@@ -14,7 +14,6 @@ func initialize(view: ProvidenceStringEditor) -> void:
 func attach(bridge: RefCounted, context: Callable, accept_read: Callable, accept_mutation: Callable, operations: ProvidenceEditorOperation) -> void:
 	if _operations != null:
 		_operations.busy_changed.disconnect(_busy_changed)
-		_operations.completed.disconnect(_completed)
 	_generation += 1
 	_bridge = bridge
 	_context = context
@@ -22,9 +21,8 @@ func attach(bridge: RefCounted, context: Callable, accept_read: Callable, accept
 	_accept_mutation = accept_mutation
 	_operations = operations
 	_operations.busy_changed.connect(_busy_changed)
-	_operations.completed.connect(_completed)
 	_view.reset_document()
-	_completed({})
+	_busy_changed(_operations.busy, "")
 
 func teardown() -> void:
 	_generation += 1
@@ -49,8 +47,8 @@ func reload(identity := "", offset := -1, focus_editor := false, borrowed: Provi
 	# Debounced encoding feedback is a read, but owns the same transport lease.
 	# A foreground reconciliation must not lose its refresh to that background read.
 	var generation := _generation
-	while borrowed == null and _operations.busy and _operations.label == "Browse Strings":
-		await _operations.completed
+	if borrowed == null and _operations.busy and _operations.label == "Browse Strings":
+		await _operations.wait_until_idle()
 		if generation != _generation or _bridge == null:
 			return {"ok":false,"connectionChanged":true,"error":"The Strings session changed before loading."}
 	var response := _draft_guard()
@@ -70,7 +68,7 @@ func _read_record(operation: ProvidenceEditorOperation, native_id: int) -> Dicti
 	return {"ok":true,"record":opened.result.get("optionLabel" if family == "option-label" else "message", {}),"feedback":opened.result.get("feedback", {}),"uses":uses.result,"linkedSounds":opened.result.get("linkedSounds",{}),"index":opened.result.get("index",0)}
 
 func _load(operation: ProvidenceEditorOperation, identity: String, offset: int, query: String, focus_editor: bool, guard: Dictionary) -> Dictionary:
-	var page := await operation.request("option-label.list" if _view.family() == "option-label" else "message.list", {"offset":offset,"limit":128,"query":query})
+	var page := await operation.request("option-label.list" if _view.family() == "option-label" else "message.list", {"offset":offset,"limit":128,"query":query,"minimumCharacters":_view.near_limit_minimum()})
 	if not page.get("ok", false): return page
 	var rows: Array = page.result.get("items", [])
 	var selected := rows.find_custom(func(row): return str(row.identity) == identity)
@@ -101,6 +99,7 @@ func _open(operation: ProvidenceEditorOperation, native_id: int, guard: Dictiona
 	var valid := _check(guard)
 	if not valid.ok: return valid
 	_view.set_query("")
+	_view.clear_near_limit()
 	_view.receive_page(page.result, opened, true)
 	return opened
 
@@ -189,9 +188,6 @@ func revision() -> int:
 func _busy_changed(busy: bool, _label: String) -> void:
 	_view.set_operation_state(busy,_operations.requires_reopen)
 
-func _completed(_response: Dictionary) -> void:
-	_view.set_operation_state(false,_operations.requires_reopen)
-
 func session_generation() -> int:
 	return _generation
 
@@ -214,5 +210,4 @@ func dispose() -> void:
 	_bridge = null
 	if _operations != null:
 		_operations.busy_changed.disconnect(_busy_changed)
-		_operations.completed.disconnect(_completed)
 	_operations = null

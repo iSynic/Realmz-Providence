@@ -3,7 +3,7 @@ use super::{
 };
 use crate::{
     codecs::player_map_record_has_semantics,
-    model::{PlayerMapRecord, ProjectSnapshot},
+    model::{PlayerMapRecord, ProjectOrigin, ProjectSnapshot},
     rebuilt::{ApplicationMediaCatalog, RebuiltV3ScenarioProgram},
 };
 use std::collections::BTreeMap;
@@ -63,6 +63,9 @@ fn project_reachable(
     programs: &[&RebuiltV3ScenarioProgram],
     application_media: Option<&ApplicationMediaCatalog>,
 ) -> Result<Vec<RebuiltV3PlayerMap>, RebuiltV3WorldError> {
+    // Imported callers keep their instructions; an unavailable map is a deferred
+    // reference reported by runtime selection, not a reason to block the world.
+    let imported = matches!(snapshot.origin, ProjectOrigin::Imported { .. });
     let mut reachable = BTreeMap::new();
     for program in programs {
         for instruction in program
@@ -72,6 +75,9 @@ fn project_reachable(
         {
             let native_id = u32::from(instruction.id.unsigned_abs());
             if native_id >= 20 {
+                if imported {
+                    continue;
+                }
                 return Err(RebuiltV3WorldError::PlayerMapIdOutOfRange {
                     program: program.id.clone(),
                     native_id: instruction.id,
@@ -89,14 +95,19 @@ fn project_reachable(
             let record = records_by_id
                 .get(&native_id)
                 .copied()
-                .filter(|record| player_map_record_has_semantics(record))
-                .ok_or(RebuiltV3WorldError::MissingPlayerMap { program, native_id })?;
-            project_player_map(
-                snapshot,
-                record,
-                application_media,
-                PlayerMapPolicy::Reachable,
-            )
+                .filter(|record| player_map_record_has_semantics(record));
+            match record {
+                Some(record) => project_player_map(
+                    snapshot,
+                    record,
+                    application_media,
+                    PlayerMapPolicy::Reachable,
+                )
+                .map(Some),
+                None if imported => Ok(None),
+                None => Err(RebuiltV3WorldError::MissingPlayerMap { program, native_id }),
+            }
         })
-        .collect()
+        .collect::<Result<Vec<_>, _>>()
+        .map(|rows| rows.into_iter().flatten().collect())
 }

@@ -137,7 +137,7 @@ def reopen_imported(author, request, committed, row, opened):
     author.call('providence_project_open', {'path': 'imported'}, guarded=False)
     assert author.call('providence_project_import_classic_scenario_commit', request, guarded=False) == committed
     assert author.call('providence_message_open', {'nativeId': row['nativeId']})['message']['text'] == opened['text']
-    author.call('providence_history_redo', {'operationId': 'redo-imported-text-after-reopen'})
+    author.call('providence_history_redo', {'operationId': 'redo-imported-text-after-reopen', 'confirmOtherClient': True})
     assert author.call('providence_message_open', {'nativeId': row['nativeId']})['message']['text'] == 'Reviewed imported Café text'
 
 

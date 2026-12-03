@@ -149,7 +149,7 @@ fn action_point_state_uses_named_independent_targets_and_safe_land_range() {
             },
             "secondaryValues": {},
             "context": {"authoring": {
-                "modes": {"singleTarget": 0, "landRange": 1, "activationState": 0},
+                "modes": {"singleTarget": 0, "actionPointRange": 1, "activationState": 0},
                 "selections": {"rangeStartWithSign": 13, "rangeEnd": 18}
             }}
         }}),
@@ -157,7 +157,7 @@ fn action_point_state_uses_named_independent_targets_and_safe_land_range() {
     .unwrap();
     let controls = description["authoring"]["controls"].as_array().unwrap();
     assert_eq!(controls[0]["label"], "Single Action Point");
-    assert_eq!(controls[1]["label"], "Land Action Point Range");
+    assert_eq!(controls[1]["label"], "Action Point Range");
     assert_eq!(controls[2]["label"], "New State");
     assert_eq!(
         description["authoring"]["resolvedValues"]["singleTrigger"],

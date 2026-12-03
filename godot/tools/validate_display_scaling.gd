@@ -158,7 +158,8 @@ func _artwork_popup() -> void:
 	await _settle()
 	await popup.show_uses(UsesBridge.new(), "artwork-fixture", anchor)
 	await _settle()
-	_expect(popup.position == Vector2i(anchor.get_global_transform_with_canvas() * Vector2(0, anchor.size.y)), "Artwork uses menu anchors in the scaled viewport rather than physical screen pixels")
+	var corner := anchor.get_global_transform_with_canvas() * anchor.size
+	_expect(popup.position == Vector2i(Vector2(maxf(12, corner.x - popup.size.x), corner.y)), "Artwork uses menu anchors to its button's right edge in the scaled viewport rather than physical screen pixels")
 	popup.free()
 	anchor.free()
 

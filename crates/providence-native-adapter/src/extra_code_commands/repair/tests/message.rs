@@ -127,10 +127,13 @@ fn shared_message_commit_is_one_persistent_history_entry_with_exact_confirmation
     assert_eq!(saved["ok"], true, "{saved}");
     let (_, mut reopened) = ProjectStore::open_session(root.path().join("project")).unwrap();
     assert_eq!(reopened.snapshot(), session.snapshot());
+    // The reopened session is an earlier session's history, so Undo confirms it.
     reopened
-        .execute(providence_core::session::ExpectedRevisionCommand {
+        .navigate_history(providence_core::session::HistoryNavigation {
             expected_revision: reopened.revision(),
-            command: providence_core::session::EditorCommand::Undo,
+            direction: providence_core::session::HistoryDirection::Undo,
+            requester: None,
+            confirm_other_client: true,
         })
         .unwrap();
     assert_eq!(reopened.snapshot(), &before);

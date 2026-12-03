@@ -5,6 +5,9 @@ signal domain_selected(domain_id: String)
 signal route_requested(identity: String, action: String, label: String)
 signal map_requested(identity: String)
 signal special_land_requested
+# Emitted after the route buttons are rebuilt or their selection changes, so the
+# document route tabs can mirror them.
+signal routes_presented
 
 var _route_buttons: Array[Button] = []
 var _domain := ""
@@ -57,8 +60,19 @@ func configure_domain(domain_id: String) -> void:
 	%DomainRoutesScroll.custom_minimum_size.y = 222 if domain_id in ["linter", "export"] else 180
 	%MapContextSidebar.visible = domain_id == "maps"
 	sidebar_subtitle.hide()
+	# Sibling routes are presented as document route tabs; the explorer keeps
+	# only the Maps tool context.
 	for control in [sidebar_heading, %DomainRoutesScroll, %ProjectHeading, project_search, project_tree]:
-		control.visible = domain_id != "maps"
+		control.visible = false
+	routes_presented.emit()
+
+
+func domain() -> String:
+	return _domain
+
+
+func heading() -> String:
+	return str(ProvidenceRouteCatalog.ROUTES.get(_domain, {}).get("heading", ""))
 
 
 func buttons() -> Array[Button]:
@@ -71,13 +85,18 @@ func action_button(action: String) -> Button:
 	return null
 
 
-func select_route(identity: String, library_selected: bool, dungeon: bool, special_land_world: bool) -> void:
+## library_scope names the asset browser's scope when it is the current page, so
+## Reference Libraries and Scenario Assets each highlight their own route.
+func select_route(identity: String, library_scope: String, dungeon: bool, special_land_world: bool) -> void:
 	var selected: Button = null
+	var library_action := "" if library_scope.is_empty() else str({"stock": "asset-stock", "text": "asset-text"}.get(library_scope, "asset-scenario"))
 	for button in _route_buttons:
 		var action := str(button.get_meta("route_action", ""))
-		if library_selected and action == "asset-scenario":
-			selected = button
-			break
+		if not library_action.is_empty():
+			if action == library_action:
+				selected = button
+				break
+			continue
 		var candidate := str(button.get_meta("route_id"))
 		if ProvidenceRouteCatalog.tab_for_route(candidate) < 0: continue
 		if ProvidenceRouteCatalog.tab_for_route(candidate) != ProvidenceRouteCatalog.tab_for_route(identity): continue
@@ -87,7 +106,8 @@ func select_route(identity: String, library_selected: bool, dungeon: bool, speci
 		if action == "special-land-media" and special_land_world: continue
 		selected = button
 		break
-	for button in _route_buttons: button.button_pressed = button == selected
+	for button in _route_buttons: button.set_pressed_no_signal(button == selected)
+	routes_presented.emit()
 
 
 func _build_routes(domain_id: String) -> void:
@@ -109,7 +129,7 @@ func _build_routes(domain_id: String) -> void:
 		route.set_meta("document_tab", int(data[1]))
 		route.set_meta("route_action", str(data[2]))
 		route.set_meta("route_id", str(data[3]))
-		if int(data[1]) < 0 and str(data[2]) not in ["asset-scenario", "asset-stock"]:
+		if int(data[1]) < 0 and str(data[2]) not in ["asset-scenario", "asset-stock", "asset-text"]:
 			route.tooltip_text = "Route retained from Providence; its native workbench has not migrated yet."
 		route.pressed.connect(func(): route_requested.emit(str(data[3]), str(data[2]), str(data[0])))
 		_route_buttons.append(route)

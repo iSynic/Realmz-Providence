@@ -23,11 +23,11 @@ func _run() -> void:
 
 func _chooser_and_tools(shell) -> void:
 	var sidebar: Control = shell._map_context_sidebar
-	sidebar.get_node("%ChooseMap").pressed.emit(); await _frames(2)
-	_check(sidebar.get_node("%MapPicker").visible and sidebar.search.has_focus(), "Map picker did not open with search focus")
+	sidebar.open_map_picker(); await _frames(2)
+	_check(sidebar.collection.is_visible_in_tree() and sidebar.search.has_focus(), "Map list search did not take focus")
 	sidebar.search.text = "land:1"; sidebar.search.text_changed.emit(sidebar.search.text); await _frames(1)
 	_check(sidebar.collection.item_count == 1, "Map chooser search did not find exact named map")
-	sidebar.get_node("%MapPicker").hide(); sidebar.search.text = ""; sidebar.search.text_changed.emit("")
+	sidebar.search.text = ""; sidebar.search.text_changed.emit("")
 	var revision: int = shell._session_view.revision
 	for node: String in ["PaintTool", "PanTool", "SampleTool", "BucketTool", "WandTool", "EraseTool", "SelectTool"]:
 		var button: Button = sidebar.get_node("%" + node)
@@ -99,7 +99,7 @@ func _inspectors(shell) -> void:
 		inspector.get_node("%CollapseMapInspector").pressed.emit(); await _frames(3)
 		_check(inspector.get_node("%ShowMapInspector").is_visible_in_tree() and inspector.size.x <= 140, "Collapsed inspector lost its recovery rail")
 		inspector.get_node("%ShowMapInspector").pressed.emit(); await _frames(3)
-		_check(inspector.get_node("%InspectorChooser").is_visible_in_tree() and shell._workbenches.land.read_navigation_state() == before, "Inspector collapse changed canvas state")
+		_check(inspector.get_node("%CollapseMapInspector").is_visible_in_tree() and shell._workbenches.land.read_navigation_state() == before, "Inspector collapse changed canvas state")
 		var chooser: OptionButton = inspector.get_node("%InspectorChooser")
 		chooser.select(3); chooser.item_selected.emit(3); await _settle(shell)
 		_check(shell._map_inspector.is_visible_in_tree(), "Selection Inspector did not open")
@@ -107,7 +107,7 @@ func _inspectors(shell) -> void:
 		_check(shell._maps.paint.workspace.tiles_dock.is_visible_in_tree(), "Paint Inspector did not return")
 		_check(absf(shell._layout._inspector_host.size.x - 400) < 5, "Pane changes lost the resized inspector width")
 		var land: Control = shell._workbenches.land
-		for control in [land.get_node("MapToolbar/ZoomIn"),land.get_node("MapToolbar/ZoomFit"),land.get_node("PaintSelectionContext/CellScript")]:
+		for control in [land.get_node("MapToolbar/ZoomIn"),land.get_node("MapToolbar/ZoomFit")]:
 			_check(land.get_global_rect().encloses(control.get_global_rect()), "Map controls overflowed the compact document")
 
 

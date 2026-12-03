@@ -2,6 +2,7 @@ use super::{ExtraCodeBranchLayout, Revision};
 use crate::model::{LevelType, NativeRecordId, StableId};
 
 mod formatting;
+pub use formatting::{RECORD_BASE_CHANGED, RECORD_BASE_CHANGED_TEXT};
 #[cfg(test)]
 mod tests;
 
@@ -10,6 +11,10 @@ pub enum SessionError {
     RevisionConflict {
         expected: Revision,
         actual: Revision,
+    },
+    /// A record draft's base predates another change to an entity this command writes.
+    RecordBaseChanged {
+        record_id: StableId,
     },
     MessageNotFound(StableId),
     InvalidMessageDraft(String),
@@ -200,8 +205,15 @@ pub enum SessionError {
         source: StableId,
         slot: u16,
     },
+    InvalidSafeAction(String),
+    SafeActionNotFound(StableId),
     NothingToUndo,
     NothingToRedo,
+    /// The next history step belongs to another client or an earlier session
+    /// and the caller did not confirm reverting it.
+    HistoryConfirmationRequired(Box<super::HistoryStep>),
+    /// The session was opened for viewing; no command may change it.
+    ReadOnly,
 }
 
 impl std::fmt::Display for SessionError {

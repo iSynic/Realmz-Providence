@@ -16,6 +16,10 @@ fn slimmer_accepts_only_the_exact_supported_schema_and_origin_pairs() {
     assert!(supported_schema_contract(6, v6, "authored"));
     assert!(!supported_schema_contract(6, v6, "unknown"));
     assert!(!supported_schema_contract(6, "wrong-hash", "imported"));
+    let v9 = providence_core::rebuilt::REBUILT_V9_SCHEMA_SHA256;
+    assert!(supported_schema_contract(9, v9, "imported"));
+    assert!(supported_schema_contract(9, v9, "authored"));
+    assert!(!supported_schema_contract(9, v6, "authored"));
     assert!(supported_schema_contract(
         5,
         providence_core::rebuilt::REBUILT_V5_SCHEMA_SHA256,

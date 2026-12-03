@@ -4,7 +4,7 @@
 
 [node name="MonsterTile" type="Button"]
 script = ExtResource("1")
-custom_minimum_size = Vector2(64, 64)
+custom_minimum_size = Vector2(96, 112)
 toggle_mode = true
 focus_mode = 0
 size_flags_horizontal = 0
@@ -15,10 +15,10 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 6.0
-offset_top = 4.0
-offset_right = -6.0
-offset_bottom = -14.0
+offset_left = 8.0
+offset_top = 6.0
+offset_right = -8.0
+offset_bottom = -36.0
 expand_mode = 1
 stretch_mode = 5
 texture_filter = 1
@@ -30,11 +30,15 @@ anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 4.0
-offset_top = -14.0
+offset_top = -34.0
 offset_right = -4.0
 offset_bottom = -2.0
 theme_override_font_sizes/font_size = 10
-horizontal_alignment = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+max_lines_visible = 2
+text_overrun_behavior = 3
 mouse_filter = 2
 
 [node name="Warning" type="Label" parent="."]

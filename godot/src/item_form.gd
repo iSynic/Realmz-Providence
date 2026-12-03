@@ -16,6 +16,7 @@ var _mask_controls: Array[CheckBox] = []
 var _reference_buttons: Dictionary = {}
 var _reference_labels: Dictionary = {}
 var _section := "Identity"
+var _sound_label := {}
 
 
 func _ready() -> void:
@@ -41,6 +42,7 @@ func _bind_controls() -> void:
 			var field := str(control.get_meta("field_name"))
 			if not _controls.has(field): _controls[field] = []
 			_controls[field].append(control)
+			if control is SpinBox: control.get_line_edit().theme_type_variation = &"ItemNumber"
 			if control is SpinBox: control.value_changed.connect(func(value: float): _edit(field, int(value)))
 			elif control is LineEdit: control.text_changed.connect(func(text: String): _edit(field, text))
 			elif control is TextEdit: control.text_changed.connect(func(): _edit(field, control.text))
@@ -117,11 +119,12 @@ func set_locked(locked: bool) -> void:
 	var enabled := _editable and not _locked and not _definition.is_empty()
 	for controls: Array in _controls.values():
 		for control in controls:
-			if control is SpinBox: control.editable = enabled
+			if control is SpinBox: preload("res://src/spin_box_read_only.gd").apply(control, not enabled)
 			elif control is LineEdit or control is TextEdit: control.editable = enabled
 			elif control is CheckBox: control.disabled = not enabled
 	for control in _mask_controls: control.disabled = not enabled
 	for control: Button in _reference_buttons.values(): control.disabled = not enabled
+	_show_named_pickers(enabled)
 	find_child("ChooseCategories", true, false).disabled = not enabled
 	var sound_preview := find_child("PlaySound", true, false) as Button
 	var has_sound := not _definition.is_empty() and int(_definition.get("soundId", 0)) != 0
@@ -161,11 +164,45 @@ func _refresh_labels() -> void:
 		var field := "itemCategoryMaskLow" if index < 32 else "itemCategoryMaskHigh"
 		if (int(_definition.get(field, 0)) & (1 << (31 - index % 32))) != 0: categories.append(Labels.ITEM_CATEGORIES[index])
 	find_child("CategorySummary", true, false).text = "%d selected · %s" % [categories.size(), ", ".join(categories)]
-	var item_type := int(_definition.get("itemType", 0))
-	find_child("TypeExplanation", true, false).text = "%d · %s · Negative cost marks a unique item." % [item_type, TYPE_NAMES[absi(item_type)] if absi(item_type) < TYPE_NAMES.size() else "Unknown type; exact value retained"]
+	_named_picker_labels()
+	var charges := find_child("InitialCharges", true, false) as SpinBox
+	charges.suffix = "(unlimited)" if int(_definition.get("initialCharges", 0)) == -1 else ""
+	find_child("TypeExplanation", true, false).text = "Negative cost marks a unique item."
 	for pair in [["ItemUnidentifiedName", "unidentifiedName"], ["ItemIdentifiedName", "name"], ["ItemDescription", "description"]]:
-		find_child(pair[0] + "Count", true, false).text = "%d characters · 255-byte Classic limit" % str(_definition.get(pair[1], "")).length()
+		find_child(pair[0] + "Count", true, false).text = "%d / 255 characters" % str(_definition.get(pair[1], "")).length()
 	find_child("EffectPreview", true, false).text = "Exact effects %s · Weight per charge %d · %s" % [str(_definition.get("special", [])), int(_definition.get("weightPerCharge", 0)), "Drop when empty" if _definition.get("dropOnEmpty", false) else "Retain when empty"]
+
+
+# Type, sound and artwork read as names; the exact number stays editable beside the picker
+# for scenario items and appears in the tooltip. Stock artwork shows only in the header.
+func _show_named_pickers(enabled: bool) -> void:
+	find_child("IconIdField", true, false).visible = enabled
+	for field in ["itemType", "soundId", "iconId"]:
+		var spin := control_for(field) as SpinBox
+		spin.visible = enabled
+		spin.size_flags_horizontal = Control.SIZE_FILL
+		spin.custom_minimum_size.x = 96
+		var button := _reference_buttons[field] as Button
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+
+
+func show_sound_label(value: int, label: String) -> void:
+	_sound_label = {"value": value, "label": label}
+	_refresh_labels()
+
+
+func _named_picker_labels() -> void:
+	var item_type := int(_definition.get("itemType", 0))
+	var type_button := _reference_buttons["itemType"] as Button
+	type_button.text = TYPE_NAMES[absi(item_type)] if absi(item_type) < TYPE_NAMES.size() else "Type %d" % item_type
+	type_button.tooltip_text = "Equipment / use type %d" % item_type
+	var sound := int(_definition.get("soundId", 0))
+	var sound_button := _reference_buttons["soundId"] as Button
+	sound_button.text = "None" if sound == 0 else (str(_sound_label.label) if int(_sound_label.get("value", 0)) == sound else "Sound %d" % sound)
+	sound_button.tooltip_text = "Use sound %d" % sound
+	(_reference_buttons["iconId"] as Button).tooltip_text = "Artwork %d" % int(_definition.get("iconId", 0))
 
 
 func show_text_feedback(feedback: Array) -> void:
@@ -173,7 +210,7 @@ func show_text_feedback(feedback: Array) -> void:
 		var control := control_for(str(row.field))
 		if control == null: continue
 		var count := find_child(control.name + "Count", true, false) as Label
-		count.text = str(row.error) if row.get("error") != null else "%d / 255 bytes · Classic MacRoman" % int(row.byteCount)
+		count.text = str(row.error) if row.get("error") != null else "%d / 255 characters" % int(row.byteCount)
 
 
 func _sync_values(field: String) -> void:

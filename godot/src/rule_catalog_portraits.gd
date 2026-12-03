@@ -12,7 +12,6 @@ func initialize(view: ProvidenceRuleAuthoringEditor, operations: ProvidenceEdito
 	view.catalog_applied.connect(load_rows)
 
 func load_rows(rows: Array, revision: int) -> void:
-	if _view.rule_kind != "race": return
 	_request += 1
 	var request_id := _request
 	var generation: int = _generation.call()

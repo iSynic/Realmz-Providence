@@ -8,6 +8,11 @@ use crate::model::ProjectSnapshot;
 const DISABLED: i16 = 0;
 const ENABLED: i16 = 1;
 const IMPORTED: i16 = 2;
+// The range's map choice. A dungeon range stores its record numbers negated,
+// since EC3's sign selects the map (FD-SCENARIO-030).
+const LAND: i16 = ENABLED;
+const DUNGEON: i16 = 3;
+const RANGE: &str = "actionPointRange";
 const MAX_ACTION_POINT: i16 = ACTION_POINTS_PER_LEVEL as i16 - 1;
 
 pub(super) fn resolve(
@@ -18,14 +23,23 @@ pub(super) fn resolve(
         resolved_values: query.values.clone(),
         ..Default::default()
     };
-    resolve_single(query, &mut result)?;
-    resolve_range(query, &mut result)?;
+    // The single target's meaning depends on whether a range is written, so the
+    // range resolves first while the controls keep their visible order.
+    let range = resolve_range(query, &mut result)?;
+    let single = resolve_single(query, &mut result)?;
+    result.controls.extend([single, range]);
     resolve_activation(query, &mut result)?;
     Ok(result)
 }
 
+fn has_range(result: &ActionAuthoringProjection) -> bool {
+    ["rangeStartWithSign", "rangeEnd"]
+        .iter()
+        .any(|key| result.resolved_values.get(*key).copied().unwrap_or(0) != 0)
+}
+
 fn validate_keys(query: &ActionFormDescribeQuery) -> Result<(), String> {
-    let valid_mode = |key: &str| matches!(key, "singleTarget" | "landRange" | "activationState");
+    let valid_mode = |key: &str| matches!(key, "singleTarget" | RANGE | "activationState");
     let valid_selection = |key: &str| {
         matches!(
             key,
@@ -50,14 +64,17 @@ fn validate_keys(query: &ActionFormDescribeQuery) -> Result<(), String> {
     Ok(())
 }
 
+// With no range, word 1 zero names Action Point 0 in Rebuilt (FD-SCENARIO-029);
+// with a range it means "no single target".
 fn resolve_single(
     query: &ActionFormDescribeQuery,
     result: &mut ActionAuthoringProjection,
-) -> Result<(), String> {
+) -> Result<AuthoringModeControl, String> {
     let imported = value(query, "singleTrigger");
+    let imported_range = value(query, "rangeStartWithSign") != 0 || value(query, "rangeEnd") != 0;
     let inferred = match imported {
-        0 => DISABLED,
-        1..=MAX_ACTION_POINT => ENABLED,
+        0 if imported_range => DISABLED,
+        0..=MAX_ACTION_POINT => ENABLED,
         _ => IMPORTED,
     };
     let explicit = query.context.authoring.modes.get("singleTarget").copied();
@@ -69,59 +86,66 @@ fn resolve_single(
         ENABLED => selected,
         _ => imported,
     };
+    let range = has_range(result);
+    let lowest = if range { 1 } else { 0 };
     if mode == ENABLED
         && (explicit.is_some() || selection(query, "singleTrigger").is_some())
-        && !matches!(resolved, 1..=MAX_ACTION_POINT)
+        && !(lowest..=MAX_ACTION_POINT).contains(&resolved)
     {
         result.errors.push(format!(
-            "Select an Action Point from 1 through {MAX_ACTION_POINT} for the single target."
+            "Select an Action Point from {lowest} through {MAX_ACTION_POINT} for the single target."
         ));
+    }
+    if mode == DISABLED && !range {
+        result.errors.push(
+            "Choose a single Action Point or a range. A step with neither changes Action Point 0."
+                .into(),
+        );
     }
     result
         .resolved_values
         .insert("singleTrigger".into(), resolved);
-    result.controls.push(toggle_control(
+    Ok(toggle_control(
         "singleTarget",
         "Single Action Point",
         mode,
         &["singleTrigger"],
-        imported,
-    ));
-    Ok(())
+        imported_display(mode, imported),
+    ))
 }
 
 fn resolve_range(
     query: &ActionFormDescribeQuery,
     result: &mut ActionAuthoringProjection,
-) -> Result<(), String> {
+) -> Result<AuthoringModeControl, String> {
     let low = value(query, "rangeStartWithSign");
     let high = value(query, "rangeEnd");
-    let inferred = if low == 0 && high == 0 {
-        DISABLED
-    } else if (1..=MAX_ACTION_POINT).contains(&low) && (low..=MAX_ACTION_POINT).contains(&high) {
-        ENABLED
-    } else {
-        IMPORTED
-    };
-    let explicit = query.context.authoring.modes.get("landRange").copied();
-    let mode = explicit.unwrap_or(inferred);
-    require_supported_mode(mode, explicit, "Land range")?;
-    let selected_low = selection(query, "rangeStartWithSign").unwrap_or(low);
-    let selected_high = selection(query, "rangeEnd").unwrap_or(high);
+    let explicit = query.context.authoring.modes.get(RANGE).copied();
+    if explicit.is_some_and(|mode| !matches!(mode, DISABLED | LAND | DUNGEON)) {
+        return Err("Action Point Range must be Do not change, Land or Dungeon.".into());
+    }
+    let mode = explicit.unwrap_or_else(|| inferred_range(low, high));
+    // The fields show record numbers; the map choice supplies the stored sign.
+    let selected_low = selection(query, "rangeStartWithSign").unwrap_or(low.saturating_abs());
+    let selected_high = selection(query, "rangeEnd").unwrap_or(high.saturating_abs());
     let (resolved_low, resolved_high) = match mode {
         DISABLED => (0, 0),
-        ENABLED => (selected_low, selected_high),
+        LAND => (selected_low, selected_high),
+        DUNGEON => (
+            selected_low.saturating_neg(),
+            selected_high.saturating_neg(),
+        ),
         _ => (low, high),
     };
-    if mode == ENABLED
+    if matches!(mode, LAND | DUNGEON)
         && (explicit.is_some()
             || selection(query, "rangeStartWithSign").is_some()
             || selection(query, "rangeEnd").is_some())
-        && (!(1..=MAX_ACTION_POINT).contains(&resolved_low)
-            || !(resolved_low..=MAX_ACTION_POINT).contains(&resolved_high))
+        && (!(1..=MAX_ACTION_POINT).contains(&selected_low)
+            || !(selected_low..=MAX_ACTION_POINT).contains(&selected_high))
     {
         result.errors.push(format!(
-            "Select an inclusive Land Action Point range from 1 through {MAX_ACTION_POINT}."
+            "Select an inclusive Action Point range from 1 through {MAX_ACTION_POINT}."
         ));
     }
     result
@@ -130,14 +154,48 @@ fn resolve_range(
     result
         .resolved_values
         .insert("rangeEnd".into(), resolved_high);
-    result.controls.push(toggle_control(
-        "landRange",
-        "Land Action Point Range",
-        mode,
-        &["rangeStartWithSign", "rangeEnd"],
-        low,
-    ));
-    Ok(())
+    let display = if mode == IMPORTED {
+        // Other encodings stay exact and are described by the records they change.
+        let records = super::trigger_mutation_targets::range_records(low, high);
+        let summary = super::trigger_mutation_targets::describe_records(&records, low < 0);
+        format!("Changes {summary}. The authored values {low} and {high} are kept as written.")
+    } else {
+        String::new()
+    };
+    Ok(range_control(mode, display))
+}
+
+fn inferred_range(low: i16, high: i16) -> i16 {
+    if low == 0 && high == 0 {
+        DISABLED
+    } else if (1..=MAX_ACTION_POINT).contains(&low) && (low..=MAX_ACTION_POINT).contains(&high) {
+        LAND
+    } else if (-MAX_ACTION_POINT..=-1).contains(&low) && (-MAX_ACTION_POINT..=low).contains(&high) {
+        DUNGEON
+    } else {
+        IMPORTED
+    }
+}
+
+fn range_control(mode: i16, display: String) -> AuthoringModeControl {
+    let fields = ["rangeStartWithSign", "rangeEnd"];
+    AuthoringModeControl {
+        key: RANGE.into(),
+        label: "Action Point Range".into(),
+        value: mode,
+        choices: vec![
+            choice(DISABLED, "Do not change"),
+            choice(LAND, "Land Action Points"),
+            choice(DUNGEON, "Dungeon Action Points"),
+        ],
+        member_fields: fields.iter().map(|field| (*field).into()).collect(),
+        active_fields: if mode == DISABLED {
+            Vec::new()
+        } else {
+            fields.iter().map(|field| (*field).into()).collect()
+        },
+        display,
+    }
 }
 
 fn resolve_activation(
@@ -205,7 +263,7 @@ fn toggle_control(
     label: &str,
     mode: i16,
     fields: &[&str],
-    imported: i16,
+    display: String,
 ) -> AuthoringModeControl {
     AuthoringModeControl {
         key: key.into(),
@@ -218,7 +276,7 @@ fn toggle_control(
         } else {
             Vec::new()
         },
-        display: imported_display(mode, imported),
+        display,
     }
 }
 
@@ -262,9 +320,29 @@ pub(super) fn decorate(
         field.label = "Target Map".into();
         field.minimum = 0;
     }
-    decorate_action_point(fields, "singleTrigger", mode("singleTarget"));
-    decorate_action_point(fields, "rangeStartWithSign", mode("landRange"));
-    decorate_action_point(fields, "rangeEnd", mode("landRange"));
+    let single_minimum = if has_range(projection) { 1 } else { 0 };
+    decorate_action_point(
+        fields,
+        "singleTrigger",
+        mode("singleTarget"),
+        single_minimum,
+    );
+    let range = match mode(RANGE) {
+        Some(LAND | DUNGEON) => Some(ENABLED),
+        other => other,
+    };
+    for key in ["rangeStartWithSign", "rangeEnd"] {
+        decorate_action_point(fields, key, range, 1);
+        if range != Some(ENABLED) {
+            continue;
+        }
+        if let Some(field) = fields.iter_mut().find(|field| field.key == key) {
+            field.value = field.value.saturating_abs();
+            if let Some(preview) = field.preview.as_mut() {
+                preview.value = field.value;
+            }
+        }
+    }
     if let Some(field) = fields.iter_mut().find(|field| field.key == "percent") {
         field.special_values.clear();
         if mode("activationState") == Some(ENABLED) {
@@ -274,11 +352,16 @@ pub(super) fn decorate(
     }
 }
 
-fn decorate_action_point(fields: &mut [DescribedActionField], key: &str, mode: Option<i16>) {
+fn decorate_action_point(
+    fields: &mut [DescribedActionField],
+    key: &str,
+    mode: Option<i16>,
+    minimum: i16,
+) {
     let Some(field) = fields.iter_mut().find(|field| field.key == key) else {
         return;
     };
-    field.minimum = 1;
+    field.minimum = minimum;
     field.maximum = MAX_ACTION_POINT;
     field.special_values.clear();
     if mode == Some(ENABLED) {
@@ -295,11 +378,11 @@ pub(super) fn field_presentation(field: &ActionSemanticInventoryField) -> (Strin
     match field.index {
         0 => (
             "Target Map".into(),
-            "Map containing the Action Points whose activation chance will change.".into(),
+            "Map containing the Action Points whose activation chance will change. A range chooses land or dungeon; without one, the step uses its own kind of map.".into(),
         ),
         1 => (
             "Single Action Point".into(),
-            "Optional individual Action Point on the target map.".into(),
+            "Individual Action Point on the target map. With no range, 0 means Action Point 0; with a range, 0 means no single Action Point.".into(),
         ),
         2 => (
             "Activation Chance".into(),
@@ -307,11 +390,11 @@ pub(super) fn field_presentation(field: &ActionSemanticInventoryField) -> (Strin
         ),
         3 => (
             "Range Start".into(),
-            "First Action Point in the inclusive land-map range.".into(),
+            "First Action Point record number in the inclusive range. A dungeon range stores its record numbers as negative values.".into(),
         ),
         4 => (
             "Range End".into(),
-            "Last Action Point in the inclusive land-map range.".into(),
+            "Last Action Point record number in the inclusive range.".into(),
         ),
         _ => (field.label.clone(), field.help.clone()),
     }

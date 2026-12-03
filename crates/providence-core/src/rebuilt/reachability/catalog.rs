@@ -1,5 +1,5 @@
 use super::super::runtime_ids::action_point_program_id;
-use super::super::{placed_trigger_is_defined, simple_encounter_is_runtime_representable};
+use super::super::{placed_trigger_is_defined_in, simple_encounter_is_runtime_representable};
 use super::identities::{complex_program, simple_program, xap_program};
 use super::{
     RebuiltV3ReachabilityError, RebuiltV3ReachabilityRelation, RebuiltV3ReachabilityTarget,
@@ -76,7 +76,7 @@ fn program_catalog(
         .world
         .action_points
         .iter()
-        .filter(|trigger| placed_trigger_is_defined(trigger))
+        .filter(|trigger| placed_trigger_is_defined_in(snapshot, trigger))
     {
         insert_program(
             &mut programs,

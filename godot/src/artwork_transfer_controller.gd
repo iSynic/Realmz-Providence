@@ -187,9 +187,7 @@ func current_picture(item: Dictionary, request_id: int) -> void:
 func _wait_for_read(generation: int) -> bool:
 	# Search/preview coalesces by the picker's request identity. Mutations never
 	# wait here: their submission must fail immediately when the transport is busy.
-	while operations.busy:
-		await operations.completed
-		await operations.get_tree().process_frame
+	await operations.wait_until_idle()
 	return generation == _generation and _bridge != null and not operations.requires_reopen
 
 

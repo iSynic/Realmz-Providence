@@ -15,6 +15,8 @@ use fixtures::*;
 mod failures;
 mod legacy_item_texts;
 mod legacy_random_bounds;
+mod monster_sides;
+mod safe_actions_export;
 mod scenario_read;
 mod source_compression;
 
@@ -233,4 +235,91 @@ fn manifest_refuses_an_oversized_aggregate_without_reading_payloads() {
         Err(RebuiltV3ArchiveError::InvalidManifest(reason))
             if reason.contains("payload") && reason.contains("inspection limit")
     ));
+}
+
+#[test]
+fn schema_v8_phase3_archive_roundtrips_with_status_effects_and_script_hooks() {
+    let mut documents = reimportable_documents();
+    for (_, bytes) in &mut documents {
+        let mut document: Value = serde_json::from_slice(bytes).unwrap();
+        document["schemaVersion"] = json!(8);
+        if document["kind"] == "realmz2.world" {
+            for map in document["maps"].as_array_mut().unwrap() {
+                let w = map["width"].as_u64().unwrap() as usize;
+                let h = map["height"].as_u64().unwrap() as usize;
+                map["classicTileValues"] = json!(vec![0i16; w * h]);
+            }
+        }
+        if document["kind"] == "realmz2.content" {
+            document["statusEffects"] = json!([
+                {
+                    "id": "scenario.package-fixture.effect.dire_bear_form",
+                    "name": "Dire Bear Form",
+                    "description": "Shapeshift form.",
+                    "iconResource": "cicn:9102",
+                    "kind": "form",
+                    "tags": ["magic", "shapeshift"],
+                    "combatOnly": false,
+                    "clearOnDeath": true,
+                    "durationUnit": "rounds",
+                    "defaultDuration": 10,
+                    "stackMode": "refresh",
+                    "maxStacks": 1,
+                    "formPriority": 10,
+                    "impliesConditions": [],
+                    "formOverlay": {
+                        "portraitResource": "pict:9202",
+                        "combatIconResource": "cicn:9102",
+                        "suppressEquipment": true,
+                        "lockedSlots": ["weapon"],
+                        "statOverrides": {"brawn": 22},
+                        "attackOverrides": [],
+                        "grantedSpells": [],
+                        "suppressedSpellSchools": ["sorcerer"]
+                    },
+                    "modifiers": [
+                        {"stat": "armor", "op": "add", "value": 4, "perStack": false}
+                    ],
+                    "hooks": {}
+                }
+            ]);
+        }
+        *bytes = serde_json::to_vec(&document).expect("canonical serialization");
+    }
+    let files = borrowed_files(&documents);
+    let capabilities = vec![
+        "realmz.core.classic-rules-v1".into(),
+        "realmz.scenario.classic-vm-v1".into(),
+        "realmz.scenario.companions-v1".into(),
+        "realmz.scenario.rule-hooks-v1".into(),
+        "realmz.scenario.safe-actions-v1".into(),
+        "realmz.scenario.status-effects-v1".into(),
+        "realmz.world.topology-v2".into(),
+    ];
+    let manifest = providence_core::rebuilt::compile_rebuilt_v8_manifest(
+        &snapshot(),
+        &compiler(),
+        &capabilities,
+        &files,
+    )
+    .expect("v8 manifest");
+    let bytes = write_rebuilt_v3_archive(Cursor::new(Vec::new()), &manifest, &files)
+        .expect("v8 archive")
+        .into_inner();
+    let inspected = inspect_rebuilt_v3_archive(Cursor::new(bytes)).expect("inspect v8 archive");
+    assert_eq!(inspected.manifest.schema_version, 8);
+    assert_eq!(
+        inspected.manifest.schema_hash,
+        providence_core::rebuilt::REBUILT_V8_SCHEMA_SHA256
+    );
+    let effects = inspected
+        .content
+        .status_effects
+        .as_ref()
+        .expect("statusEffects decoded");
+    assert_eq!(effects.len(), 1);
+    assert_eq!(
+        effects[0].id.0,
+        "scenario.package-fixture.effect.dire_bear_form"
+    );
 }

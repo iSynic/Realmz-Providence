@@ -80,7 +80,7 @@ func _economy(viewport: Vector2i) -> void:
 	var treasure: Control = shell._documents.view("economy.treasure")
 	assert((await shell._workbenches.treasure_commands.open_native_id(10)).ok)
 	treasure.get_node("%Gold").text = "77"; treasure.get_node("%Gold").text_changed.emit("77")
-	treasure.get_node("EconomyNavigation/ItemsTab").pressed.emit(); await process_frame
+	shell._navigation.select_route("economy.items"); await process_frame
 	assert(shell._unapplied_dialog.visible and shell._unapplied_dialog.dialog_text.contains("Treasure 10"))
 	await save_capture("economy-dirty","economy.treasure",viewport)
 	shell._unapplied_dialog.canceled.emit(); shell._unapplied_dialog.hide(); treasure.discard_draft()

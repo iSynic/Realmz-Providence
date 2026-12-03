@@ -25,7 +25,7 @@ func _run() -> void:
 	root.add_child(_operations)
 	if not _ok(_bridge.create_project("monster-drag-journey", args[0].path_join("project"))): return
 	if not _ok(_bridge.request("monster.create", {"expectedRevision": 0, "setId": 0, "nativeId": 9})): return
-	_route = load("res://src/monster_editor.tscn").instantiate()
+	_route = load("res://src/monster_library_editor.tscn").instantiate()
 	root.add_child(_route)
 	_route.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_route.configure_operations(_operations, func(): return _bridge)

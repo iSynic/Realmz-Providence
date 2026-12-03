@@ -15,6 +15,8 @@ var _request_generation := 0
 var _compiler: Dictionary = {}
 var _readiness := ProvidenceReadinessJob.new()
 
+const WAIT_FOR_CANCEL_MS := 10000
+
 
 func initialize(view: ProvidencePublishWorkbench, operations: ProvidenceEditorOperation, context: Callable, read_bridge: Callable) -> void:
 	_view = view
@@ -59,6 +61,14 @@ func recheck(borrowed: ProvidenceEditorOperation = null) -> Dictionary:
 	_request_generation += 1
 	var guard := _guard(0)
 	_view.begin_check()
+	# Leaving Issues cancels its publish check asynchronously; wait for it rather than failing as busy.
+	var waited := Time.get_ticks_msec()
+	while borrowed == null and _operations.busy and Time.get_ticks_msec() - waited < WAIT_FOR_CANCEL_MS:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+		if not _guard_current(guard): return _stale()
+	if borrowed == null and _operations.busy:
+		_view.present_failure("The Issues check is still stopping · Check again")
+		return {"ok": false, "busy": true, "error": "The Issues check is still stopping."}
 	_readiness.bridge = _read_bridge.call()
 	var readiness_params := {"target": "rebuilt" if _view.target() == "rebuilt" else "classic", "offset": 0, "limit": 8}
 	if _view.target() == "rebuilt":
@@ -72,7 +82,7 @@ func recheck(borrowed: ProvidenceEditorOperation = null) -> Dictionary:
 	if checked.get("ok", false):
 		response = await _operations.run_workflow(_read_bridge.call(), "Check %s publishing" % _view.target().capitalize(), _inspect.bind(guard, checked), borrowed)
 	if not _guard_current(guard):
-		if int(guard.request) == _request_generation: _view.invalidate("Project changed · Recheck before publishing.")
+		if int(guard.request) == _request_generation: _view.invalidate("Project changed · Check again before publishing.")
 		return _stale()
 	if not response.get("ok", false):
 		_view.present_failure(str(response.get("error", "Publishing readiness could not be inspected.")))
@@ -80,11 +90,10 @@ func recheck(borrowed: ProvidenceEditorOperation = null) -> Dictionary:
 	var result := response.result as Dictionary
 	var revision := int(_context.call().get("revision", -1))
 	if int(result.readiness.get("revision", -1)) != revision or (not result.plan.is_empty() and int(result.plan.get("revision", -1)) != revision):
-		_view.invalidate("Project changed · Recheck before publishing.")
+		_view.invalidate("Project changed · Check again before publishing.")
 		return _stale()
 	_compiler = result.compiler
 	_view.present_check(result.readiness, result.plan, result.compiler)
-	if result.has("benchmark"): _view.present_benchmark(result.benchmark)
 	_view.focus_route(_view.route_identity())
 	status_changed.emit("%s publishing checked · revision %d" % [_view.target().capitalize(), int(result.readiness.revision)])
 	return response
@@ -92,7 +101,7 @@ func recheck(borrowed: ProvidenceEditorOperation = null) -> Dictionary:
 
 func load_page(offset: int) -> Dictionary:
 	if _view.checked_revision() != int(_context.call().get("revision", -1)):
-		_view.invalidate("Project changed · Recheck before browsing files.")
+		_view.invalidate("Project changed · Check again before browsing files.")
 		return {"ok": false, "stale": true, "error": "Project changed before the next file page loaded."}
 	_request_generation += 1
 	var guard := _guard(offset)
@@ -103,7 +112,7 @@ func load_page(offset: int) -> Dictionary:
 		_view.present_page_failure(str(response.get("error", "The file page could not be loaded.")))
 		return response
 	if int(response.result.get("revision", -1)) != _view.checked_revision():
-		_view.invalidate("Project changed · Recheck before browsing files.")
+		_view.invalidate("Project changed · Check again before browsing files.")
 		return _stale()
 	_view.present_page(response.result)
 	return response
@@ -120,7 +129,7 @@ func run_benchmark() -> Dictionary:
 	if not _guard_current(guard): return _stale()
 	if response.get("ok", false):
 		if int(response.result.get("revision", -1)) != expected or expected != int(_context.call().get("revision", -1)):
-			_view.invalidate("Project changed · Recheck before publishing.")
+			_view.invalidate("Project changed · Check again before publishing.")
 			return _stale()
 		_view.present_benchmark(response.result)
 		status_changed.emit("Project benchmark refreshed · revision %d" % int(response.result.revision))
@@ -133,7 +142,7 @@ func publish_to(target: String, path: String) -> Dictionary:
 	if target != _view.target(): return _stale()
 	var expected := _view.checked_revision()
 	if expected < 0 or expected != int(_context.call().get("revision", -1)):
-		_view.invalidate("Project changed · Recheck before publishing.")
+		_view.invalidate("Project changed · Check again before publishing.")
 		return {"ok": false, "stale": true, "error": "Project changed before publishing."}
 	_view.begin_publish()
 	var guard := _guard(0)
@@ -153,6 +162,7 @@ func publish_to(target: String, path: String) -> Dictionary:
 
 
 func _inspect(operation: ProvidenceEditorOperation, guard: Dictionary, readiness: Dictionary) -> Dictionary:
+	await preload("res://src/publish_blocker_language.gd").name_sources(readiness.result, operation.request)
 	var compiler := await operation.request("compiler.describe")
 	if not compiler.get("ok", false): return compiler
 	if not _guard_current(guard): return _stale()
@@ -226,7 +236,7 @@ func _plan_method() -> String:
 
 
 func _plan_params(compiler: Dictionary, offset: int) -> Dictionary:
-	var params := {"offset": offset, "limit": ProvidencePublishWorkbench.PAGE_SIZE}
+	var params := {"offset": offset, "limit": _view.page_size}
 	params.merge(_view.trim_parameters())
 	if _view.target() == "rebuilt": params.merge(_package_options(compiler))
 	return params

@@ -1,7 +1,9 @@
 class_name ProvidenceRouteCatalog
 extends RefCounted
 
-const LEGACY_ROUTE_DESTINATIONS := {"economy.bag": -1, "economy.vault": 32}
+# Donor routes that converge on another strip keep resolving to their document.
+# Decoded Records and Advanced Resources are developer diagnostics under Validate & Publish.
+const LEGACY_ROUTE_DESTINATIONS := {"economy.bag": -1, "economy.vault": 32, "assets.decoded-records": 37, "assets.resource-forks": 38}
 const VALIDATE_PUBLISH_ROUTES := [
 	["IS  Issues", 33, "", "linter.issues"],
 	["RD  Readiness", 34, "", "linter.readiness"],
@@ -13,7 +15,7 @@ const VALIDATE_PUBLISH_ROUTES := [
 
 const ROUTES := {
 	"maps": {
-		"heading": "LAND / DUNGEON MAPS",
+		"heading": "MAPS",
 		"subtitle": "Land levels, dungeon levels, layout, and tile painting.",
 		"routes": [
 			["LD  Land Editor", 1, "first-land-map", "maps.land"],
@@ -35,6 +37,7 @@ const ROUTES := {
 			["EX  Extra Action Points", 3, "", "scripts.macros"],
 			["GM  Global Macros", 6, "", "scripts.global-macros"],
 			["QU  Quests", 14, "", "scripts.quests"],
+			["SA  Scenario Actions", 39, "", "scripts.scenario-actions"],
 		],
 	},
 	"text": {
@@ -68,11 +71,12 @@ const ROUTES := {
 	},
 	"rules": {
 		"heading": "CHARACTERS & MAGIC",
-		"subtitle": "Spells, races and castes for scenario characters.",
+		"subtitle": "Spells, races, castes, and Rebuilt Status Effects & Forms.",
 		"routes": [
 			["SP  Spell Editor", 23, "", "rules.spells"],
 			["RA  Race Editor", 24, "", "rules.races"],
 			["CA  Caste Editor", 25, "", "rules.castes"],
+			["EF  Status Effects", 40, "", "rules.status-effects"],
 		],
 	},
 	"combat": {
@@ -101,11 +105,9 @@ const ROUTES := {
 			["PI  Scenario Pictures", 7, "", "assets.pictures"],
 			["SO  Scenario Sounds", 8, "", "assets.sounds"],
 			["IC  Scenario Icons", 9, "", "assets.icons"],
-			["TX  Text Resources", -1, "", "assets.text-resources"],
+			["TX  Text Resources", -1, "asset-text", "assets.text-resources"],
 			["SL  Special Land Tiles", 10, "special-land-media", "assets.special-land"],
 			["RL  Reference Libraries", -1, "asset-stock", "assets.library-assets"],
-			["DR  Decoded Records", 37, "", "assets.decoded-records"],
-			["AR  Advanced Resources", -1, "", "assets.resource-forks"],
 		],
 	},
 	"linter": {

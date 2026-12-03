@@ -2,13 +2,13 @@
 
 use crate::request_params::{coerce_integral_numbers, required_value};
 use providence_core::action_authoring::{
-    ActionFormDescribeQuery, ActionTargetQuery, action_availability_reason,
+    ActionFormDescribeQuery, ActionTargetKind, ActionTargetQuery, action_availability_reason,
     action_definition_for_opcode, action_semantic_coverage, catalog, decode_form_values,
     describe_action_form_with_application, form_definition, list_targets_with_application,
 };
 use providence_core::model::ClassicAction;
 use providence_core::rebuilt::ApplicationMediaCatalog;
-use providence_core::session::EditorSession;
+use providence_core::session::{EditorSession, extra_action_point_is_reusable};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
@@ -194,12 +194,41 @@ fn list_action_targets(
         required_value(&params, "query")?.clone(),
     ))
     .map_err(|error| format!("invalid action target query: {error}"))?;
-    serde_json::to_value(list_targets_with_application(
+    let mut page = serde_json::to_value(list_targets_with_application(
         session.snapshot(),
         application,
         &query,
     )?)
-    .map_err(|error| error.to_string())
+    .map_err(|error| error.to_string())?;
+    mark_blank_targets(session, query.kind, &mut page);
+    Ok(page)
+}
+
+/// Flags rows that exist only as empty slots: a message with no text, or an
+/// Extra Action Point with no Classic fields and no Enhanced steps. Steps that
+/// name one do nothing, so editors report them like missing records.
+fn mark_blank_targets(session: &EditorSession, kind: ActionTargetKind, page: &mut Value) {
+    let snapshot = session.snapshot();
+    let Some(items) = page.get_mut("items").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for item in items {
+        let value = item.get("value").and_then(Value::as_i64).unwrap_or(-1);
+        let blank = match kind {
+            ActionTargetKind::Message => snapshot
+                .messages
+                .iter()
+                .find(|row| i64::from(row.native_id.0) == value)
+                .is_some_and(|row| row.text.trim().is_empty()),
+            ActionTargetKind::ExtraActionPoint => snapshot
+                .extra_action_points
+                .iter()
+                .find(|row| i64::from(row.native_id.0) == value)
+                .is_some_and(|row| extra_action_point_is_reusable(snapshot, row)),
+            _ => false,
+        };
+        item["blank"] = Value::Bool(blank);
+    }
 }
 
 pub(super) fn step_projections(session: &EditorSession, actions: &[ClassicAction]) -> Vec<Value> {

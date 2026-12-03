@@ -5,6 +5,8 @@ use crate::references::FieldPath;
 
 use super::{Diagnostic, Severity};
 
+mod code_13;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UsageStatus {
     InUse,
@@ -126,14 +128,25 @@ pub fn usages(snapshot: &ProjectSnapshot) -> Vec<RowUsage> {
 }
 
 pub fn diagnostics(snapshot: &ProjectSnapshot) -> Vec<Diagnostic> {
+    let words = snapshot
+        .extra_codes
+        .iter()
+        .map(|row| (i64::from(row.native_id.0), row.values))
+        .collect::<BTreeMap<_, _>>();
     usages(snapshot)
         .into_iter()
-        .filter(|usage| usage.status == UsageStatus::Missing)
         .flat_map(|usage| {
             usage
                 .callers
                 .iter()
-                .map(|caller| finding(&usage, caller))
+                .filter_map(|caller| {
+                    if usage.status == UsageStatus::Missing {
+                        return Some(finding(&usage, caller));
+                    }
+                    let row = words.get(&usage.row_id)?;
+                    (caller.raw_opcode.unsigned_abs() == 13 && !caller.secondary)
+                        .then(|| code_13::findings(caller, *row))?
+                })
                 .collect::<Vec<_>>()
         })
         .collect()

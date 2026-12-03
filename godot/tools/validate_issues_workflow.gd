@@ -68,7 +68,8 @@ func _exercise(shell) -> void:
 	var view = controller.workbench
 	_check(shell._document_tabs.current_tab == 33 and shell._navigation.active_domain == "linter", "Issues route did not activate its own context")
 	_check(view.state.limit == 50, "Full compact shell changed the approved page capacity")
-	_check(view.size.y > 700 and view.size.y < 830 and shell._problem_dock.visible, "Full shell changed the approved Issues document height: %s" % view.size)
+	# Issues is the problem list, so the collapsed Problems strip stays hidden here.
+	_check(view.size.y > 700 and view.size.y < 830 and not shell._problem_dock.visible, "Full shell changed the approved Issues document height: %s" % view.size)
 	view.state.set_filters("extra-action-point:31000", "error")
 	await _settle()
 	_check(view.state.page.total == 2 and view.state.selected_finding().field == "actions[4].target", "Real validation did not expose both controlled findings")

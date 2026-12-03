@@ -20,7 +20,15 @@ pub(crate) fn text_export_with_store(
     let filter = TextExportFilter::from_params(params);
     let mut rows = string_rows(session, &filter.query);
     rows.extend(resource_rows(session, store, &filter.query));
-    // The summary describes the complete source, regardless of the visible filter.
+    // The summary describes the complete source, regardless of the visible filter; the
+    // search summary counts only text matching the search, so family filters can label
+    // themselves with what they will list.
+    let search_rows = rows
+        .iter()
+        .filter(|row| filter.matches_query(row))
+        .cloned()
+        .collect::<Vec<_>>();
+    let search_summary = summary(&search_rows);
     let summary = summary(&rows);
     let matches = rows
         .into_iter()
@@ -44,7 +52,7 @@ pub(crate) fn text_export_with_store(
         })
         .collect::<Vec<_>>();
     Ok(
-        json!({"revision":session.revision(),"summary":summary,"items":items,"matched":matched,
+        json!({"revision":session.revision(),"summary":summary,"searchSummary":search_summary,"items":items,"matched":matched,
         "offset":offset,"limit":limit,"truncated":offset+limit<matched}),
     )
 }
@@ -91,14 +99,18 @@ impl<'a> TextExportFilter<'a> {
     fn matches(&self, row: &Value) -> bool {
         (self.include_ready || row["needsReview"] == true)
             && (self.family == "all" || row["family"] == self.family)
-            && (self.query.is_empty()
-                || row["nativeId"].to_string().contains(&self.query)
-                || row["label"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_lowercase()
-                    .contains(&self.query)
-                || row["textMatch"] == true)
+            && self.matches_query(row)
+    }
+
+    fn matches_query(&self, row: &Value) -> bool {
+        self.query.is_empty()
+            || row["nativeId"].to_string().contains(&self.query)
+            || row["label"]
+                .as_str()
+                .unwrap_or_default()
+                .to_lowercase()
+                .contains(&self.query)
+            || row["textMatch"] == true
     }
 }
 
@@ -227,7 +239,14 @@ fn row(
 fn summary(rows: &[Value]) -> Value {
     let count = |family: &str| rows.iter().filter(|row| row["family"] == family).count();
     let issues = rows.iter().filter(|row| row["needsReview"] == true).count();
+    // Per-family review counts let filters label themselves with what they will actually list.
+    let review = |family: &str| {
+        rows.iter()
+            .filter(|row| row["family"] == family && row["needsReview"] == true)
+            .count()
+    };
     json!({"messages":count("message"),"optionLabels":count("option-label"),"textResources":count("text-resource"),
+        "messageIssues":review("message"),"optionLabelIssues":review("option-label"),"textResourceIssues":review("text-resource"),
         "total":rows.len(),"ready":rows.len()-issues,"issues":issues,
         "tooLong":rows.iter().filter(|row|row["feedback"]["tooLong"]==true).count(),
         "replacementMessages":rows.iter().filter(|row|row["replacementCharacters"].as_u64().unwrap_or_default()>0).count(),

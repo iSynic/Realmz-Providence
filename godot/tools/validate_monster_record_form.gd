@@ -33,6 +33,7 @@ func _run() -> void:
 	_check_clear(form)
 	form.queue_free()
 	await process_frame
+	await _check_attacks_layout()
 	await _check_library_preview()
 	_check_appearance()
 	await _check_thumbnails()
@@ -81,7 +82,12 @@ func _check_slot_bindings(form: Control) -> void:
 	_check(spell.get_node("Reference").text == "7 · Fixture spell", "Unidentified target replaced Monster reference")
 	_check(_field(form, "items.0").get_node("Reference").text == "-8 · Ambiguous target", "Ambiguous item lost its signed identity")
 	var attack := _field(form, "attacks.0.2").get_node("Reference") as Button
-	_check(attack.text == "34\nBite" and attack.disabled, "Attack form lost semantic label")
+	_check(attack.text == "Bite" and attack.tooltip_text.contains("34") and attack.disabled, "Attack picker did not show only the form name, with its number in the tooltip")
+	_check(_field(form, "attacks.1.2").get_node("Reference").text == "Unused", "An attack with no damage did not read Unused")
+	var digits := RegEx.create_from_string("[0-9]")
+	for field in form.find_children("*", "", true, false):
+		if field.has_method("bind_record") and field.field_path.begins_with("attacks.") and field.get_node("Reference").visible:
+			_check(digits.search(field.get_node("Reference").text) == null, "Library picker %s shows a raw number: %s" % [field.field_path, field.get_node("Reference").text])
 	var art := ImageTexture.create_from_image(Image.create(2, 2, false, Image.FORMAT_RGBA8))
 	form.set_reward_art([{"texture": art}, {"texture": art}, {"texture": art}])
 	_check(_field(form, "money.0").get_node("Icon").texture == art and _field(form, "money.0").get_node("Value").text == "1", "Reward art displaced its source amount")
@@ -95,7 +101,7 @@ func _check_scalar_bindings(form: Control) -> void:
 	_check(form.get_node("%HideFromBestiary").button_pressed, "Bestiary flag lost its Normal owner")
 	_check(form.get_node("%Description").text == "Explicit test description", "Shared description did not bind")
 	for field in form.find_children("*", "", true, false):
-		if field.has_method("bind_record") and field.get_node("Value") is CheckBox:
+		if field.has_method("bind_record") and field.get_node("Value") is CheckBox and not field.field_path.begins_with("typeFlags."):
 			var outline := field.get_node("Value").get_theme_stylebox("disabled") as StyleBoxFlat
 			_check(outline != null and outline.border_width_left >= 1, "Unchecked read-only flag lost its boundary")
 
@@ -117,6 +123,55 @@ func _check_section_geometry(form: Control) -> void:
 	form.show_section("Overview")
 	var footer := form.get_node("Content/DraftFooter") as Control
 	_check(footer.position.y + footer.size.y <= form.size.y, "Draft footer lies outside its bounded form")
+
+
+# A large body shows a headed ATTACKS panel under Overview, side by side with Traits, with
+# fixed field widths; a small one keeps Attacks & traits behind its tab.
+func _check_attacks_layout() -> void:
+	var form := load("res://src/monster_record_form.tscn").instantiate() as Control
+	form.size = Vector2(2300, 1250)
+	root.add_child(form)
+	_bind_fixture(form)
+	form.show_section("Overview")
+	for frame in 4: await process_frame
+	var attacks := form.get_node("Content/BodyScroll/Pages/Attacks") as Control
+	var heading := form.get_node("Content/BodyScroll/Pages/Attacks/Layout/AttacksPanel/Body/Heading") as Label
+	_check(attacks.visible and heading.text == "ATTACKS" and heading.get_parent().get_parent() is PanelContainer, "A tall body did not stack a headed ATTACKS panel under Overview")
+	_check(not form.get_node("%Layout").vertical, "A body at least 2000 px wide did not set Attacks and Traits side by side")
+	for slot in 4:
+		var width := (_field(form, "attacks.0.%d" % slot) as Control).size.x
+		var bounds := Vector2(96, 120) if slot < 2 else Vector2(240, 280)
+		_check(width >= bounds.x and width <= bounds.y, "Attack field %d is %.0f px wide, outside %s" % [slot, width, bounds])
+	var trait_field := _field(form, "typeFlags.1") as Control
+	var trait_box := trait_field.get_node("Value") as CheckBox
+	_check(trait_box.text == "Undead" and not trait_field.get_node("Label").visible and is_equal_approx(trait_field.size.x, 200.0) \
+		and not trait_box.has_theme_stylebox_override("normal") and trait_box.get_theme_font_size("font_size") == 13 and trait_box.size.y >= 30.0,
+		"A trait is not one plain 13 px labelled checkbox in a 200 px column and 30 px row")
+	var traits := form.get_node("%Layout/TraitsPanel") as Control
+	_check(traits.size.y <= traits.get_combined_minimum_size().y + 1.0, "Traits stretched to the height of ATTACKS")
+	var headers := ["HeaderLow", "HeaderHigh", "HeaderForm", "HeaderSpecial"].map(func(name): return form.get_node("%Layout/AttacksPanel/Body/Fields/" + name).text)
+	_check(headers == ["Damage low", "Damage high", "Form", "Special"] and not _field(form, "attacks.2.0").get_node("Label").visible, "Attack columns are not named once in a header row")
+	var form_field := _field(form, "attacks.1.2")
+	form_field.bind_record({"attacks": [[0, 0, 0, 0], [0, 0, 0, 0]]})
+	var choice := form_field.get_node("Choice") as OptionButton
+	var texts: Array = range(choice.item_count).map(func(index): return choice.get_item_text(index))
+	_check(choice.get_item_text(choice.selected) == "None" and texts.count("Not Used") == 0 and not texts.any(func(text): return text.contains("imported")),
+		"A fresh form 0 is not the listed None, or the picker repeats Not Used: %s" % [texts])
+	form_field.bind_record({"attacks": [[0, 0, 0, 0], [1, 4, 31, 0]]})
+	_check(choice.get_item_text(choice.selected) == "Unknown form", "An unlisted stored form was not named Unknown form")
+	form_field.bind_record({"attacks": [[0, 0, 0, 0], [0, 0, 31, 0]]})
+	_check(choice.get_item_text(choice.selected) == "Unused", "A copied damageless attack did not read Unused")
+	var low := _field(form, "attacks.1.0").get_node("Value") as LineEdit
+	_check(is_equal_approx(_field(form, "attacks.1.2").modulate.a, 0.6) and is_equal_approx(_field(form, "attacks.0.2").modulate.a, 1.0), "An unused attack's pickers did not recede")
+	low.text = "3"
+	low.text_changed.emit("3")
+	_check(is_equal_approx(_field(form, "attacks.1.2").modulate.a, 1.0), "Giving an attack damage did not restore its pickers")
+	form.size = Vector2(1200, 720)
+	for frame in 4: await process_frame
+	var trait_flow := form.get_node("%Layout/TraitsPanel/Body/Fields") as Control
+	_check(not attacks.visible and (form.get_node("%Layout").vertical or trait_flow.size.x >= 2 * 200.0), "A short body still stacked Attacks, or squeezed Traits beside them into one column")
+	form.queue_free()
+	await process_frame
 
 
 func _check_reference_labels() -> void:

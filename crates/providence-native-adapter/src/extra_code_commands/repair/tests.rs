@@ -356,7 +356,7 @@ fn assert_complete_pair_history(
         reopened,
         Some(store),
         "history.undo",
-        json!({"expectedRevision":1}),
+        json!({"expectedRevision":1,"confirmOtherClient":true}),
     );
     assert_eq!(undo["ok"], true, "{undo}");
     assert_eq!(reopened.snapshot(), before);
@@ -364,7 +364,7 @@ fn assert_complete_pair_history(
         reopened,
         Some(store),
         "history.redo",
-        json!({"expectedRevision":2}),
+        json!({"expectedRevision":2,"confirmOtherClient":true}),
     );
     assert_eq!(redo["ok"], true, "{redo}");
     assert_eq!(reopened.snapshot(), after);

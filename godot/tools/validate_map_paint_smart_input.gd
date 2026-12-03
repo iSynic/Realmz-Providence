@@ -38,6 +38,8 @@ func _continuous_input(shell, viewport: Vector2i) -> void:
 	var smart = shell._maps.smart_terrain; var view = smart.view
 	var author = shell._maps.land_authoring
 	author.clear_selection()
+	# Maps keep the author's zoom across reloads, so each pass starts from Fit explicitly.
+	shell._workbenches.land.fit_canvas(); await _frames(3)
 	_click(shell._map_context_sidebar.get_node("%SmartTool")); await _settle(shell)
 	_check(smart.is_open() and author._overlay.active, "Choosing Smart mode did not enable map drawing")
 	_check(view.get_node_or_null("%DrawMask") == null, "Smart mode still requires a separate drawing button")

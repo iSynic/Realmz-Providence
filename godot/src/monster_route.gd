@@ -3,6 +3,12 @@ extends VBoxContainer
 signal route_requested(tab: int)
 signal document_applied(context: Dictionary)
 signal projection_applied(projection: Dictionary)
+signal script_hooks_refresh_requested(owner_kind: String, owner_id: String, owner_label: String)
+signal script_hooks_apply_requested(owner_kind: String, owner_id: String, hooks: Dictionary)
+signal script_hook_preview_requested(hook_key: String, action_id: String)
+signal script_hook_open_action_requested(action_id: String)
+signal script_hook_open_effect_requested(effect_id: String)
+signal script_hook_new_action_requested(required_context: String)
 @export var library_route := false
 const Routes = preload("res://src/route_catalog.gd")
 var _attached_bridge
@@ -19,12 +25,46 @@ var _library_ops := preload("res://src/monster_library_operations_controller.gd"
 
 
 func _ready() -> void:
-	$CombatTabs/Battle.pressed.connect(func(): route_requested.emit(Routes.tab_for_route("combat.battles")))
-	$CombatTabs/Monster.pressed.connect(func(): route_requested.emit(Routes.tab_for_route("combat.monsters")))
-	$CombatTabs/Library.pressed.connect(func(): route_requested.emit(Routes.tab_for_route("combat.scrapbook")))
-	$CombatTabs/Monster.set_pressed_no_signal(not library_route)
-	$CombatTabs/Library.set_pressed_no_signal(library_route)
-	$Workbench.context_changed.connect(func(context: Dictionary): document_applied.emit(context))
+	$Workbench.configure_route(library_route)
+	$Workbench.library_route_requested.connect(func(): route_requested.emit(Routes.tab_for_route("combat.scrapbook")))
+	$Workbench.context_changed.connect(func(context: Dictionary):
+		document_applied.emit(context)
+		_request_monster_hooks_refresh(context))
+	var rform: Control = $Workbench.form
+	rform.script_hooks_apply_requested.connect(func(k: String, id: String, h: Dictionary): script_hooks_apply_requested.emit(k, id, h))
+	rform.script_hook_preview_requested.connect(func(k: String, aid: String): script_hook_preview_requested.emit(k, aid))
+	rform.script_hook_open_action_requested.connect(func(aid: String): script_hook_open_action_requested.emit(aid))
+	rform.script_hook_open_effect_requested.connect(func(eid: String): script_hook_open_effect_requested.emit(eid))
+	rform.script_hook_new_action_requested.connect(func(ctx: String): script_hook_new_action_requested.emit(ctx))
+
+
+func set_script_hooks_target(target: String) -> void:
+	if not library_route:
+		$Workbench.form.set_script_hooks_target(target)
+
+
+func show_script_hooks_tab(show: bool) -> void:
+	if not library_route:
+		$Workbench.form.show_section("ScriptHooks" if show else "Overview")
+
+
+func set_script_hooks_payload(payload: Dictionary, owner_label: String = "") -> void:
+	if not library_route:
+		$Workbench.form.set_script_hooks_payload(payload, owner_label)
+
+
+func set_script_hook_preview(doc: Dictionary) -> void:
+	if not library_route:
+		$Workbench.form.set_script_hook_preview(doc)
+
+
+func _request_monster_hooks_refresh(context: Dictionary) -> void:
+	if library_route: return
+	if str(context.get("active", "")) == "library": return
+	var monster: Dictionary = context.get("monster", {}) as Dictionary
+	var native_id := int(monster.get("nativeId", -1))
+	if native_id < 0: return
+	script_hooks_refresh_requested.emit("monster", "classic.monster.%d" % native_id, str(monster.get("displayName", "Monster %d" % native_id)))
 
 
 func route_identity() -> String:
@@ -33,6 +73,10 @@ func route_identity() -> String:
 
 func workbench_title() -> String:
 	return "  COMBAT  /  MONSTER LIBRARY" if library_route else "  COMBAT  /  MONSTER EDITOR"
+
+
+func owns_apply_action() -> bool:
+	return true
 
 
 func apply_label() -> String:
@@ -149,6 +193,8 @@ func _reload(operation: ProvidenceEditorOperation, bridge, selection: Dictionary
 	if loaded.get("stale", false) or $Workbench.browser.revision < 0: return loaded
 	var restored: Dictionary = await $Workbench.restore_selection(restore, operation)
 	if restored.get("outcomeUnknown", false): return restored
+	if generation != _generation: return _changed()
+	if restored.get("ok", false): restored = await $Workbench.open_first_record(operation)
 	if generation != _generation: return _changed()
 	return restored if not restored.get("ok", false) else loaded
 

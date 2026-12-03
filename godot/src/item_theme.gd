@@ -1,10 +1,11 @@
 @tool
 extends "res://theme/scenario_control_theme.gd"
 
+# Accent (6) and primary fill (7) come from the shared primary action palette.
 const ITEM_COLORS := {
-	"dark": ["12161b", "0a1219", "171b20", "edf4fb", "9eb1c2", "27313c", "9dcfff", "10283d", "ffd37a", "a7f3c3", "ffb29e", "cfb7ff"],
-	"light": ["ffffff", "eef3f7", "e9eef3", "18232d", "42596e", "b6c3ce", "005fa8", "ddefff", "795100", "176236", "943a23", "67408d"],
-	"high-contrast": ["000000", "080808", "131313", "ffffff", "ffffff", "ffffff", "7ad7ff", "003866", "ffe161", "71ff91", "ffb29e", "dabfff"],
+	"dark": ["12161b", "0a1219", "171b20", "edf4fb", "9eb1c2", "27313c", PRIMARY_ACTION["dark"][1], PRIMARY_ACTION["dark"][0], "ffd37a", "a7f3c3", "ffb29e", "cfb7ff"],
+	"light": ["ffffff", "eef3f7", "e9eef3", "18232d", "42596e", "b6c3ce", PRIMARY_ACTION["light"][1], PRIMARY_ACTION["light"][0], "795100", "176236", "943a23", "67408d"],
+	"high-contrast": ["000000", "080808", "131313", "ffffff", "ffffff", "ffffff", PRIMARY_ACTION["high-contrast"][1], PRIMARY_ACTION["high-contrast"][0], "ffe161", "71ff91", "ffb29e", "dabfff"],
 }
 
 

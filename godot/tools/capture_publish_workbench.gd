@@ -155,7 +155,7 @@ func _capture_state_matrix() -> bool:
 	_view.show_unapplied()
 	if not await _capture("unapplied-edits", "export.export-plan", "Controlled unapplied editor change guard", Vector2i(1600, 900)): return false
 	if not await _ready_target("classic"): return false
-	_view.invalidate("Project changed · Recheck before publishing.")
+	_view.invalidate("Project changed · Check again before publishing.")
 	if not await _capture("stale-plan", "export.export-plan", "Controlled changed-project plan invalidation", Vector2i(1600, 900)): return false
 	if not await _ready_target("classic"): return false
 	_view.begin_publish()
@@ -170,7 +170,7 @@ func _capture_state_matrix() -> bool:
 	_view.present_published({"directory": "C:/Review/Published/Half Truth", "revision": 1, "files": [{}, {}],
 		"warnings": ["Picture 30001 uses an application-library fallback."]})
 	if not await _capture("warning-success", "export.export-plan", "Controlled successful Classic output with a nonblocking warning", Vector2i(1600, 900)): return false
-	_view.invalidate("Project changed · Recheck before publishing again.")
+	_view.invalidate("Project changed · Check again before publishing again.")
 	_view.summary.text = "The previous successful output is older than the current project."
 	if not await _capture("older-export", "export.export-plan", "Controlled older successful output retained after project change", Vector2i(1600, 900)): return false
 	return true

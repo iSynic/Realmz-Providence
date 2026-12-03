@@ -19,6 +19,9 @@ var _media_read_reconnect := false
 var _cancel_action := Callable()
 var _cancel_requested := false
 var _progress: Window
+## Stamps or refuses record mutations and observes their results; see
+## ProvidenceRecordSync. Absent until a shared session installs one.
+var record_sync: ProvidenceRecordSync
 
 
 func _ready() -> void:
@@ -66,9 +69,15 @@ func request(method: String, params: Dictionary = {}) -> Dictionary:
 		var reconnect := _media_read_reconnect
 		_media_read_reconnect = false
 		return await _repair_recovery_request("media.recovery.read", {"method": method, "params": params}, reconnect)
+	if record_sync != null:
+		var prepared := record_sync.prepare(method, params)
+		if prepared.has("refusal"): return prepared.refusal
+		params = prepared.params
 	var started: Dictionary = _bridge.begin_request(method, params, get_instance_id())
 	if not started.get("ok", false): return started
-	return await _wait_for_request(_bridge, _epoch)
+	var response := await _wait_for_request(_bridge, _epoch)
+	if record_sync != null: record_sync.observe(response)
+	return response
 
 
 func run_workflow(bridge, operation_label: String, workflow: Callable, borrowed: ProvidenceEditorOperation = null, local_recovery: bool = false) -> Dictionary:
@@ -177,9 +186,17 @@ func _repair_recovery_request(method: String, params: Dictionary, reconnect: boo
 
 func open_project(candidate, path: String, options: Dictionary = {}) -> Dictionary:
 	if not busy or _bridge.connection_epoch() != _epoch: return _unavailable()
-	var started: Dictionary = candidate.begin_project_start(path, options)
+	return await _wait_for_opening(candidate, candidate.begin_project_start(path, options), "Opening project…", "Loading project records and restoring history")
+
+
+func view_scenario(candidate, directory: String) -> Dictionary:
+	if not busy or _bridge.connection_epoch() != _epoch: return _unavailable()
+	return await _wait_for_opening(candidate, candidate.begin_scenario_view(directory), "Opening scenario for viewing…", "Reading the scenario folder · nothing in it is changed")
+
+
+func _wait_for_opening(candidate, started: Dictionary, phase: String, detail: String) -> Dictionary:
 	if not started.get("ok", false): return started
-	show_progress("Opening project…", "Loading project records and restoring history", candidate.stop)
+	show_progress(phase, detail, candidate.stop)
 	var response := await _wait_for_candidate(candidate)
 	_cancel_action = Callable()
 	return {"ok": false, "cancelled": true, "error": "Opening cancelled. Your current project remains open."} if _cancel_requested else response
@@ -258,6 +275,16 @@ func finish(response: Dictionary, local_recovery: bool = false, notify_completio
 	if requires_reopen and not local_recovery:
 		recovery_required.emit("The operation outcome could not be confirmed. Check the original operation or reopen the project before making further changes.")
 	if notify_completion: completed.emit(response)
+
+
+## Returns once no operation holds this lease. `completed` carries a result only
+## to the code that started that operation; Open, Save and Save As finish without
+## it, so anything waiting for the editor to be free must wait here instead.
+## After a wait it yields a frame so the finished operation's caller resumes first.
+func wait_until_idle() -> void:
+	while busy:
+		await busy_changed
+		if not busy and is_inside_tree(): await get_tree().process_frame
 
 
 func notify_completed(response: Dictionary) -> void:

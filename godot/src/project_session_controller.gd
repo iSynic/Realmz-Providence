@@ -5,6 +5,8 @@ signal failed(message: String)
 signal assets_save_state(message: String, unsaved: bool, failed: bool)
 signal item_save_state(message: String, unsaved: bool, failed: bool)
 signal project_saved(revision: int)
+## A portable project became the open session: opened, created or saved as a copy.
+signal project_opened(project_path: String)
 
 var bridge := preload("res://src/native_bridge.gd").new()
 var _operations: ProvidenceEditorOperation
@@ -44,6 +46,7 @@ func save_as(project_path: String) -> void:
 	_operations.call_deferred("notify_completed", response)
 	if not activated: return
 	if not bool(_read_context.call().get("connected", false)): return
+	project_opened.emit(bridge.current_project_path())
 	assets_save_state.emit("Project saved · No unsaved changes", false, false)
 	status_changed.emit("Saved snapshot as %s · revision %d" % [bridge.current_project_path(), int(_read_context.call().get("revision", 0))])
 
@@ -67,17 +70,33 @@ func create_project(project_id: String, project_path: String) -> void:
 	_operations.call_deferred("notify_completed", response)
 	if not activated: return
 	if bool(_read_context.call().get("connected", false)):
+		project_opened.emit(bridge.current_project_path())
 		status_changed.emit("Created %s · revision 0 · %s" % [project_id, bridge.current_project_path()])
 
 
 func open_project(project_path: String) -> void:
-	if _operations.busy: return
+	if not await _replace_session("Open", func(candidate): return await _operations.open_project(candidate, project_path), "Project open failed."): return
+	project_opened.emit(bridge.current_project_path())
+	status_changed.emit("Opened %s · revision %d" % [bridge.current_project_path(), int(_read_context.call().get("revision", 0))])
+
+
+## Opens a Classic scenario folder for reading. No project is created, and the
+## native session refuses every change, save and publication.
+func view_scenario(directory: String) -> void:
+	if not await _replace_session("View Scenario", func(candidate): return await _operations.view_scenario(candidate, directory), "The scenario could not be opened for viewing."): return
+	status_changed.emit("Viewing %s · read-only · nothing is saved or changed" % bridge.viewed_scenario())
+
+
+# The current session stays open until the candidate has opened; a failed or
+# cancelled candidate never replaces it.
+func _replace_session(label: String, open: Callable, failure: String) -> bool:
+	if _operations.busy: return false
 	# Reopening is also the recovery path after an unconfirmed mutation.
 	var was_recovery := _operations.requires_reopen
 	_operations.reset_session()
-	if not _operations.begin(bridge, "Open"): return
+	if not _operations.begin(bridge, label): return false
 	var candidate := bridge.fork_connection()
-	var response: Dictionary = await _operations.open_project(candidate, project_path)
+	var response: Dictionary = await open.call(candidate)
 	_operations.finish(response, false, false)
 	if not bool(response.get("ok", false)):
 		_operations.requires_reopen = _operations.requires_reopen or was_recovery
@@ -85,16 +104,14 @@ func open_project(project_path: String) -> void:
 		if response.get("cancelled", false):
 			status_changed.emit("Opening cancelled · Your current project remains open.")
 		else:
-			failed.emit(str(response.get("error", "Project open failed.")))
+			failed.emit(str(response.get("error", failure)))
 		_operations.notify_completed(response)
-		return
+		return false
 	bridge.stop(_has_draft.is_valid() and not _has_draft.call())
 	bridge = candidate
 	var activated := await _activate_opened(response)
 	_operations.call_deferred("notify_completed", response)
-	if not activated: return
-	if bool(_read_context.call().get("connected", false)):
-		status_changed.emit("Opened %s · revision %d" % [bridge.current_project_path(), int(_read_context.call().get("revision", 0))])
+	return activated and bool(_read_context.call().get("connected", false))
 
 
 func _activate_opened(response: Dictionary) -> bool:
@@ -180,11 +197,8 @@ func save() -> void:
 		failed.emit("Not saved. Keep this project open and retry Save, or use File > Save As. " + str(response.get("error", "The destination could not be written.")))
 		return
 	if response.get("ok", false):
-		var result := response.result as Dictionary
-		status_changed.emit("Saved revision %d · %s" % [
-			int(result.get("revision", int(_read_context.call().get("revision", 0)))),
-			str(result.get("path", "portable snapshot")),
-		])
+		# The status line confirms the save; the file location belongs to File > Save As.
+		status_changed.emit("Saved")
 		item_save_state.emit("Saved", false, false)
 		assets_save_state.emit("Project saved · No unsaved changes", false, false)
 		project_saved.emit(int(_read_context.call().get("revision", 0)))

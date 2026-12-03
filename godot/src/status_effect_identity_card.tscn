@@ -1,0 +1,242 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/status_effect_identity_card.gd" id="1"]
+[ext_resource type="Script" path="res://src/status_effect_icon_field.gd" id="2"]
+
+[node name="IdentityCard" type="PanelContainer"]
+size_flags_horizontal = 3
+theme_type_variation = &"ItemEquipmentPanel"
+script = ExtResource("1")
+
+[node name="Body" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Heading" type="Label" parent="Body"]
+layout_mode = 2
+theme_type_variation = &"ItemEquipmentHeading"
+text = "IDENTITY & DURATION"
+
+[node name="Row1" type="HBoxContainer" parent="Body"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Name" type="VBoxContainer" parent="Body/Row1"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.3
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Body/Row1/Name"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Display name"
+
+[node name="NameInput" type="LineEdit" parent="Body/Row1/Name"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Kind" type="VBoxContainer" parent="Body/Row1"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Body/Row1/Kind"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Effect kind"
+
+[node name="KindOption" type="OptionButton" parent="Body/Row1/Kind"]
+unique_name_in_owner = true
+layout_mode = 2
+clip_text = true
+fit_to_longest_item = false
+
+[node name="Id" type="VBoxContainer" parent="Body/Row1"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Body/Row1/Id"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Effect ID"
+
+[node name="IdLabel" type="Label" parent="Body/Row1/Id"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+mouse_filter = 1
+theme_type_variation = &"RuleSlug"
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="IdInput" type="LineEdit" parent="Body/Row1/Id"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+tooltip_text = "Scripts refer to this effect by its ID. Choose it now; after Apply it stays fixed so callers keep working."
+placeholder_text = "effect_id"
+
+[node name="Tags" type="VBoxContainer" parent="Body/Row1"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.1
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Body/Row1/Tags"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Tags (dispel spells match tags)"
+
+[node name="TagsInput" type="LineEdit" parent="Body/Row1/Tags"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Row2" type="HBoxContainer" parent="Body"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Description" type="VBoxContainer" parent="Body/Row2"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.4
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Body/Row2/Description"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Player description (shown in the status tooltip)"
+
+[node name="DescInput" type="LineEdit" parent="Body/Row2/Description"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Badge" type="VBoxContainer" parent="Body/Row2"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Body/Row2/Badge"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Status badge icon"
+
+[node name="BadgeIcon" type="HBoxContainer" parent="Body/Row2/Badge"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("2")
+
+[node name="Row3" type="HBoxContainer" parent="Body"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Duration" type="VBoxContainer" parent="Body/Row3"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Body/Row3/Duration"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Duration"
+
+[node name="DurationSpin" type="SpinBox" parent="Body/Row3/Duration"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+max_value = 9999.0
+
+[node name="Unit" type="VBoxContainer" parent="Body/Row3"]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Body/Row3/Unit"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Duration unit"
+
+[node name="UnitOption" type="OptionButton" parent="Body/Row3/Unit"]
+unique_name_in_owner = true
+layout_mode = 2
+clip_text = true
+fit_to_longest_item = false
+
+[node name="Stack" type="VBoxContainer" parent="Body/Row3"]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Body/Row3/Stack"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "When re-applied"
+
+[node name="StackOption" type="OptionButton" parent="Body/Row3/Stack"]
+unique_name_in_owner = true
+layout_mode = 2
+clip_text = true
+fit_to_longest_item = false
+
+[node name="MaxStacks" type="VBoxContainer" parent="Body/Row3"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Body/Row3/MaxStacks"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Max stacks"
+
+[node name="MaxStacksSpin" type="SpinBox" parent="Body/Row3/MaxStacks"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+min_value = 1.0
+max_value = 99.0
+value = 1.0
+
+[node name="Priority" type="VBoxContainer" parent="Body/Row3"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Body/Row3/Priority"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Form priority"
+
+[node name="PrioritySpin" type="SpinBox" parent="Body/Row3/Priority"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+min_value = -99.0
+max_value = 999.0
+
+[node name="Lifecycle" type="VBoxContainer" parent="Body/Row3"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Body/Row3/Lifecycle"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Lifecycle"
+
+[node name="Flags" type="HBoxContainer" parent="Body/Row3/Lifecycle"]
+layout_mode = 2
+
+[node name="CombatOnly" type="CheckBox" parent="Body/Row3/Lifecycle/Flags"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Clears automatically when combat ends"
+text = "Combat only"
+
+[node name="ClearOnDeath" type="CheckBox" parent="Body/Row3/Lifecycle/Flags"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Clears automatically if the actor is downed"
+text = "Clear on death"
+
+[node name="Spacer" type="Control" parent="Body/Row3"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 3.0

@@ -51,7 +51,7 @@ func inspect(kind: String) -> void:
 	for row in populated:
 		check((await controller.open_rule(row.identity)).get("ok", false), "Every populated row opens")
 		await idle(); await RenderingServer.frame_post_draw
-		check(view.get_node("%RecordIdentity").text.contains("%02d" % int(row.authorId)), "Visible record heading uses Divinity number")
+		check(view.get_node("%IdChip").text.contains("%02d" % int(row.authorId)), "Visible record heading uses Divinity number")
 		var list: ItemList = view.get_node("%RecordList")
 		var selected := list.get_selected_items()
 		check(selected.size() == 1 and view._rows[selected[0]].identity == row.identity, "Visible catalog selection retains the exact canonical row")

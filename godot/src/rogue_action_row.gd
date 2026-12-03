@@ -1,10 +1,12 @@
-extends HBoxContainer
+extends ProvidenceRogueActionLayout
 
 const KEYS := ["successText", "failureText", "successSounds", "failureSounds"]
 
 
 func initialize(editor: Control, slot: int, label: String) -> void:
 	$Available.text = label
+	band = slot % 2 == 0
+	queue_redraw()
 	$Available.toggled.connect(func(v): editor.change_array("typeFlags", slot, v))
 	$Modifier.value_changed.connect(func(v): editor.change_array("modifiers", slot, int(v)))
 	for pair in [["Success", "successCodes"], ["Failure", "failureCodes"]]:
@@ -25,7 +27,7 @@ func present(row: Dictionary, targets: Dictionary, slot: int) -> void:
 		var selected := int(row[pair[1]][slot])
 		choice.clear()
 		for value in range(5):
-			choice.add_item("None" if value == 0 else str(value))
+			choice.add_item("None" if value == 0 else "Result %d" % value)
 			choice.set_item_metadata(choice.item_count - 1, value)
 		if selected < 0 or selected > 4:
 			choice.add_item("Stored %d" % selected)

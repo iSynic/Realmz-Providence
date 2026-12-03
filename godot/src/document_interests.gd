@@ -4,9 +4,10 @@ extends RefCounted
 # as well as record families: removing a link must invalidate the old Used By list
 # even when the bounded delta contains only the source's new references.
 const SCRIPTS := ["action-point", "extra-action-point", "extra-code", "simple-encounter",
-	"complex-encounter", "rogue-encounter", "timed-encounter", "quest", "global-macro"]
+	"complex-encounter", "rogue-encounter", "timed-encounter", "quest", "global-macro",
+	"scenario-action", "state-variable", "enhanced-timeline", "authoring-target"]
 const RULES := ["item", "spell", "race", "caste", "monster", "monster-description",
-	"battle", "treasure", "shop", "option-label", "random-rectangle"]
+	"battle", "treasure", "shop", "option-label", "random-rectangle", "status-effect", "record-script-hooks"]
 const WORLD := ["land", "dungeon", "land-layout", "landlook", "player-map"]
 
 
@@ -18,12 +19,12 @@ static func for_route(route: String) -> Array:
 		"player-maps.map-records": return ["player-map", "land", "dungeon", "asset"]
 		"text.messages": return SCRIPTS + ["message", "option-label"]
 		"text.text-resources": return SCRIPTS + ["asset", "player-map"]
-		"scripts.action-points", "scripts.macros", "scripts.global-macros":
+		"scripts.action-points", "scripts.macros", "scripts.global-macros", "scripts.scenario-actions":
 			return SCRIPTS + RULES + ["message", "asset", "land", "dungeon"]
 		"scripts.quests": return SCRIPTS + ["option-label"]
 		"encounters.simple", "encounters.complex", "encounters.rogue", "encounters.timed", \
 		"economy.items", "economy.shops", "economy.treasure", \
-		"rules.spells", "rules.races", "rules.castes", "combat.battles", "combat.monsters", "combat.scrapbook":
+		"rules.spells", "rules.races", "rules.castes", "rules.status-effects", "combat.battles", "combat.monsters", "combat.scrapbook":
 			return SCRIPTS + RULES + ["message", "asset"]
 		"assets.pictures", "assets.sounds", "assets.icons":
 			return SCRIPTS + RULES + WORLD + ["asset"]

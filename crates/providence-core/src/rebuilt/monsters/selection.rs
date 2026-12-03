@@ -60,6 +60,7 @@ pub fn project_rebuilt_v3_normal_monsters_by_classic_ids(
         }
         monsters.push(projection.project(monster, 0)?);
     }
+    super::definition::retain_classic_sides(monsters.iter_mut().collect());
 
     Ok(RebuiltV3NormalMonsterSelection {
         monsters,

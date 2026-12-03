@@ -128,3 +128,59 @@ fn assert_paint_history_restores_snapshots(
     .unwrap();
     assert_eq!(reopened.snapshot(), after);
 }
+
+#[test]
+fn land_paints_report_the_overlay_flags_of_every_painted_cell() {
+    let mut session = EditorSession::new(ProjectSnapshot::new_authored(StableId(
+        "paint-hints".into(),
+    )));
+    dispatch_result(
+        &mut session,
+        "map.create",
+        json!({"expectedRevision": 0, "levelType": "land"}),
+    )
+    .unwrap();
+    let revision = session.revision();
+    dispatch_result(
+        &mut session,
+        "map.update-cell",
+        json!({"expectedRevision": revision, "identity": "land:0", "x": 1, "y": 0, "tile": 3112}),
+    )
+    .unwrap();
+    let revision = session.revision();
+    let raw = dispatch_result(
+        &mut session,
+        "map.paint-cells",
+        json!({"expectedRevision": revision, "identity": "land:0", "cells": [
+            {"x": 0, "y": 0, "tile": 169}, {"x": 1, "y": 0, "tile": 112}
+        ]}),
+    )
+    .unwrap();
+    let flags = |hints: &serde_json::Value, index: usize| {
+        let cell = &hints[index];
+        (
+            cell["hiddenPath"].as_bool().unwrap(),
+            cell["secret"].as_bool().unwrap(),
+        )
+    };
+    assert_eq!(flags(&raw["displayHints"], 0), (true, false));
+    assert_eq!(flags(&raw["displayHints"], 1), (false, true));
+    let revision = session.revision();
+    let tileset = session.snapshot().world.maps[0]
+        .runtime
+        .as_ref()
+        .unwrap()
+        .tileset_id
+        .clone();
+    let painted = dispatch_result(
+        &mut session,
+        "map.paint-terrain",
+        json!({"expectedRevision": revision, "identity": "land:0", "paint": {
+            "tilesetId": tileset, "cells": [{"x": 0, "y": 0, "tile": 90}, {"x": 1, "y": 0, "tile": 90}]
+        }}),
+    )
+    .unwrap();
+    // Terrain paint keeps the cell's secret marker but replaces the walkable mountain.
+    assert_eq!(flags(&painted["displayHints"], 0), (false, false));
+    assert_eq!(flags(&painted["displayHints"], 1), (false, true));
+}

@@ -16,13 +16,13 @@ func _run() -> void:
 	await shell._project_session.open_project(args[0])
 	assert(shell._bridge.is_project_backed())
 	var revision: int = shell._session_view.revision
+	# Media pages leave cross-media navigation to the route tabs: Reference
+	# Libraries opens stock media and the Assets sidebar opens My Library.
 	for tab in [7, 8, 9]:
-		for entry in [["CustomLibrary", "personal"], ["ReferenceAssets", "stock"]]:
+		for entry in [["assets.library-assets", "stock"], ["assets.project-assets", "personal"]]:
 			await shell._navigation.select_tab(tab)
-			var button: Button = shell._document_tabs.get_current_tab_control().find_child(entry[0], true, false)
-			assert(button != null and button.is_visible_in_tree() and not button.disabled)
-			button.pressed.emit()
-			assert(shell._status.text == "Opening Assets…", "Assets entry must acknowledge immediately")
+			await shell._navigation.select_route(entry[0])
+			if entry[1] == "personal": shell._assets.library_workbench.get_node("%Personal").pressed.emit()
 			await shell._assets.catalog_ready
 			assert(not shell._unapplied_dialog.visible)
 			var library = shell._assets.library_workbench
@@ -34,5 +34,5 @@ func _run() -> void:
 				assert(library.get_node("%Bag").is_visible_in_tree() and library.get_node("%Vault").is_visible_in_tree())
 			await process_frame
 	shell._bridge.stop()
-	print("PROVIDENCE_LIBRARY_NAVIGATION_OK actual-picture-sound-icon-tabs personal-stock six-entry-paths no-mutation")
+	print("PROVIDENCE_LIBRARY_NAVIGATION_OK picture-sound-icon-tabs route-and-sidebar-entry personal-stock no-mutation")
 	quit()

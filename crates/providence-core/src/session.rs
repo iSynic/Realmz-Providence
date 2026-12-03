@@ -26,6 +26,11 @@ mod classic_rule_selection_commands;
 mod clone_state;
 mod history_attribution;
 pub use history_attribution::HistoryAttribution;
+mod history_steps;
+pub use history_steps::{
+    HistoryClient, HistoryDirection, HistoryNavigation, HistoryOrigin, HistoryStep,
+    history_subject, history_title_words,
+};
 mod combat_references;
 mod command_dispatch;
 mod command_effects;
@@ -41,6 +46,7 @@ mod encounter_authoring;
 mod encounter_references;
 mod errors;
 mod extra_action_point_commands;
+mod extra_action_point_discard;
 mod extra_code_commands;
 mod field_paths;
 mod import_history;
@@ -70,12 +76,17 @@ mod player_map_commands;
 mod projections;
 mod quest_references;
 mod random_rectangle_commands;
+mod read_only;
+mod record_bases;
+pub use record_bases::RecordChanges;
 mod reference_targets;
 mod rogue_encounter_commands;
 pub mod rule_authoring;
 mod rule_commands;
+mod safe_action_commands;
 mod scenario_authoring;
 mod scenario_commands;
+mod script_owner_records;
 mod string_drafts;
 pub use scenario_authoring::{ScenarioAuthoringEdit, ScenarioContactDraft, ScenarioStartupDraft};
 mod settings_impact;
@@ -95,9 +106,11 @@ mod world_references;
 pub use battle_authoring::{BattleAllocation, BattleCopySource};
 pub use diagnostics::diagnostics_for;
 pub(crate) use diagnostics::imported_runtime_diagnostics;
-pub use errors::SessionError;
+pub use errors::{RECORD_BASE_CHANGED, RECORD_BASE_CHANGED_TEXT, SessionError};
+pub use extra_action_point_commands::{extra_action_point_is_reusable, next_extra_action_point_id};
 pub use item_authoring::{ItemAllocation, ItemAllocationGuard, ItemCopySource, ItemRecordDraft};
 pub use projections::references_for;
+pub use script_owner_records::holds_authored_script;
 
 pub use action_settings_commands::{ActionSettingsEdit, ActionSettingsGuard};
 pub use classic_rule_selection_commands::ClassicRuleSelectionCommand;
@@ -197,7 +210,10 @@ pub struct EditorSession {
     projections: projections::SessionProjections,
     private_staging: bool,
     staged_changes: Option<BTreeSet<StableId>>,
+    read_only: bool,
     instance_id: u64,
+    entity_revisions: record_bases::EntityRevisions,
+    command_base: Option<Revision>,
 }
 
 fn next_session_id() -> u64 {
@@ -219,7 +235,10 @@ impl EditorSession {
             projections: projections::SessionProjections::default(),
             private_staging: false,
             staged_changes: None,
+            read_only: false,
             instance_id: next_session_id(),
+            entity_revisions: record_bases::EntityRevisions::starting_at(Revision(0)),
+            command_base: None,
         }
     }
 
@@ -257,7 +276,10 @@ impl EditorSession {
             projections: projections::SessionProjections::default(),
             private_staging: false,
             staged_changes: None,
+            read_only: false,
             instance_id: next_session_id(),
+            entity_revisions: record_bases::EntityRevisions::starting_at(state.revision),
+            command_base: None,
         }
     }
 
@@ -331,17 +353,27 @@ impl EditorSession {
         &mut self,
         request: ExpectedRevisionCommand<EditorCommand>,
     ) -> Result<ChangeProjection, SessionError> {
-        if request.expected_revision != self.revision {
+        let direction = match &request.command {
+            EditorCommand::Undo => Some(HistoryDirection::Undo),
+            EditorCommand::Redo => Some(HistoryDirection::Redo),
+            _ => None,
+        };
+        if let Some(direction) = direction {
+            return self.navigate_history(HistoryNavigation {
+                expected_revision: request.expected_revision,
+                direction,
+                requester: None,
+                confirm_other_client: false,
+            });
+        }
+        self.require_writable()?;
+        if !self.admits_expected_revision(&request) {
             return Err(SessionError::RevisionConflict {
                 expected: request.expected_revision,
                 actual: self.revision,
             });
         }
-        match request.command {
-            EditorCommand::Undo => self.undo(),
-            EditorCommand::Redo => self.redo(),
-            command => self.apply(command),
-        }
+        self.apply(request.command)
     }
 
     /// Commits an adapter-decoded whole scenario as a new, non-undoable editing baseline.
@@ -351,6 +383,7 @@ impl EditorSession {
         expected_revision: Revision,
         mut imported: ProjectSnapshot,
     ) -> Result<ChangeProjection, SessionError> {
+        self.require_writable()?;
         if expected_revision != self.revision {
             return Err(SessionError::RevisionConflict {
                 expected: expected_revision,
@@ -371,7 +404,9 @@ impl EditorSession {
         self.snapshot = imported;
         self.undo.clear();
         self.redo.clear();
-        Ok(self.import_refresh_projection(vec![self.snapshot.project_id.clone()]))
+        let projection = self.import_refresh_projection(vec![self.snapshot.project_id.clone()]);
+        self.entity_revisions.reset(self.revision);
+        Ok(projection)
     }
 
     fn apply(&mut self, command: EditorCommand) -> Result<ChangeProjection, SessionError> {
@@ -384,7 +419,10 @@ impl EditorSession {
         );
         let references_unchanged = self.leaves_references_unchanged(&command);
         let before = self.snapshot.clone();
-        let result = self.apply_domain_command(command);
+        let result = self.apply_domain_command(command).and_then(|changed| {
+            self.require_unchanged_base(&changed)?;
+            Ok(changed)
+        });
         #[cfg(test)]
         let result = result.and_then(tests::fail_after_domain_write);
         let changed_entities = match result {
@@ -502,6 +540,8 @@ impl EditorSession {
         }
         let previous_revision = self.revision;
         self.revision.0 += 1;
+        self.entity_revisions
+            .record(&changed_entities, self.revision);
         change_projection::build(
             self,
             previous_revision,

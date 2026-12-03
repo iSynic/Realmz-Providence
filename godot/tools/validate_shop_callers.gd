@@ -63,7 +63,7 @@ func verify_callers(viewport: Vector2i) -> void:
 
 func settle() -> void:
 	await create_timer(0.3).timeout
-	while shell._operations.busy: await shell._operations.completed
+	await shell._operations.wait_until_idle()
 	for _frame in 8: await process_frame
 
 

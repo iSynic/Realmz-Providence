@@ -31,7 +31,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Primary/Body/PrimaryGrid/Special1Field"]
 layout_mode = 2
-text = "SPECIAL 1 · EXACT EFFECT"
+text = "Special 1 · exact effect"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Primary/Body/PrimaryGrid/Special1Field"]
@@ -58,7 +58,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Primary/Body/PrimaryGrid/Special2Field"]
 layout_mode = 2
-text = "SPELL / AMOUNT · SPECIAL 2"
+text = "Spell / amount · special 2"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Primary/Body/PrimaryGrid/Special2Field"]
@@ -113,7 +113,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Companion/Body/CompanionGrid/Special3Field"]
 layout_mode = 2
-text = "SPECIAL 3"
+text = "Special 3"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Companion/Body/CompanionGrid/Special3Field"]
@@ -140,7 +140,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Companion/Body/CompanionGrid/Special4Field"]
 layout_mode = 2
-text = "SPECIAL 4"
+text = "Special 4"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Companion/Body/CompanionGrid/Special4Field"]
@@ -167,7 +167,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Companion/Body/CompanionGrid/Special5Field"]
 layout_mode = 2
-text = "BONUS / AMOUNT · SPECIAL 5"
+text = "Bonus / amount · special 5"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Companion/Body/CompanionGrid/Special5Field"]
@@ -221,7 +221,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Charge/Body/ChargeGrid/WeightPerChargeField"]
 layout_mode = 2
-text = "WEIGHT PER CHARGE"
+text = "Weight per charge"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Charge/Body/ChargeGrid/WeightPerChargeField"]

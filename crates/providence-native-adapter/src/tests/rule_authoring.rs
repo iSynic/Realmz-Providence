@@ -117,6 +117,39 @@ fn rule_authoring_real_commands_commit_native_fields_reopen_and_recover_without_
     );
     assert_eq!(prepared["valid"], true, "{prepared}");
     assert_eq!(session.revision().0, 0);
+    assert_eq!(prepared["fieldIssues"], json!([]));
+    let mut invalid = draft.clone();
+    invalid["edit"]["definition"]["attributeLimits"][2] = json!(20);
+    invalid["edit"]["definition"]["attributeLimits"][3] = json!(4);
+    invalid["edit"]["definition"]["name"] = json!(" ");
+    let rejected = request(
+        &mut session,
+        &store,
+        &stock,
+        "rule.draft.prepare",
+        json!({"expectedRevision":0,"draft":invalid}),
+    );
+    assert_eq!(rejected["valid"], false);
+    assert_eq!(
+        rejected["fieldIssues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|issue| issue["field"].clone())
+            .collect::<Vec<_>>(),
+        vec![
+            json!(["definition", "name"]),
+            json!(["definition", "attributeLimits", 2])
+        ],
+        "{rejected}"
+    );
+    // Each problem is reported once, in the words the field owns.
+    assert_eq!(
+        rejected["issues"],
+        json!(["Attribute limits pair 2: minimum is above maximum."]),
+        "{rejected}"
+    );
+    assert_eq!(rejected["fieldIssues"][0]["message"], "Enter a name.");
     let params = json!({"expectedRevision":0,"draft":draft,"operationId":"d".repeat(64)});
     let applied = request(
         &mut session,
@@ -191,7 +224,7 @@ fn assert_saved_history(path: &std::path::Path, stock: &StockRules) {
         &store,
         stock,
         "history.undo",
-        json!({"expectedRevision":1}),
+        json!({"expectedRevision":1,"confirmOtherClient":true}),
     );
     assert!(session.snapshot().caste_rules.is_empty());
     request(
@@ -199,7 +232,7 @@ fn assert_saved_history(path: &std::path::Path, stock: &StockRules) {
         &store,
         stock,
         "history.redo",
-        json!({"expectedRevision":2}),
+        json!({"expectedRevision":2,"confirmOtherClient":true}),
     );
     assert_eq!(
         session.snapshot().caste_rules[20].definition.name,

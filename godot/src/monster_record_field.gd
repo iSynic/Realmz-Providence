@@ -16,15 +16,24 @@ var _raw_value: Variant = null
 
 func _ready() -> void:
 	($Label as Label).text = field_label
-	if field_path == "canSummon":
+	_fit_attack_and_trait_widths()
+	if field_path in ["canSummon", "size"]:
 		$Reference.icon = null
 	if field_path.begins_with("saves.") or field_path.begins_with("conditions."):
 		$Value.custom_minimum_size.y = 32
 		if field_path.begins_with("saves."):
 			$Value.custom_minimum_size.x = 56
 			$Value.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	# Top-level values sit right after their label at a readable width; pickers and tables keep their own.
+	if $Value is LineEdit and not "." in field_path and field_path != "displayName":
+		$Value.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		$Value.custom_minimum_size.x = 112
 	if $Value is LineEdit:
-		($Value as LineEdit).add_theme_color_override("font_uneditable_color", _controls.get_color("font_uneditable_color", "LineEdit"))
+		# Read-only values dim so protected records never pass for editable ones.
+		($Value as LineEdit).add_theme_color_override("font_uneditable_color", Color(_controls.get_color("font_uneditable_color", "LineEdit"), 0.58))
+	if field_path == "traitor": resized.connect(_fit_side_hint)
+	if field_path == "displayName":
+		$Value.add_theme_font_override("font", preload("res://theme/control_fonts.gd").get_font(PackedStringArray(["Source Sans 3", "Segoe UI Variable Text", "Segoe UI", "Arial"])))
 	clear_value()
 	if $Value is LineEdit:
 		$Value.text_changed.connect(_text_changed)
@@ -68,10 +77,11 @@ func bind_record(record: Dictionary) -> void:
 			if has_node("Reference"):
 				$Value.hide()
 				$Reference.show()
-				$Reference.text = ReferenceLabels.compact(field_path, int(value))
+				$Reference.text = ReferenceLabels.compact(field_path, int(value), record)
 				$Reference.tooltip_text = tooltip_text
 				$Reference.accessibility_name = "%s: %s. Reference selection unavailable." % [field_label, label]
 	_raw_value = value
+	if field_path == "traitor": _show_side(value)
 	if has_node("Choice"):
 		$Choice.clear()
 		var options := ReferenceLabels.choices(field_path)
@@ -80,10 +90,11 @@ func bind_record(record: Dictionary) -> void:
 			$Choice.set_item_metadata($Choice.item_count - 1, id)
 		if not options.is_empty() and value != null:
 			if not options.has(int(value)):
-				$Choice.add_item("%d · Preserved imported value" % int(value))
+				$Choice.add_item(ReferenceLabels.compact(field_path, int(value), record))
 				$Choice.set_item_metadata($Choice.item_count - 1, int(value))
 			for index in $Choice.item_count:
 				if $Choice.get_item_metadata(index) == int(value): $Choice.select(index)
+			$Choice.tooltip_text = "%s · stored value %d" % [field_label, int(value)]
 		$Choice.visible = _editing and not options.is_empty()
 	_binding = false
 
@@ -138,6 +149,7 @@ func configure_editing(enabled: bool) -> void:
 			$Value.hide()
 			$Reference.hide()
 	tooltip_text = field_label if enabled else "%s · Read-only" % field_label
+	if field_path == "traitor": _show_side(_raw_value)
 	configure_reference_access(enabled)
 
 
@@ -147,11 +159,29 @@ func configure_reference_access(enabled: bool) -> void:
 	$OpenReference.visible = _is_reference() and _raw_value != null
 	$OpenReference.disabled = not enabled or int(_raw_value if _raw_value != null else 0) == 0 or reference_open_requested.get_connections().is_empty()
 	if field_path == "requiredWeapon" or (field_path == "weapon" and int(_raw_value if _raw_value != null else 0) < 0): $OpenReference.disabled = true
+	# An Open with no target would only leave an orphan row in the grid.
+	$OpenReference.visible = $OpenReference.visible and not $OpenReference.disabled
 
 
 func _text_changed(text: String) -> void:
+	if field_path == "traitor": _show_side(int(text) if text.is_valid_int() else null)
 	if not _editing or _binding: return
 	field_edited.emit(field_path, text if field_path == "displayName" or not text.is_valid_int() else int(text))
+
+
+# Side keeps its number in the field and names it in a hint after the field, so the label never moves.
+# The hint is clipped to the column; with too little room it moves into the field's tooltip.
+func _show_side(value: Variant) -> void:
+	($Value/Suffix as Label).text = "" if value == null else ReferenceLabels.side(int(value))
+	_fit_side_hint()
+
+
+func _fit_side_hint() -> void:
+	var suffix := $Value/Suffix as Label
+	var room: float = size.x - ($Value as Control).size.x - 8.0
+	suffix.offset_right = 8.0 + maxf(room, 0.0)
+	suffix.visible = not suffix.text.is_empty() and room >= 72.0
+	tooltip_text = field_label if suffix.text.is_empty() or suffix.visible else "%s · %s" % [field_label, suffix.text]
 
 
 func _is_reference() -> bool:
@@ -163,3 +193,22 @@ func show_validation(message: String) -> void:
 	$Error.text = message
 	$Error.visible = not message.is_empty()
 	$Value.tooltip_text = message
+
+
+# Attack numbers stay narrow and their pickers sized for their names; a trait is one checkbox
+# whose own text is the trait, in a fixed column.
+func _fit_attack_and_trait_widths() -> void:
+	if field_path.begins_with("attacks."):
+		# The ATTACKS panel names its columns once, in a header row.
+		$Label.hide()
+		$Value.accessibility_name = field_label
+		size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		custom_minimum_size.x = 260.0 if field_path.ends_with(".2") or field_path.ends_with(".3") else 108.0
+	elif field_path.begins_with("typeFlags.") and $Value is CheckBox:
+		$Label.hide()
+		$Value.text = field_label
+		for state in ["normal", "disabled", "hover", "pressed", "hover_pressed"]: $Value.remove_theme_stylebox_override(state)
+		$Value.add_theme_font_size_override("font_size", 13)
+		$Value.custom_minimum_size.y = 30.0
+		size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		custom_minimum_size.x = 200.0

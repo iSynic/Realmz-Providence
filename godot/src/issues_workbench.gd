@@ -6,6 +6,7 @@ signal route_requested(identity: String)
 signal evidence_requested(native_path: String)
 signal records_requested(identity: String)
 signal find_uses_requested
+signal blocker_open_requested(reference: Dictionary)
 
 const IssuesState = preload("res://src/issues_state.gd")
 const IssuesTheme = preload("res://src/issues_theme.gd")
@@ -26,14 +27,19 @@ var _pager_focus := ""
 var _pager_generation := -1
 var _diagnostic := preload("res://src/issues_diagnostic_context.gd").new()
 var _focus_finding: Dictionary = {}
+var _gate := {"status": "unknown", "blockers": [], "target": ""}
 
 
 func _ready() -> void:
 	theme = IssuesTheme.new()
 	visibility_changed.connect(func(): if not is_visible_in_tree(): _diagnostic.invalidate())
 	_bind_categories()
-	for pair in [[%IssuesRoute,"linter.issues"],[%RecordsRoute,"records.decoded-records"],[%EvidenceRoute,"records.evidence"]]: pair[0].pressed.connect(route_requested.emit.bind(pair[1]))
-	%IssuesRoute.disabled=true
+	%GoToPublish.pressed.connect(func(): route_requested.emit("linter.readiness" if _gate.status in ["blocked", "failed"] else "export.export-plan"))
+	%CleanCheckAgain.pressed.connect(_refresh)
+	%CleanShowAll.pressed.connect(func(): state.set_show_all(true))
+	%BlockedShowAll.pressed.connect(func(): state.set_show_all(true))
+	%OpenReadiness.pressed.connect(func(): route_requested.emit("linter.readiness"))
+	%BlockerRows.record_requested.connect(blocker_open_requested.emit)
 	%FindUses.pressed.connect(find_uses_requested.emit)
 	%OpenRecords.pressed.connect(func(): records_requested.emit(str(state.selected_finding().get("entity",""))))
 	%OpenEvidence.pressed.connect(func(): evidence_requested.emit(_diagnostic.native_path))
@@ -109,8 +115,9 @@ func _render() -> void:
 	if not is_node_ready():
 		return
 	var unavailable := state.status in ["no-project", "checking", "failed"]
+	_present_clean_state()
 	%CheckAgain.disabled = state.status in ["no-project", "checking"]
-	%CheckAgain.text = "Retry" if state.status == "failed" else "Check Again"
+	%CheckAgain.text = "Retry" if state.status == "failed" else "Check again"
 	if state.status == "failed" and repair_applied_revision >= 0: %CheckAgain.text = "Retry Check"
 	%SearchProblems.editable = state.status != "no-project"
 	%ShowAll.disabled = state.status == "no-project"
@@ -135,6 +142,49 @@ func _render() -> void:
 	for index in _rows.size():
 		_rows[index].update_selection(index == state.selected_index)
 	_render_inspector()
+
+
+# A scenario with no findings gets one plain answer and its next step instead
+# of empty filter, list and detail panels. The answer waits for the publish
+# check, because a clean editing pass does not prove the package can be built.
+func _present_clean_state() -> void:
+	var clean := state.status == "clean" and not state.filters_active() and not state.show_all
+	%CleanState.visible = clean
+	%FindingsAndContext.visible = not clean
+	if clean: _render_publish_gate()
+
+
+func set_publish_gate(status: String, blockers: Array, target: String) -> void:
+	_gate = {"status": status, "blockers": blockers, "target": target}
+	if is_node_ready(): _present_clean_state()
+
+
+# Only a passed publish check is clean; until it reports, Issues says it is checking.
+# A blocked package lists its records as findings under a counted heading.
+func _render_publish_gate() -> void:
+	var blockers: Array = _gate.blockers
+	var count := blockers.size()
+	var blocked: bool = _gate.status == "blocked"
+	%BlockedState.visible = blocked
+	%CleanCenter.visible = not blocked
+	%CleanHeading.text = "Issues · %d blocker%s" % [count, "" if count == 1 else "s"] if blocked else "Issues"
+	var hidden := int(state.page.get("hiddenDetailCount", 0))
+	for link: LinkButton in [%CleanShowAll, %BlockedShowAll]:
+		link.text = "Show %d hidden finding%s: stock records that no scenario script calls" % [hidden, "" if hidden == 1 else "s"]
+		link.visible = hidden > 0
+	%BlockedBody.text = "The editing checks found nothing, but the %s package refuses %s. Open %s to fix %s, then check again." % [_gate.target, "this record" if count == 1 else "these records", "it" if count == 1 else "each one", "it" if count == 1 else "them"]
+	%BlockerRows.present(blockers if blocked else [])
+	var copy: Array = {
+		"clear": ["✓", "This scenario has no problems", "Every map, script, battle, item and asset check passed. The next step is to publish the scenario."],
+		"failed": ["!", "Editing checks passed", "The %s publish check could not run. Open Publish to see why." % _gate.target],
+		"busy": ["!", "Another operation is still running", "The editing checks found no problems. Another operation held the session, so the publish check did not run. Press Check again when it finishes."],
+	}.get(_gate.status, ["…", "Checking whether the scenario can publish", "The editing checks found no problems. The publish check is still running."])
+	%Badge.text = copy[0]
+	%CleanTitle.text = copy[1]
+	%CleanBody.text = copy[2]
+	%Badge.add_theme_color_override("font_color", Color("7ee0a1") if copy[0] == "✓" else theme.get_color("problem", "Issues"))
+	%GoToPublish.text = "Open Readiness" if _gate.status == "failed" else "Go to Publish"
+	%GoToPublish.disabled = _gate.status not in ["clear", "failed"]
 
 
 func _render_counts() -> void:
@@ -248,12 +298,13 @@ func _restore_pager_focus(generation: int, success: bool) -> void:
 
 func _render_inspector() -> void:
 	var finding := state.selected_finding()
+	for detail in [%DestinationPanel, %DiagnosticActions, %HideFinding.get_parent(), %OpenEvidence]: detail.visible = not finding.is_empty()
 	%HideFinding.disabled = finding.is_empty()
 	%HideType.disabled = finding.is_empty()
 	%HideFinding.text = "Hide group" if not str(finding.get("groupIdentity", "")).is_empty() else "Hide finding"
 	var destination := _destination(finding)
 	%InspectorHeading.add_theme_color_override("font_color", theme.get_color("gold", "Issues"))
-	%FindingSource.text = Presentation.source_label(finding) if not finding.is_empty() else "Select a problem"
+	%FindingSource.text = Presentation.source_label(finding) if not finding.is_empty() else "Select a problem to see what it means and where to fix it."
 	%FindingMessage.text = Presentation.message(finding)
 	%FindingSeverity.text=str(finding.get("severity","")).to_upper()
 	%FindingSeverity.add_theme_color_override("font_color",theme.get_color("gold" if finding.get("severity")=="warning" else "problem","Issues"))

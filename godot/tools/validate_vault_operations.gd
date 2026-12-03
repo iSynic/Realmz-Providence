@@ -118,7 +118,7 @@ func _check_search_and_teardown() -> void:
 	search.text_changed.emit(search.text)
 	await _operations.completed
 	await process_frame
-	while _operations.busy: await _operations.completed
+	await _operations.wait_until_idle()
 	await process_frame
 	assert(_pending.get("stale", false) and _view.get_node("%ArtworkGallery").item_count == 0)
 	assert(_bridge.calls[-1].params.query == "new query")

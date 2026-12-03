@@ -31,6 +31,7 @@ var _source_opener: Callable
 var _text_preview: Callable
 var _import_menu: PopupMenu
 var _operations: ProvidenceEditorOperation
+var _uses_menu: PopupMenu
 var _generation := 0
 var _initializing := false
 var initialization_metrics: Dictionary = {}
@@ -52,6 +53,46 @@ func configure_resources(documents: RefCounted, routes: Dictionary, open_media: 
 	_special_land_route = special_land_route
 	_source_opener = source_opener
 	_text_preview = text_preview
+	for kind in ["picture", "icon", "sound", "special-land-tile"]:
+		documents.on_realize(routes[kind], _link_media_page.bind(kind != "special-land-tile"))
+
+
+# Media pages reach item and record uses, the paged uses list and the Replace
+# review through Assets. Special land tiles list their own map cells instead.
+func _link_media_page(view: Control, shared_uses: bool) -> void:
+	var open_item := func(identity: String): _guard.call(open_item_use.bind(identity), "opening the item")
+	var open_source := func(reference: Dictionary): _guard.call(_source_opener.bind(reference), "opening the use")
+	view.configure_asset_links(open_item, open_source,
+		func(identity: String): _guard.call(replace_media.bind(identity), "replacing the resource"),
+		_show_uses.bind(open_item, open_source) if shared_uses else Callable())
+
+
+func _show_uses(identity: String, anchor: Control, open_item: Callable, open_source: Callable) -> void:
+	if _bridge == null or identity.is_empty(): return
+	if _uses_menu == null:
+		_uses_menu = preload("res://src/artwork_uses_menu.gd").new()
+		_parent.add_child(_uses_menu)
+	_uses_menu.operations = _operations
+	_uses_menu.item_opener = open_item
+	_uses_menu.source_opener = open_source
+	await _uses_menu.show_uses(_bridge, identity, anchor)
+
+
+## Replace runs in the Scenario Assets review; when that review closes, the
+## author returns to the media page they started from, reopened on the resource.
+func replace_media(identity: String) -> void:
+	var origin := _tabs.get_current_tab_control()
+	var opened := await open_scenario_asset(identity)
+	if not opened.get("ok", false):
+		failed.emit(str(opened.get("error", "This resource could not be opened for replacement.")))
+		return
+	if not is_instance_valid(library_workbench): return
+	await library_workbench.review_selected("replace")
+	var dialog: Window = library_workbench.get_node("%MediaDialog")
+	while dialog.visible: await dialog.visibility_changed
+	if not is_instance_valid(origin) or origin.get_parent() != _tabs or _tabs.get_current_tab_control() != library_workbench: return
+	await _open_media.call(identity.get_slice(":", 0), identity)
+	await _select_tab.call(origin.get_index())
 
 
 func attach_session(bridge: RefCounted, read_context: Callable) -> void:
@@ -86,7 +127,7 @@ func teardown() -> void:
 
 
 func configure_workbench(workbench: Control) -> void:
-	workbench.get_node("%Gallery").catalog_ready.connect(func(): catalog_ready.emit())
+	workbench.get_node("%Gallery").catalog_ready.connect(func(_counts): catalog_ready.emit())
 	workbench.get_node("%Gallery").artwork_ready.connect(func(): artwork_ready.emit())
 	workbench.configure_operations(_operations)
 	workbench.configure_text_links(_source_opener,_text_preview)
@@ -208,13 +249,13 @@ func open_library(scope: String) -> void:
 	await _select_tab.call(library_workbench.get_index())
 	await library_workbench.activate()
 	status_changed.emit({"personal": "My Library · personal and supplied artwork collections",
-		"scenario": "Scenario Assets · all resource types", "stock": "Stock Assets · all resource types"}[scope])
+		"scenario": "Scenario Assets · resources this scenario ships", "stock": "Reference Libraries · stock Realmz resources"}[scope])
 
 
 func open_stock_asset(identity: String) -> Dictionary:
 	await open_library("stock")
 	if not is_instance_valid(library_workbench):
-		return {"ok": false, "error": "The Stock Assets workbench is unavailable."}
+		return {"ok": false, "error": "Reference Libraries are unavailable."}
 	return await library_workbench.open_stock_asset(identity)
 
 

@@ -45,9 +45,9 @@ mouse_filter = 2
 text_overrun_behavior = 3
 
 [node name="Summary" type="Label" parent="Contents/Facts"]
+theme_type_variation = &"MonsterSummary"
 layout_mode = 2
 mouse_filter = 2
-theme_override_font_sizes/font_size = 9
 text_overrun_behavior = 3
 
 [node name="SetBadges" parent="Contents/Facts" instance=ExtResource("1")]

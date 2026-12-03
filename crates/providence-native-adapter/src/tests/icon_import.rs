@@ -3,7 +3,9 @@ use crate::dispatch_result;
 use crate::dispatch_result_with_store;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
+use providence_core::model::AssetDescriptor;
 use providence_core::model::CLASSIC_MAP_SIZE;
+use providence_core::model::ClassicResourceKey;
 use providence_core::model::LevelType;
 use providence_core::model::MapLevel;
 use providence_core::model::ProjectSnapshot;
@@ -71,6 +73,95 @@ fn scenario_icon_import_resizes_compiles_and_reopens_source_preview() {
         temporary.path(),
         icon.classic_payload_byte_length.unwrap(),
     );
+}
+
+#[test]
+fn scenario_owned_monster_and_portrait_cicn_artwork_previews_exactly() {
+    let temporary = tempfile::tempdir().expect("temporary project");
+    let snapshot = ProjectSnapshot::new_authored(StableId("monster-artwork".into()));
+    let store = ProjectStore::create(temporary.path().join("project"), &snapshot)
+        .expect("create project store");
+    let mut snapshot = snapshot;
+    for (identity, kind, resource_type, resource_id) in [
+        ("combat-icon:189", "combat-icon", "cicn", 189),
+        ("portrait:15", "portrait", "cicn", 15),
+        ("combat-icon:legacy", "combat-icon", "PICT", 190),
+    ] {
+        let blob = store
+            .put_blob(format!("{identity} scenario PNG").as_bytes())
+            .expect("store artwork source");
+        snapshot.assets.push(AssetDescriptor {
+            identity: StableId(identity.into()),
+            label: identity.into(),
+            kind: kind.into(),
+            mime_type: Some("image/png".into()),
+            classic_resource: Some(ClassicResourceKey {
+                resource_type: resource_type.into(),
+                resource_id,
+            }),
+            scenario_music_slot: None,
+            blob,
+            byte_length: 0,
+            classic_payload_blob: None,
+            classic_payload_byte_length: None,
+            extension: Some("png".into()),
+            width: Some(32),
+            height: Some(32),
+            duration_ms: None,
+            sample_rate: None,
+            channels: None,
+            tile_width: None,
+            tile_height: None,
+            columns: None,
+            rows: None,
+            landlook: None,
+            base_tile: None,
+            source: "Authored monster appearance import".into(),
+        });
+    }
+    let mut session = EditorSession::new(snapshot);
+
+    let listed = dispatch_result(&mut session, "project-asset.list", json!({"limit": 10}))
+        .expect("list project assets");
+    let command = |identity: &str| {
+        listed["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["identity"] == identity)
+            .map(|row| row["previewCommand"].clone())
+            .unwrap()
+    };
+    assert_eq!(command("combat-icon:189"), "icon.preview");
+    assert_eq!(command("portrait:15"), "icon.preview");
+    assert!(command("combat-icon:legacy").is_null());
+
+    for identity in ["combat-icon:189", "portrait:15"] {
+        let preview = dispatch_result_with_store(
+            &mut session,
+            Some(&store),
+            "icon.preview",
+            json!({"identity": identity}),
+        )
+        .expect("preview scenario-owned cicn artwork");
+        assert_eq!(preview["mimeType"], "image/png");
+        assert_eq!(
+            BASE64.decode(preview["base64"].as_str().unwrap()).unwrap(),
+            format!("{identity} scenario PNG").as_bytes()
+        );
+    }
+    for identity in ["combat-icon:legacy", "realmz-combat-icon-9000"] {
+        assert!(
+            dispatch_result_with_store(
+                &mut session,
+                Some(&store),
+                "icon.preview",
+                json!({"identity": identity}),
+            )
+            .is_err(),
+            "{identity} is not scenario-owned cicn artwork"
+        );
+    }
 }
 
 #[test]

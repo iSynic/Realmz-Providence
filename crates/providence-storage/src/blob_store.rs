@@ -1,5 +1,6 @@
 use crate::BLOB_ALGORITHM;
 use crate::ProjectStore;
+use crate::atomic_file::extended_length_path;
 use crate::errors::StoreError;
 use providence_core::model::BlobId;
 use providence_core::model::ProjectSnapshot;
@@ -39,6 +40,7 @@ impl ProjectStore {
             }
             return Ok(id);
         }
+        let path = extended_length_path(&path);
         let parent = path.parent().expect("blob path has a parent");
         fs::create_dir_all(parent)?;
         let mut temporary = NamedTempFile::new_in(parent)?;
@@ -140,6 +142,7 @@ pub(super) fn put_content_addressed_blob(root: &Path, bytes: &[u8]) -> Result<Bl
         }
         return Ok(id);
     }
+    let path = extended_length_path(&path);
     let parent = path.parent().expect("blob path has a parent");
     fs::create_dir_all(parent)?;
     let mut temporary = NamedTempFile::new_in(parent)?;

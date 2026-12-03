@@ -76,12 +76,15 @@ impl Holds {
     }
 }
 fn save(path: &Path, holds: &[Hold]) -> Result<(), String> {
-    let mut file = tempfile::NamedTempFile::new_in(path.parent().ok_or("missing hold directory")?)
-        .map_err(|e| e.to_string())?;
+    let parent = path.parent().ok_or("missing hold directory")?;
+    let mut file =
+        tempfile::NamedTempFile::new_in(providence_storage::extended_length_path(parent))
+            .map_err(|e| e.to_string())?;
     file.write_all(&serde_json::to_vec(holds).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
     file.as_file().sync_all().map_err(|e| e.to_string())?;
-    file.persist(path).map_err(|e| e.to_string())?;
+    file.persist(providence_storage::extended_length_path(path))
+        .map_err(|e| e.to_string())?;
     Ok(())
 }
 

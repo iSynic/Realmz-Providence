@@ -70,13 +70,31 @@ func open_record(identity: String) -> Dictionary:
 	return response
 
 
+## Re-reads the list rows inside a running workflow, keeping the open record
+## and its drafts (a steps-only Apply changes only row step counts).
+func refresh_catalog(operation: ProvidenceEditorOperation) -> Dictionary:
+	var guard := _guard()
+	var params: Dictionary = _view.list_query() if _view.has_method("list_query") else {"offset": 0, "limit": int(_methods.limit)}
+	if _methods.record == "actionPoint":
+		params["mapIdentity"] = str(guard.state.get("mapIdentity", ""))
+		if str(params.mapIdentity).is_empty(): return {"ok": true}
+	var response := await _read_catalog(operation, params, guard)
+	if not response.get("ok", false): return response
+	_set_catalog(response.result, selected_identity())
+	return response
+
+
 func selected_identity() -> String:
 	return str(_view.read_state().get("identity", ""))
 
 
-func commit(document: Dictionary) -> Dictionary:
+# `timeline` (enhancedTimeline, baseTimeline) stores the record's Enhanced
+# steps in the same revision as the record.
+func commit(document: Dictionary, timeline: Dictionary = {}) -> Dictionary:
 	var key := str(_methods.get("commitKey", _methods.record))
-	return await submit(_methods.update, {key: document}, true)
+	var payload := timeline.duplicate(true)
+	payload[key] = document
+	return await submit(_methods.update, payload, true)
 
 
 func submit(method: String, payload: Dictionary, draft: bool = false) -> Dictionary:

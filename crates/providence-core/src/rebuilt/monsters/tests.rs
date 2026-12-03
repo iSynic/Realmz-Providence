@@ -117,6 +117,67 @@ fn projection_preserves_fixed_slots_signs_and_descriptions() {
 }
 
 #[test]
+fn side_exports_party_side_only_for_team_zero() {
+    for (side, hostile) in [
+        (0, false),
+        (1, true),
+        (2, true),
+        (-1, true),
+        (i8::MIN, true),
+    ] {
+        let mut snapshot = catalog_snapshot();
+        snapshot.monster_sets[0].monsters[1].traitor = side;
+        let projection = project_rebuilt_v3_monster_catalog(&snapshot).expect("projection");
+        assert_eq!(projection.monsters[1].traitor, hostile, "side {side}");
+    }
+}
+
+#[test]
+fn rival_teams_carry_every_exact_side_while_party_and_one_foe_side_omit_it() {
+    for (side, exact) in [
+        (0, false),
+        (1, false),
+        (2, true),
+        (-1, true),
+        (i8::MIN, true),
+    ] {
+        let mut snapshot = catalog_snapshot();
+        snapshot.monster_sets[0].monsters[1].traitor = side;
+        let projection = project_rebuilt_v3_monster_catalog(&snapshot).expect("projection");
+        let sides = projection
+            .monsters
+            .iter()
+            .chain(projection.monster_sets.iter().flat_map(|set| &set.monsters))
+            .map(|monster| monster.classic_traitor)
+            .collect::<Vec<_>>();
+        let expected = if exact {
+            vec![Some(0), Some(side), Some(0)]
+        } else {
+            vec![None; 3]
+        };
+        assert_eq!(sides, expected, "side {side}");
+        let encoded = serde_json::to_string(&projection).unwrap();
+        assert_eq!(encoded.contains("\"classicTraitor\""), exact, "side {side}");
+        let reopened: RebuiltV3MonsterCatalog = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(reopened, projection);
+    }
+    let mut snapshot = catalog_snapshot();
+    snapshot.monster_sets[0].monsters[0].traitor = 1;
+    snapshot.monster_sets[0].monsters[1].traitor = 2;
+    let selected =
+        project_rebuilt_v3_normal_monsters_by_classic_ids(&snapshot, &BTreeSet::from([0, 1]))
+            .expect("selection");
+    assert_eq!(
+        selected
+            .monsters
+            .iter()
+            .map(|monster| (monster.traitor, monster.classic_traitor))
+            .collect::<Vec<_>>(),
+        [(true, Some(1)), (true, Some(2))]
+    );
+}
+
+#[test]
 fn imported_selected_projection_preserves_raw_attack_count_without_relaxing_authored_rules() {
     let mut snapshot = catalog_snapshot();
     snapshot.origin = ProjectOrigin::Imported {
@@ -281,6 +342,52 @@ fn package_set_alignment_quarantines_an_unreferenced_missing_counterpart() {
     assert_eq!(omissions[0].native_path, "Data MD");
     assert_eq!(omissions[1].native_path, "Data MD-1");
     assert!(omissions[1].reason.contains("counterpart"));
+}
+
+/// Araman's Ring and Dark Portal ship 174 `Data MD` rows over 171-row difficulty sets.
+/// Rebuilt binds every complete imported row, so an imported package keeps a normal row
+/// without counterparts; it never invents one, and a reachable such row still blocks.
+#[test]
+fn imported_package_keeps_unreferenced_rows_without_difficulty_counterparts() {
+    let mut imported = catalog_snapshot();
+    imported.origin = ProjectOrigin::Imported {
+        compatibility_annex: BlobId(format!("sha256:{}", "a".repeat(64))),
+    };
+    imported.monster_sets.push(decode_monster_set(
+        &vec![0; MONSTER_RECORD_BYTES],
+        "Data MD1",
+        1,
+    ));
+    let (catalog, omissions) =
+        project_rebuilt_v3_package_monster_catalog(&imported, &BTreeSet::new())
+            .expect("imported rows without counterparts are retained");
+    let ids = |rows: &[RebuiltV3MonsterDefinition]| {
+        rows.iter().map(|row| row.classic_id).collect::<Vec<_>>()
+    };
+    assert_eq!(ids(&catalog.monsters), [0, 1]);
+    let sets = catalog
+        .monster_sets
+        .iter()
+        .map(|set| (set.set_id, ids(&set.monsters)))
+        .collect::<Vec<_>>();
+    assert_eq!(sets, [(-1, vec![0]), (1, vec![0])]);
+    assert!(omissions.is_empty());
+
+    assert!(matches!(
+        project_rebuilt_v3_package_monster_catalog(&imported, &BTreeSet::from([1])),
+        Err(RebuiltV3MonsterError::IncompleteSetCoverage {
+            set_id: 0,
+            classic_id: 1
+        })
+    ));
+    imported.monster_sets[0].monsters[1].authored = true;
+    assert!(matches!(
+        project_rebuilt_v3_package_monster_catalog(&imported, &BTreeSet::new()),
+        Err(RebuiltV3MonsterError::IncompleteSetCoverage {
+            set_id: 0,
+            classic_id: 1
+        })
+    ));
 }
 
 #[test]

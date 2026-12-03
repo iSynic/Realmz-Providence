@@ -1,3 +1,4 @@
+use crate::history_steps::confirmed;
 use crate::{
     classic_media_import::import_classic_media, dispatch_result, dispatch_result_with_store,
 };
@@ -132,9 +133,9 @@ fn text_and_formatting_commit_once_and_keep_exact_imported_neighbors_and_text_by
     assert_eq!(decoded.active_at(1).color, [0x1234, 0x2345, 0x3456]);
     dispatch_result_with_store(&mut session, Some(&store), "project.save", json!({})).unwrap();
     let (store, mut reopened) = ProjectStore::open_session(store.root()).unwrap();
-    dispatch_result(&mut reopened, "history.undo", json!({"expectedRevision":2})).unwrap();
+    dispatch_result(&mut reopened, "history.undo", confirmed(2)).unwrap();
     assert_eq!(reopened.snapshot(), &before);
-    dispatch_result(&mut reopened, "history.redo", json!({"expectedRevision":3})).unwrap();
+    dispatch_result(&mut reopened, "history.redo", confirmed(3)).unwrap();
     let destination = temporary.path().join("classic-output");
     assert_classic_neighbors(
         &mut reopened,

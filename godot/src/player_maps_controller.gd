@@ -16,6 +16,8 @@ var _pending: Dictionary = {}
 var _refresh_identity := ""
 var _preview_key: Dictionary = {}
 var _preview_response: Dictionary = {}
+# Map names by identity, read once per session so the Source line can name the cropped map.
+var _map_names: Dictionary = {}
 
 
 func initialize(view: ProvidencePlayerMapsEditor, preview: ProvidenceRebuiltPreviewSelection, operations: ProvidenceEditorOperation, context: Callable, accept_read: Callable, accept_draft: Callable) -> void:
@@ -26,7 +28,7 @@ func initialize(view: ProvidencePlayerMapsEditor, preview: ProvidenceRebuiltPrev
 
 
 func attach_session(bridge: RefCounted) -> void:
-	_generation += 1; _bridge = bridge; _pending.clear(); _preview_key.clear(); _refresh_identity = ""
+	_generation += 1; _bridge = bridge; _pending.clear(); _preview_key.clear(); _refresh_identity = ""; _map_names.clear()
 	_view.set_catalog({}); _view.set_document({})
 
 
@@ -48,6 +50,7 @@ func reload(operation: ProvidenceEditorOperation = null, preferred := "") -> Dic
 	response = await _operations.run_workflow(_bridge, "Load Player Maps", _reload.bind(preferred, _guard()), operation)
 	_view.set_interaction(false); _view.restore_catalog_selection()
 	if not response.get("ok", false): _view.show_result(response)
+	else: status_changed.emit("%d Player Map%s loaded" % [_view.record_count(), "" if _view.record_count() == 1 else "s"])
 	return response
 
 
@@ -191,6 +194,17 @@ func load_uses(offset: int) -> void:
 	if token == _view.draft_token() and response.get("ok", false): _view.set_uses(response.result)
 
 
+func _name_map(operation: ProvidenceEditorOperation, identity: String) -> void:
+	if _map_names.has(identity): return
+	var page := await operation.request("map.catalog", {"levelType": identity.get_slice(":", 0), "query": "", "offset": 0, "limit": 128,
+		"currentIdentity": identity, "seekCurrent": true, "includeDiagnostics": false, "includeReferences": false})
+	for row: Dictionary in page.get("result", {}).get("items", []): _map_names[str(row.identity)] = str(row.get("name", ""))
+	_map_names.get_or_add(identity, "")
+
+
+func map_name(identity: String) -> String: return str(_map_names.get(identity, ""))
+
+
 func _preview_draft(operation: ProvidenceEditorOperation, token: Dictionary, generation: int) -> Dictionary:
 	var key: Dictionary = token.record.duplicate(true)
 	key.erase("note"); key["revision"] = token.revision
@@ -198,6 +212,8 @@ func _preview_draft(operation: ProvidenceEditorOperation, token: Dictionary, gen
 		_view.accept_preview(_preview_response)
 		return {"ok": true}
 	var response := await operation.request("player-map.preview", {"expectedRevision": token.revision, "playerMap": token.record})
+	if generation != _generation or token != _view.draft_token(): return _stale()
+	if response.get("ok", false) and response.result.has("mapIdentity"): await _name_map(operation, str(response.result.mapIdentity))
 	if generation != _generation or token != _view.draft_token(): return _stale()
 	_view.accept_preview(response)
 	_preview_response = response.duplicate(true)

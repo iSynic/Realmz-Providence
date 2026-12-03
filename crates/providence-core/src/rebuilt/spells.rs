@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -47,6 +47,8 @@ pub struct RebuiltV3SpellDefinition {
     pub spell_class: u8,
     pub in_combat: bool,
     pub in_camp: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub script_hooks: Option<BTreeMap<String, StableId>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -310,6 +312,7 @@ fn project_spell(
         spell_class: definition.spell_class,
         in_combat: definition.in_combat,
         in_camp: definition.in_camp,
+        script_hooks: None,
     })
 }
 

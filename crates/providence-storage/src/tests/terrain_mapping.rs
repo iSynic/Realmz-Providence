@@ -62,6 +62,16 @@ fn version_36_segmented_migration_preserves_explicit_classic_selection() {
     manifest.snapshot_format_version = 36;
     manifest.segments.remove("terrainMappings");
     manifest.segments.remove("importInterpretationVersion");
+    for key in [
+        "authoringTarget",
+        "scenarioActions",
+        "stateDefinitions",
+        "enhancedTimelines",
+        "statusEffects",
+        "recordScriptHooks",
+    ] {
+        manifest.segments.remove(key);
+    }
     manifest
         .segments
         .insert("formatVersion".into(), store.put_blob(b"36").unwrap());

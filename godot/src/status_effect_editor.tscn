@@ -1,0 +1,277 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/status_effect_editor.gd" id="1"]
+[ext_resource type="Theme" path="res://src/rules_theme.tres" id="2"]
+[ext_resource type="Script" path="res://src/status_effect_list.gd" id="3"]
+[ext_resource type="PackedScene" path="res://src/status_effect_identity_card.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://src/status_effect_form_overlay.tscn" id="5"]
+
+[node name="StatusEffectEditor" type="MarginContainer"]
+custom_minimum_size = Vector2(960, 0)
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme = ExtResource("2")
+script = ExtResource("1")
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="Split" type="HSplitContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+split_offset = 60
+
+[node name="LeftRail" type="VBoxContainer" parent="Split"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(260, 0)
+theme_override_constants/separation = 8
+metadata/max_width = 560.0
+script = ExtResource("3")
+
+[node name="ClassicLockedSidebar" type="PanelContainer" parent="Split/LeftRail"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"ItemEquipmentPanel"
+
+[node name="LockedBody" type="VBoxContainer" parent="Split/LeftRail/ClassicLockedSidebar"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="LockedTitle" type="Label" parent="Split/LeftRail/ClassicLockedSidebar/LockedBody"]
+layout_mode = 2
+text = "LOCKED IN CLASSIC MODE"
+theme_type_variation = &"ItemEquipmentHeading"
+
+[node name="LockedText" type="Label" parent="Split/LeftRail/ClassicLockedSidebar/LockedBody"]
+layout_mode = 2
+text = "Status Effects, Forms, and Script Hooks require Rebuilt Enhanced mode."
+autowrap_mode = 2
+
+[node name="LockedSub" type="Label" parent="Split/LeftRail/ClassicLockedSidebar/LockedBody"]
+layout_mode = 2
+text = "Your Classic Spells, Races, Castes, Items, and Monsters remain fully editable and Classic-exportable."
+autowrap_mode = 2
+theme_type_variation = &"RuleMuted"
+
+[node name="InventoryHeader" type="HBoxContainer" parent="Split/LeftRail"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="EffectsCountLabel" type="Label" parent="Split/LeftRail/InventoryHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+text = "STATUS EFFECTS · 0"
+theme_type_variation = &"ItemEquipmentHeading"
+
+[node name="NewEffectButton" type="Button" parent="Split/LeftRail/InventoryHeader"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+text = "+ New effect"
+tooltip_text = "Create a new status effect"
+
+[node name="FilterInput" type="LineEdit" parent="Split/LeftRail"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 30)
+placeholder_text = "Search effects, tags, traits…"
+clear_button_enabled = true
+
+[node name="FilterRow" type="HFlowContainer" parent="Split/LeftRail"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+
+[node name="EffectsScroll" type="ScrollContainer" parent="Split/LeftRail"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="EffectsList" type="VBoxContainer" parent="Split/LeftRail/EffectsScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="EffectsStatus" type="Label" parent="Split/LeftRail"]
+unique_name_in_owner = true
+layout_mode = 2
+text_overrun_behavior = 3
+theme_type_variation = &"RuleFooterStatus"
+
+[node name="MainStage" type="HBoxContainer" parent="Split"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="TargetGuardPanel" type="CenterContainer" parent="Split/MainStage"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="AuthoringHost" type="HSplitContainer" parent="Split/MainStage"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+split_offset = -40
+
+[node name="CenterColumn" type="VBoxContainer" parent="Split/MainStage/AuthoringHost"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+custom_minimum_size = Vector2(560, 0)
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="Split/MainStage/AuthoringHost/CenterColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="EffectTitle" type="Label" parent="Split/MainStage/AuthoringHost/CenterColumn/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Status effect"
+theme_type_variation = &"ItemTitle"
+
+[node name="KindChip" type="Label" parent="Split/MainStage/AuthoringHost/CenterColumn/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"RuleChip"
+
+[node name="UsageChip" type="Label" parent="Split/MainStage/AuthoringHost/CenterColumn/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"RuleChip"
+
+[node name="HeaderSpacer" type="Control" parent="Split/MainStage/AuthoringHost/CenterColumn/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DuplicateEffect" type="Button" parent="Split/MainStage/AuthoringHost/CenterColumn/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+text = "Duplicate"
+tooltip_text = "Make a copy of this status effect"
+
+[node name="DeleteEffect" type="Button" parent="Split/MainStage/AuthoringHost/CenterColumn/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+text = "Delete…"
+tooltip_text = "Delete this status effect after reviewing its callers"
+
+[node name="IssueNotice" type="Label" parent="Split/MainStage/AuthoringHost/CenterColumn"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+autowrap_mode = 3
+theme_type_variation = &"RuleNotice"
+
+[node name="CenterScroll" type="ScrollContainer" parent="Split/MainStage/AuthoringHost/CenterColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="CenterPad" type="MarginContainer" parent="Split/MainStage/AuthoringHost/CenterColumn/CenterScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_bottom = 8
+
+[node name="CenterBody" type="VBoxContainer" parent="Split/MainStage/AuthoringHost/CenterColumn/CenterScroll/CenterPad"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="EmptyNotice" type="Label" parent="Split/MainStage/AuthoringHost/CenterColumn/CenterScroll/CenterPad/CenterBody"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"RuleMuted"
+text = "No status effects yet. Use + New effect to create a buff, debuff or shapeshift form."
+autowrap_mode = 3
+
+[node name="CenterCards" type="VBoxContainer" parent="Split/MainStage/AuthoringHost/CenterColumn/CenterScroll/CenterPad/CenterBody"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="IdentityCard" parent="Split/MainStage/AuthoringHost/CenterColumn/CenterScroll/CenterPad/CenterBody/CenterCards" instance=ExtResource("4")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="FormOverlay" parent="Split/MainStage/AuthoringHost/CenterColumn/CenterScroll/CenterPad/CenterBody/CenterCards" instance=ExtResource("5")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Footer" type="PanelContainer" parent="Split/MainStage/AuthoringHost/CenterColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"RuleFooter"
+
+[node name="Row" type="HBoxContainer" parent="Split/MainStage/AuthoringHost/CenterColumn/Footer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DraftStatus" type="Label" parent="Split/MainStage/AuthoringHost/CenterColumn/Footer/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+text = "No status effect selected"
+text_overrun_behavior = 3
+theme_type_variation = &"RuleFooterStatus"
+
+[node name="IssueCount" type="Label" parent="Split/MainStage/AuthoringHost/CenterColumn/Footer/Row"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"RuleFieldError"
+
+[node name="FirstIssue" type="Button" parent="Split/MainStage/AuthoringHost/CenterColumn/Footer/Row"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+text = "Go to first"
+tooltip_text = "Focus the first field with an issue"
+
+[node name="RevertEffect" type="Button" parent="Split/MainStage/AuthoringHost/CenterColumn/Footer/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+text = "Revert"
+tooltip_text = "Discard unapplied changes to this status effect"
+
+[node name="ApplyEffect" type="Button" parent="Split/MainStage/AuthoringHost/CenterColumn/Footer/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+text = "Apply status effect"
+theme_type_variation = &"RulePrimary"
+
+[node name="DrawerHost" type="VBoxContainer" parent="Split/MainStage/AuthoringHost"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(280, 0)
+size_flags_vertical = 3
+metadata/max_width = 560.0

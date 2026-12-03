@@ -257,9 +257,10 @@ func _check_failed_write() -> void:
 	await _shell._navigation.open_script_target("quest", 9, "quest:9", {})
 	await _settle()
 	var quest: ProvidenceQuestEditor = _shell._documents.view("scripts.quests")
-	var baseline: String = quest.read_state().labelDraft
+	var note: String = quest.read_state().noteDraft
 	quest.find_child("QuestLabel", true, false).text = "Keep this uncommitted draft"
-	var updated: Dictionary = await _shell._operations.run_workflow(_shell._bridge, "Advance fixture revision", func(operation): return await operation.request("quest-label.upsert", {"expectedRevision":_shell._session_view.revision, "questLabel":{"id":13, "label":"Another flag", "note":""}}))
+	# A based draft still applies after other records change, so the concurrent write names this record.
+	var updated: Dictionary = await _shell._operations.run_workflow(_shell._bridge, "Change the drafted record", func(operation): return await operation.request("quest-label.upsert", {"expectedRevision":_shell._session_view.revision, "questLabel":{"id":9, "label":"Another flag", "note":note}}))
 	assert(updated.get("ok", false))
 	_shell._session_view.apply(updated.result, false)
 	var failed: Dictionary = await quest.commit_selected()
@@ -267,7 +268,7 @@ func _check_failed_write() -> void:
 	assert(quest.has_unapplied_changes() and quest.read_state().labelDraft == "Keep this uncommitted draft")
 	quest.discard_draft()
 	assert((await quest.open_id(9)).get("ok", false))
-	assert(quest.read_state().labelDraft == baseline, "A rejected stale write cannot replace durable metadata")
+	assert(quest.read_state().labelDraft == "Another flag", "A rejected stale write cannot replace durable metadata")
 
 func _check_delete_ack_draft() -> void:
 	var quest: ProvidenceQuestEditor = _shell._documents.view("scripts.quests")

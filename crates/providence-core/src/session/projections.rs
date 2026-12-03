@@ -112,6 +112,7 @@ pub fn references_for(snapshot: &ProjectSnapshot) -> Vec<ReferenceDescriptor> {
     references.extend(crate::item_artwork::references(snapshot));
     references.extend(super::spell_references::references(snapshot));
     references.extend(references_for_application(snapshot));
+    references.extend(crate::safe_script::derive_safe_action_references(snapshot));
     references.sort_by_key(|reference| (reference.source.clone(), reference.field.clone()));
     references
 }

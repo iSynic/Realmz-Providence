@@ -120,10 +120,16 @@ func load_catalog(query: Dictionary) -> void:
 		if request_id != _catalog_request or generation != _generation: return
 	if _bridge == null: return
 	_view.show_catalog_loading()
-	var response: Dictionary = await _operations.run_workflow(_bridge, "Browse Items", _read_catalog.bind(query, generation, request_id))
+	var response: Dictionary = await _operations.run_workflow(_bridge, "Browse Items", _browse.bind(query, generation, request_id))
 	if request_id != _catalog_request or generation != _generation or query != _view.catalog_query(): return
-	if response.get("ok", false): _view.show_catalog(response.result)
-	else: _view.show_catalog_failure(response)
+	if not response.get("ok", false): _view.show_catalog_failure(response)
+
+
+func _browse(operation: ProvidenceEditorOperation, query: Dictionary, generation: int, request_id: int) -> Dictionary:
+	var response := await _read_catalog(operation, query, generation, request_id)
+	if request_id != _catalog_request or generation != _generation or query != _view.catalog_query() or not response.get("ok", false): return response
+	_view.show_catalog(response.result)
+	return response
 
 
 func open_item(identity: String) -> Dictionary:
@@ -146,6 +152,7 @@ func _open(operation: ProvidenceEditorOperation, identity: String, generation: i
 	_catalog_request += 1
 	_view.bind_document(response.result)
 	_view.focus_catalog_identity(identity)
+	await _references.resolve_sound_label(operation)
 	return response
 
 

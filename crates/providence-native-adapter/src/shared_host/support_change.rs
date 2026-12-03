@@ -51,7 +51,7 @@ impl State {
         self.coordination.clear();
         *context.libraries = libraries;
         *context.jobs = ConnectionJobs::new(context.libraries.split().0);
-        let mut result = self.describe(context.session);
+        let mut result = self.describe(client, context.session);
         result["supportChanged"] = json!(true);
         result["historyScope"] = json!("external-application-support; no project Undo entry");
         Ok(result)

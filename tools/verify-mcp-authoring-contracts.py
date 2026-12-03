@@ -100,10 +100,10 @@ def settings(author):
     author.call('providence_project_open', {'path': 'scenario'}, guarded=False)
     assert author.call('providence_level_settings_open', {'identity': identity})['settings'] == edited
     assert author.call('providence_session_describe', guarded=False)['campaign'] == campaign
-    author.call('providence_history_undo', {'operationId': 'undo-reopened-scenario-sections'})
+    author.call('providence_history_undo', {'operationId': 'undo-reopened-scenario-sections', 'confirmOtherClient': True})
     assert author.call('providence_session_describe', guarded=False)['campaign'] != campaign
     assert author.call('providence_level_settings_open', {'identity': identity})['settings'] == edited
-    author.call('providence_history_redo', {'operationId': 'redo-reopened-scenario-sections'})
+    author.call('providence_history_redo', {'operationId': 'redo-reopened-scenario-sections', 'confirmOtherClient': True})
 
 
 def encounters(author):
@@ -246,9 +246,9 @@ def player_maps(author):
     reopened = author.call('providence_player_map_open', {'identity': identity})
     assert reopened['playerMap']['note'] == row['note']
     assert reopened['names']['availableName'] == names['availableName']
-    author.call('providence_history_undo', {'operationId': 'undo-reopened-player-map'})
+    author.call('providence_history_undo', {'operationId': 'undo-reopened-player-map', 'confirmOtherClient': True})
     assert author.call('providence_player_map_open', {'identity': identity})['playerMap']['note'] != row['note']
-    author.call('providence_history_redo', {'operationId': 'redo-reopened-player-map'})
+    author.call('providence_history_redo', {'operationId': 'redo-reopened-player-map', 'confirmOtherClient': True})
 
 
 def main():

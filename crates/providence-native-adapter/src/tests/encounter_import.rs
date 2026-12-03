@@ -366,6 +366,9 @@ fn assert_bounded_rogue_document(session: &mut EditorSession) {
     .expect("list bounded Rogue encounter rows");
     assert_eq!(listed["items"].as_array().unwrap().len(), 1);
     assert_eq!(listed["items"][0]["label"], "Rogue Encounter 1");
+    // Rows carry their callers, so the list needs no request per row.
+    assert!(listed["items"][0]["callers"].is_array());
+    assert!(listed["items"][0]["callerTotal"].is_u64());
     assert!(listed.get("snapshot").is_none());
 }
 

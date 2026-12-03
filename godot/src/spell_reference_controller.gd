@@ -71,7 +71,7 @@ func preview(choice: Dictionary, generation: int) -> void:
 	while _operations.busy:
 		await _view.get_tree().process_frame
 		if not _matches(context) or generation != _picker.generation: return
-	var response: Dictionary = await _operations.run_workflow(_read_bridge.call(), "Preview Spell reference", func(operation):
+	var response: Dictionary = await _operations.run_workflow(_read_bridge.call(), "", func(operation):
 		return await operation.request("spell-reference.preview", {"expectedRevision": context.projectRevision, "field": context.field, "value": int(choice.value)}))
 	if _matches(context): _picker.receive_spell_preview(response, generation, int(choice.value))
 
@@ -99,7 +99,7 @@ func _load_presentation(request_id: int, state: Dictionary, generation: int) -> 
 			await _view.get_tree().process_frame
 			if not _presentation_matches(request_id, state, generation): return
 		if not _presentation_matches(request_id, state, generation): return
-		var response: Dictionary = await _operations.run_workflow(_read_bridge.call(), "Preview Spell presentation", func(operation):
+		var response: Dictionary = await _operations.run_workflow(_read_bridge.call(), "", func(operation):
 			return await operation.request("spell-reference.preview", {"expectedRevision": _view.draft.revision, "field": field, "value": int(_view.draft.definition.get(field, 0))}))
 		if not _presentation_matches(request_id, state, generation): return
 		var decoded := preload("res://src/spell_presentation.gd").decode(response)

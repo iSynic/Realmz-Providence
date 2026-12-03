@@ -15,8 +15,8 @@ pub(super) fn validate_program_context_and_map_references(
     }
     let requires_battle_terrain = programs.iter().any(|program| {
         program
-            .instructions
-            .iter()
+            .active_classic_instructions()
+            .into_iter()
             .any(|instruction| instruction.opcode == 57)
     });
     let battle_terrain_sets = if requires_battle_terrain {
@@ -26,7 +26,7 @@ pub(super) fn validate_program_context_and_map_references(
         Vec::new()
     };
     for program in programs {
-        for instruction in &program.instructions {
+        for instruction in program.active_classic_instructions() {
             match instruction.opcode {
                 44 if !allow_deferred
                     && (!matches!(

@@ -271,7 +271,7 @@ fn spell_authoring_rejects_reversed_ranges_and_out_of_grid_queue_without_writing
     assert!(
         issues
             .iter()
-            .any(|issue| issue.contains("Low must not exceed High"))
+            .any(|issue| issue.contains("Fixed damage: low (9) is above high (2)."))
     );
     assert!(issues.iter().any(|issue| issue.contains("0–200")));
     assert!(apply(&mut session, draft.clone()).is_err());

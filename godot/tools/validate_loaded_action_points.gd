@@ -130,9 +130,9 @@ func _check_sound_history(extra: Control, workbench: ProvidenceActionStepWorkben
 func _check_route_viewports(ordinary: Control, extra: Control) -> void:
 	for dimensions in [Vector2i(1600, 900), Vector2i(1920, 1080)]:
 		root.size = dimensions
-		await _press_route(extra, "ActionPointsRouteTab", "scripts.action-points")
+		await _press_route("scripts.action-points")
 		_check_populated(ordinary, true)
-		await _press_route(ordinary, "ExtraActionPointsRouteTab", "scripts.macros")
+		await _press_route("scripts.macros")
 		_check_populated(extra, false)
 
 
@@ -143,8 +143,8 @@ func _button(row: Control, caption: String) -> Button:
 	return null
 
 
-func _press_route(view: Control, name: String, route: String) -> void:
-	var button := view.get_node("StoryRouteTabs/" + name) as Button
+func _press_route(route: String) -> void:
+	var button: Button = _shell.find_child("DomainRouteTabs", true, false).button_for(route)
 	assert(not button.disabled)
 	button.pressed.emit()
 	var expected: int = _shell._documents.tab_for_route(route)
@@ -155,7 +155,7 @@ func _press_route(view: Control, name: String, route: String) -> void:
 
 
 func _check_populated(view: Control, ordinary: bool) -> void:
-	assert(view.get_node("StoryRouteTabs").get_child_count() == 4)
+	assert(view.find_child("ContextRoutes", true, false) == null)
 	var document: Dictionary = view.current_action_point() if ordinary else view.current_extra_action_point()
 	assert(not document.is_empty())
 	var legacy: Control = view.get_node("%ActionPointStepAuthoring" if ordinary else "%ExtraActionPointStepAuthoring")
@@ -173,5 +173,5 @@ func _check_populated(view: Control, ordinary: bool) -> void:
 	assert(not view.has_unapplied_changes())
 	assert(not view._validation.text.contains("Choose"), view._validation.text)
 	if ordinary:
-		for name in ["ActionPointChance", "ActionPointTriggerX", "ActionPointTriggerY", "ActionPointPostLevel", "ActionPointPostX", "ActionPointPostY"]:
+		for name in ["ActionPointChance", "ActionPointTriggerX", "ActionPointTriggerY", "DestinationMapPicker", "ActionPointPostX", "ActionPointPostY"]:
 			assert(view.get_node("%" + name).is_visible_in_tree(), name)

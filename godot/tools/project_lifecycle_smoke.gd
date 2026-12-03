@@ -202,7 +202,6 @@ static func _verify_save_as_independence(shell: Control, source_path: String, de
 static func _reopen_project(shell: Control, project_path: String) -> Dictionary:
 	# Exercise the same candidate-connection and session-rebinding boundary as the
 	# native Open command. Visible selection reads may still be retiring here.
-	while shell._operations.busy:
-		await shell._operations.completed
+	await shell._operations.wait_until_idle()
 	await shell._project_session.open_project(project_path)
 	return shell._bridge.request("session.describe")

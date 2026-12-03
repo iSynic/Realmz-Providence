@@ -47,6 +47,7 @@ pub enum TargetKind {
     Treasure,
     Shop,
     Landlook,
+    StatusEffect,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

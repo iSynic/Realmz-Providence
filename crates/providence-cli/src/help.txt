@@ -102,3 +102,6 @@ Commands:
                      Verify exact no-edit inputs and project schema-v3 Timed Encounter definitions
   inspect-simple-catalog <Data ED path> <Data SD2 path>
                      Verify exact no-edit inputs and project schema-v3 messages, Simple Encounter definitions, and result programs
+  host-catalog       Print the Safe Scenario Action host operation catalog as JSON
+  check-scripts <snapshot JSON path>
+                     Typecheck and lower all Safe Scenario Actions in a snapshot without writing

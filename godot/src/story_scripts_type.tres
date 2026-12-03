@@ -1,0 +1,56 @@
+[gd_resource type="Theme" load_steps=4 format=3]
+
+[sub_resource type="SystemFont" id="SansSemibold"]
+font_names = PackedStringArray("Segoe UI", "Inter", "Noto Sans", "Liberation Sans", "sans-serif")
+font_weight = 600
+
+[sub_resource type="SystemFont" id="SansRegular"]
+font_names = PackedStringArray("Segoe UI", "Inter", "Noto Sans", "Liberation Sans", "sans-serif")
+
+[sub_resource type="StyleBoxEmpty" id="CheckPlain"]
+content_margin_left = 2.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+
+[resource]
+Button/fonts/font = SubResource("SansRegular")
+CheckBox/fonts/font = SubResource("SansRegular")
+CheckBox/styles/disabled = SubResource("CheckPlain")
+CheckBox/styles/focus = SubResource("CheckPlain")
+CheckBox/styles/hover = SubResource("CheckPlain")
+CheckBox/styles/hover_pressed = SubResource("CheckPlain")
+CheckBox/styles/normal = SubResource("CheckPlain")
+CheckBox/styles/pressed = SubResource("CheckPlain")
+ItemList/fonts/font = SubResource("SansRegular")
+Label/fonts/font = SubResource("SansRegular")
+LineEdit/fonts/font = SubResource("SansRegular")
+MenuButton/fonts/font = SubResource("SansRegular")
+OptionButton/fonts/font = SubResource("SansRegular")
+PopupMenu/fonts/font = SubResource("SansRegular")
+RichTextLabel/fonts/normal_font = SubResource("SansRegular")
+TextEdit/fonts/font = SubResource("SansRegular")
+Tree/fonts/font = SubResource("SansRegular")
+ScriptTitle/base_type = &"Label"
+ScriptTitle/colors/font_color = Color(0.929412, 0.956863, 0.984314, 1)
+ScriptTitle/font_sizes/font_size = 18
+ScriptTitle/fonts/font = SubResource("SansSemibold")
+ScriptSection/base_type = &"Label"
+ScriptSection/colors/font_color = Color(0.615686, 0.811765, 1, 1)
+ScriptSection/font_sizes/font_size = 12
+ScriptSection/fonts/font = SubResource("SansSemibold")
+ScriptIssue/base_type = &"Label"
+ScriptIssue/colors/font_color = Color(0.937255, 0.419608, 0.419608, 1)
+ScriptPending/base_type = &"Label"
+ScriptPending/colors/font_color = Color(1, 0.827451, 0.478431, 1)
+ScriptQuiet/base_type = &"Label"
+ScriptQuiet/colors/font_color = Color(0.560784, 0.639216, 0.709804, 1)
+TimelineCard/colors/border = Color(0.2, 0.278431, 0.356863, 1)
+TimelineCard/colors/call = Color(0.0784314, 0.721569, 0.65098, 1)
+TimelineCard/colors/classic = Color(0.392157, 0.454902, 0.545098, 1)
+TimelineCard/colors/detail = Color(0.619608, 0.694118, 0.760784, 1)
+TimelineCard/colors/issue = Color(0.937255, 0.419608, 0.419608, 1)
+TimelineCard/colors/selected = Color(0.309804, 0.611765, 0.901961, 1)
+TimelineCard/colors/surface = Color(0.0392157, 0.0705882, 0.0980392, 1)
+TimelineCard/colors/surface_selected = Color(0.0627451, 0.156863, 0.239216, 1)
+TimelineCard/colors/text = Color(0.929412, 0.956863, 0.984314, 1)

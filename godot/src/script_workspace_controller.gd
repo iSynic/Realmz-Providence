@@ -13,6 +13,7 @@ signal semantic_target_requested(kind: String, native_id: int, identity: String,
 signal code_help_requested(code: int, origin: Control)
 signal manual_requested(page: int, origin: Control)
 signal compile_requested
+signal authoring_target_changed(target: String)
 signal failed(message: String)
 
 var _bridge: RefCounted
@@ -37,6 +38,10 @@ const RECORD_ROUTES := {"encounter": "encounters.simple", "complexEncounter": "e
 	"extraActionPoint": "scripts.macros", "actionPoint": "scripts.action-points"}
 var _records: Dictionary = {}
 var _global_commands := preload("res://src/global_macro_controller.gd").new()
+var _scenario_action_commands := preload("res://src/scenario_action_controller.gd").new()
+var _enhanced_bridge := preload("res://src/enhanced_timeline_bridge.gd").new()
+var _enhanced_refresh := preload("res://src/enhanced_view_refresh.gd").new()
+var _authoring_target := "classic-compatible"
 var _action_catalog: Dictionary = {}
 var _pending_form_descriptions: Dictionary = {}
 var _form_description_drain_running := false
@@ -52,6 +57,10 @@ func initialize(documents: RefCounted, maps: ProvidenceMapDocumentController, re
 	_accept_response = accept_response
 	_accept_draft_response = accept_draft_response
 	_documents = documents
+	_enhanced_bridge.initialize(documents, operations, read_context, accept_draft_response)
+	_enhanced_refresh.initialize(operations, _enhanced_bridge, read_context, authoring_target)
+	_enhanced_bridge.projection_applied.connect(func(projection): projection_applied.emit(projection))
+	_enhanced_bridge.failed.connect(func(msg): failed.emit(msg))
 	_action_points = documents.view("scripts.action-points")
 	_add_record("scripts.action-points", _action_points,
 		{"record": "actionPoint", "commitKey": "draft", "list": "action-point.list", "open": "action-point.open", "update": "action-point.apply-draft", "limit": 100})
@@ -62,7 +71,7 @@ func initialize(documents: RefCounted, maps: ProvidenceMapDocumentController, re
 	documents.on_realize("encounters.complex", _bind_complex_encounters)
 	documents.on_realize("scripts.macros", _bind_extra_actions)
 	documents.on_realize("scripts.global-macros", _bind_globals)
-	documents.on_realize("scripts.quests", _bind_context_routes)
+	documents.on_realize("scripts.scenario-actions", _bind_scenario_actions)
 
 
 func _add_record(route: String, view: Control, methods: Dictionary) -> void:
@@ -85,14 +94,73 @@ func _record(record: String) -> RefCounted:
 
 func _bind_globals(view: Control) -> void:
 	_global_commands.initialize(view, _operations, _read_context, _accept_draft_response)
+	_enhanced_bridge.sync_view(view)
 	_global_commands.projection_applied.connect(func(projection): projection_applied.emit(projection))
 	if _bridge != null: _global_commands.attach_session(_bridge)
 	view.hooks_update_requested.connect(update_global_macros)
 	view.extra_action_point_open_requested.connect(open_extra_action_point_by_native_id)
 	view.selection_changed.connect(func(row): inspector_requested.emit("global-macro", row, []))
 	view.compile_requested.connect(func(): compile_requested.emit())
-	_bind_context_routes(view)
 	_documents.register_controller("scripts.global-macros", preload("res://src/workbench_controller.gd").new("scripts.global-macros", view, _global_commands.reload, _global_commands.teardown))
+
+
+func _bind_scenario_actions(view: Control) -> void:
+	_scenario_action_commands.initialize(view, _operations, _read_context, _accept_response, _accept_draft_response)
+	_scenario_action_commands.projection_applied.connect(func(projection):
+		_enhanced_bridge.update_context(_authoring_target, _scenario_action_commands.summaries())
+		projection_applied.emit(projection))
+	_scenario_action_commands.summaries_changed.connect(func(items): _enhanced_bridge.update_context(_authoring_target, items, true))
+	_scenario_action_commands.authoring_target_changed.connect(_on_authoring_target_changed)
+	_scenario_action_commands.failed.connect(func(msg): failed.emit(msg))
+	if _bridge != null: _scenario_action_commands.attach_session(_bridge)
+	view.return_to_action_points_requested.connect(func(): route_requested.emit("scripts.action-points"))
+	view.caller_open_requested.connect(_open_caller_identity)
+	_documents.register_controller("scripts.scenario-actions",
+		preload("res://src/workbench_controller.gd").new("scripts.scenario-actions", view, _scenario_action_commands.reload, _scenario_action_commands.teardown))
+
+
+func _on_authoring_target_changed(target: String) -> void:
+	_authoring_target = target
+	authoring_target_changed.emit(target)
+	_enhanced_bridge.update_context(target, _scenario_action_commands.summaries())
+
+
+func authoring_target() -> String: return _authoring_target
+
+
+func set_authoring_target(target: String) -> void:
+	_authoring_target = target
+	var sa: Control = _documents.peek("scripts.scenario-actions")
+	if sa != null and sa.has_method("set_authoring_target"):
+		sa.set_authoring_target(target)
+	_enhanced_bridge.update_context(target, _scenario_action_commands.summaries())
+
+
+func open_scenario_action(action_id: String) -> void:
+	_documents.view("scripts.scenario-actions")
+	route_requested.emit("scripts.scenario-actions")
+	await _scenario_action_commands.reload(null, action_id, true)
+
+
+func _open_caller_identity(identity: String) -> void:
+	if identity.begins_with("action-point:"):
+		if await open_action_point(identity): route_requested.emit("scripts.action-points")
+	elif identity.begins_with("extra-action-point:"):
+		if await open_extra_action_point(identity): route_requested.emit("scripts.macros")
+	elif identity.begins_with("simple-encounter:"):
+		var parts := identity.split(":")
+		var base := "simple-encounter:%s" % parts[1] if parts.size() >= 2 else identity
+		if await open_simple_encounter(base):
+			route_requested.emit("encounters.simple")
+			if parts.size() >= 4 and parts[2] == "result":
+				_encounters.select_result(parts[3].to_int())
+	elif identity.begins_with("complex-encounter:"):
+		var parts := identity.split(":")
+		var base := "complex-encounter:%s" % parts[1] if parts.size() >= 2 else identity
+		if await open_complex_encounter(base):
+			route_requested.emit("encounters.complex")
+			if parts.size() >= 4 and parts[2] == "result":
+				_complex_encounters.select_result(parts[3].to_int())
 
 
 func _refresh_record(operation: ProvidenceEditorOperation, record: String) -> Dictionary:
@@ -113,26 +181,37 @@ func _bind_encounters(view: Control) -> void:
 	_add_record("encounters.simple", view,
 		{"record": "encounter", "commitKey": "draft", "list": "encounter.list-simple", "open": "encounter.open-simple", "update": "encounter.apply-simple-draft", "limit": 128})
 	view.encounter_open_requested.connect(open_simple_encounter)
-	view.encounter_apply_draft_requested.connect(commit_simple_encounter)
+	view.commit_handler = commit_simple_encounter
 	view.create_requested.connect(_create_simple_encounter)
+	view.duplicate_requested.connect(_duplicate_encounter.bind("encounter", "simple"))
 	view.copy_source_requested.connect(_preview_simple_encounter_copy_source)
 	view.prompt_search_requested.connect(_search_encounter_prompts)
+	view.target_label_requested.connect(func(kind, id): _name_target(kind, id, func(label): view.set_target_label(kind, id, label)))
 	_bind_encounter_links(view)
-	view.selection_changed.connect(func(document, references): inspector_requested.emit("encounter", document, references))
+	_bind_enhanced_view(view, true)
+	view.selection_changed.connect(func(document, references):
+		inspector_requested.emit("encounter", document, references)
+		call_deferred("_refresh_enhanced_for_view", view, view.current_enhanced_owner_id()))
 
 
 func _bind_complex_encounters(view: Control) -> void:
 	_add_record("encounters.complex", view,
 		{"record": "complexEncounter", "commitKey": "draft", "list": "encounter.list-complex", "open": "encounter.open-complex", "update": "encounter.apply-complex-draft", "limit": 128})
 	view.encounter_open_requested.connect(open_complex_encounter)
-	view.encounter_apply_draft_requested.connect(commit_complex_encounter)
+	view.commit_handler = commit_complex_encounter
 	view.create_requested.connect(_create_complex_encounter)
+	view.duplicate_requested.connect(_duplicate_encounter.bind("complexEncounter", "complex"))
 	view.copy_source_requested.connect(_preview_complex_encounter_copy_source)
 	view.prompt_search_requested.connect(func(query): _search_encounter_prompts_for(view, query))
 	view.response_search_requested.connect(_search_complex_response)
+	view.test_label_requested.connect(func(kind, id): _name_target(kind, id, func(label): view.set_test_label(kind, id, label)))
+	view.target_label_requested.connect(func(kind, id): _name_target(kind, id, func(label): view.set_target_label(kind, id, label)))
 	view.rogue_search_requested.connect(_search_rogue_encounters)
 	_bind_encounter_links(view)
-	view.selection_changed.connect(func(document, references): inspector_requested.emit("complex-encounter", document, references))
+	_bind_enhanced_view(view, true)
+	view.selection_changed.connect(func(document, references):
+		inspector_requested.emit("complex-encounter", document, references)
+		call_deferred("_refresh_enhanced_for_view", view, view.current_enhanced_owner_id()))
 
 
 func _bind_encounter_links(view: Control) -> void:
@@ -143,40 +222,29 @@ func _bind_encounter_links(view: Control) -> void:
 	view.sound_preview_requested.connect(func(id, identity, status): sound_preview_requested.emit(id, identity, status))
 	view.code_help_requested.connect(func(code, origin): code_help_requested.emit(code, origin))
 	view.manual_requested.connect(func(page, origin): manual_requested.emit(page, origin))
-
-
-func _bind_story_route_tabs(view: Control) -> void:
-	var routes := {"ActionPointsRouteTab": "scripts.action-points", "ExtraActionPointsRouteTab": "scripts.macros",
-		"GlobalMacrosRouteTab": "scripts.global-macros", "StoryFlagsRouteTab": "scripts.quests"}
-	for name in routes:
-		var button := view.get_node("StoryRouteTabs/" + name) as Button
-		button.disabled = false
-		button.pressed.connect(func(): route_requested.emit(routes[name]))
-	_bind_context_routes(view)
-
-
-func _bind_context_routes(view: Control) -> void:
-	view.find_child("ContextRoutes", true, false).route_requested.connect(route_requested.emit)
+	view.route_requested.connect(func(identity): route_requested.emit(identity))
 
 
 func _bind_extra_actions(view: Control) -> void:
 	_add_record("scripts.macros", view,
 		{"record": "extraActionPoint", "commitKey": "draft", "list": "extra-action-point.list", "open": "extra-action-point.open", "update": "extra-action-point.apply-draft", "limit": 128})
-	_bind_story_route_tabs(view)
 	view.row_open_requested.connect(open_extra_action_point)
 	view.row_update_requested.connect(commit_extra_action_point)
 	view.action_retarget_requested.connect(retarget_extra_action_point_action)
 	view.extra_code_update_requested.connect(upsert_extra_code)
 	view.catalog_query_requested.connect(func(preferred): _records.extraActionPoint.reload(preferred))
 	view.create_requested.connect(_create_extra_action_point)
+	view.route_requested.connect(func(identity): route_requested.emit(identity))
 	view.duplicate_requested.connect(_duplicate_extra_action_point)
 	view.delete_requested.connect(_delete_extra_action_point)
-	view.selection_changed.connect(func(document, references): inspector_requested.emit("extra-action-point", document, references))
+	view.selection_changed.connect(func(document, references):
+		inspector_requested.emit("extra-action-point", document, references)
+		call_deferred("_refresh_enhanced_for_view", view, str(document.get("identity", ""))))
+	_bind_enhanced_view(view, false, _records.extraActionPoint)
 	_bind_step_links(view)
 
 
 func _bind_action_points() -> void:
-	_bind_story_route_tabs(_action_points)
 	_action_points.map_changed_requested.connect(reload_action_points_for_map)
 	_action_points.row_open_requested.connect(open_action_point)
 	_action_points.row_update_requested.connect(commit_action_point)
@@ -184,13 +252,26 @@ func _bind_action_points() -> void:
 	_action_points.extra_code_update_requested.connect(upsert_action_point_extra_code)
 	_action_points.catalog_query_requested.connect(func(preferred): _records.actionPoint.reload(preferred, null, _map_context()))
 	_action_points.create_requested.connect(_create_action_point)
+	_action_points.route_requested.connect(func(identity): route_requested.emit(identity))
 	_action_points.duplicate_requested.connect(_duplicate_action_point)
 	_action_points.clear_requested.connect(_clear_action_point)
 	_action_points.action_point_open_requested.connect(open_action_point_by_record_index)
 	_action_points.map_behavior_requested.connect(func(identity, x, y): map_behavior_requested.emit(identity, x, y))
 	_action_points.map_reveal_requested.connect(func(identity, x, y): map_reveal_requested.emit(identity, x, y))
-	_action_points.selection_changed.connect(func(document, references): inspector_requested.emit("action-point", document, references))
+	_action_points.selection_changed.connect(func(document, references):
+		inspector_requested.emit("action-point", document, references)
+		call_deferred("_refresh_enhanced_for_view", _action_points, str(document.get("identity", ""))))
+	_bind_enhanced_view(_action_points, false, _records.actionPoint)
 	_bind_step_links(_action_points)
+
+
+func _bind_enhanced_view(view: Control, is_encounter: bool, records: RefCounted = null) -> void:
+	_enhanced_bridge.sync_view(view)
+	_enhanced_bridge.bind_view(view, records.refresh_catalog if records != null else Callable())
+	view.scenario_action_open_requested.connect(open_scenario_action)
+	if is_encounter:
+		_enhanced_refresh.bind_encounter(view)
+		view.enhanced_result_selected.connect(func(owner_id): _enhanced_refresh.refresh.call_deferred(view, owner_id, true))
 
 
 func _bind_step_links(view: Control) -> void:
@@ -209,14 +290,23 @@ func _bind_step_links(view: Control) -> void:
 
 func attach_session(bridge: RefCounted) -> void:
 	_bridge = bridge
+	_enhanced_bridge.attach_session(bridge)
+	_enhanced_refresh.attach_session(bridge)
 	_action_catalog.clear()
 	_pending_form_descriptions.clear()
 	for owner in _records.values(): owner.attach_session(bridge)
 	if _documents.peek("scripts.global-macros") != null: _global_commands.attach_session(bridge)
+	if _documents.peek("scripts.scenario-actions") != null: _scenario_action_commands.attach_session(bridge)
+
+
+func _refresh_enhanced_for_view(view: Control, owner_id: String) -> void:
+	await _enhanced_refresh.refresh(view, owner_id)
 
 
 func teardown() -> void:
 	_bridge = null
+	_enhanced_bridge.teardown()
+	_enhanced_refresh.attach_session(null)
 	reset_projection(0)
 
 
@@ -232,16 +322,27 @@ func reset_projection(revision: int) -> void:
 func dispose() -> void:
 	# A queued form read outlives the shell's operation; an empty queue ends its drain.
 	_pending_form_descriptions.clear()
+	_enhanced_bridge.dispose()
+	_enhanced_refresh.attach_session(null)
 	for owner in _records.values(): owner.dispose()
 	if _documents.peek("scripts.global-macros") != null: _global_commands.dispose()
+	if _documents.peek("scripts.scenario-actions") != null: _scenario_action_commands.dispose()
 
 
-func commit_simple_encounter(encounter: Dictionary) -> void:
-	await _record("encounter").commit(encounter)
+func commit_simple_encounter(encounter: Dictionary, timeline: Dictionary = {}) -> Dictionary:
+	return _report_stale_steps(await _record("encounter").commit(encounter, timeline), str(encounter.get("source", "")))
 
 
-func commit_complex_encounter(encounter: Dictionary) -> void:
-	await _record("complexEncounter").commit(encounter)
+func commit_complex_encounter(encounter: Dictionary, timeline: Dictionary = {}) -> Dictionary:
+	return _report_stale_steps(await _record("complexEncounter").commit(encounter, timeline), str(encounter.get("source", "")))
+
+
+# The status bar words a stale-steps refusal as the encounter footer does; the
+# next completed read or Apply replaces it.
+func _report_stale_steps(response: Dictionary, record_identity: String) -> Dictionary:
+	var text := ProvidenceEncounterEnhancedResults.stale_text(response, record_identity)
+	if not text.is_empty(): failed.emit(text)
+	return response
 
 
 func retarget_encounter_prompt(identity: String, target_native_id: int) -> void:
@@ -264,8 +365,8 @@ func retarget_extra_action_point_action(identity: String, slot: int, target_nati
 	await _record("extraActionPoint").submit("action-reference.retarget", {"source": identity, "slot": slot, "targetNativeId": target_native_id})
 
 
-func commit_action_point(action_point: Dictionary) -> void:
-	await _record("actionPoint").commit(action_point)
+func commit_action_point(action_point: Dictionary, timeline: Dictionary = {}) -> Dictionary:
+	return await _record("actionPoint").commit(action_point, timeline)
 
 
 func retarget_action_point_action(identity: String, slot: int, target_native_id: int) -> void:
@@ -312,8 +413,32 @@ func _search_complex_response(kind: String, query: String) -> void:
 	if _accept_response.call(response): _complex_encounters.set_response_page(response.result)
 
 
+## Names a step target or tested spell or item once the load that asked has
+## finished. A direct read takes no operation lease, so Apply is never refused for
+## it; one busy answer is retried, and a missing record keeps the label empty.
+func _name_target(kind: String, id: int, apply: Callable) -> void:
+	var query := {"query": {"kind": _target_kind(kind), "search": "=%d" % id, "limit": 1}}
+	var response: Dictionary = {}
+	for attempt in 2:
+		await _operations.wait_until_idle()
+		if _bridge == null: return
+		response = _bridge.request("action-target.list", query)
+		if response.get("ok", false): break
+	if not response.get("ok", false): return
+	for item in (response.result as Dictionary).get("items", []) as Array:
+		if int((item as Dictionary).get("value", (item as Dictionary).get("nativeId", -1))) != id: continue
+		var label := str(item.get("detail" if kind == "message" else "label", item.get("label", ""))).replace("\n", " ").strip_edges()
+		apply.call(label if not label.is_empty() else "Unnamed " + _target_kind(kind).replace("-", " "))
+		return
+	apply.call("")
+
+
+## Classic encounter tests call spells "magic"; the target catalog calls them spells.
+static func _target_kind(kind: String) -> String: return "spell" if kind == "magic" else kind
+
+
 func _request_complex_response(operation: ProvidenceEditorOperation, kind: String, query: String) -> Dictionary:
-	return await operation.request("action-target.list", {"query": {"kind": kind, "search": query, "limit": 128}})
+	return await operation.request("action-target.list", {"query": {"kind": _target_kind(kind), "search": query, "limit": 128}})
 
 
 func _search_rogue_encounters(query: String) -> void:
@@ -385,10 +510,7 @@ func _describe_action_form(view: Control, query: Dictionary, request_id: int, dr
 
 func _drain_form_descriptions() -> void:
 	while not _pending_form_descriptions.is_empty():
-		while _operations.busy: await _operations.completed
-		# Completion is emitted before the owning command resumes its view refresh.
-		# Yield once so this background lookup cannot steal that command's follow-up.
-		await _operations.get_tree().process_frame
+		await _operations.wait_until_idle()
 		# Reconcile an uncertain write before resuming background form reads.
 		if _pending_form_descriptions.is_empty() or _operations.requires_reopen: break
 		if _operations.busy: continue
@@ -412,19 +534,26 @@ func _request_action_form(operation: ProvidenceEditorOperation, query: Dictionar
 
 
 func _create_action_point(map_identity: String, x: int, y: int) -> void:
-	var response: Dictionary = await _record("actionPoint").submit("action-point.create", {
-		"mapIdentity": map_identity, "x": x, "y": y})
-	await _open_changed_record(response, "actionPoint", "action-point:")
+	var response: Dictionary = await _record("actionPoint").submit("action-point.create", {"mapIdentity": map_identity, "x": x, "y": y})
+	_action_points.create_finished(_changed_identity(response, "action-point:"))
+	if not await _open_changed_record(response, "actionPoint", "action-point:"): _action_points.cancel_call_focus()
 
 
 func _create_simple_encounter() -> void:
-	var response: Dictionary = await _record("encounter").submit("encounter.create-simple", {})
-	await _open_changed_record(response, "encounter", "simple-encounter:")
+	await _open_changed_record(await _record("encounter").submit("encounter.create-simple", {}), "encounter", "simple-encounter:")
 
 
 func _create_complex_encounter() -> void:
 	var response: Dictionary = await _record("complexEncounter").submit("encounter.create-complex", {})
 	await _open_changed_record(response, "complexEncounter", "complex-encounter:")
+
+
+## Copies `source` into a new applied record in one command, then opens it. An
+## unapplied draft is applied or discarded first, so the copy is never mixed with it.
+func _duplicate_encounter(source: String, record: String, kind: String) -> void:
+	_request_navigation.call(func():
+		var response: Dictionary = await _record(record).submit("encounter.copy-" + kind, {"source": source})
+		await _open_changed_record(response, record, kind + "-encounter:"), "duplicating this encounter")
 
 
 func _preview_simple_encounter_copy_source(source: String) -> void:
@@ -471,15 +600,16 @@ func _delete_extra_action_point(source: String, confirmed: bool) -> void:
 	await _record("extraActionPoint").submit("extra-action-point.delete", {"source": source, "confirmed": confirmed})
 
 
-func _open_changed_record(response: Dictionary, record: String, prefix: String) -> void:
-	if not response.get("ok", false): return
-	var result := response.get("result", {}) as Dictionary
-	var change := result.get("change", result) as Dictionary
-	for value in change.get("changedEntities", []) as Array:
-		var identity := str(value)
-		if identity.begins_with(prefix):
-			await _record(record).open_record(identity)
-			return
+func _open_changed_record(response: Dictionary, record: String, prefix: String) -> bool:
+	var identity := _changed_identity(response, prefix)
+	return not identity.is_empty() and bool((await _record(record).open_record(identity)).get("ok", false))
+
+
+func _changed_identity(response: Dictionary, prefix: String) -> String:
+	var result: Dictionary = response.get("result", {}) if response.get("ok", false) else {}
+	for value in (result.get("change", result) as Dictionary).get("changedEntities", []) as Array:
+		if str(value).begins_with(prefix): return str(value)
+	return ""
 
 
 func reload_simple_encounters(preferred_identity: String = "") -> bool:
@@ -555,9 +685,9 @@ func open_action_point_at_step(identity: String, slot: int) -> bool:
 	return true
 
 
-func prepare_action_point_creation(map_identity: String, x: int, y: int) -> bool:
+func prepare_action_point_creation(map_identity: String, x: int, y: int, focus_call_step := false) -> bool:
 	if not await reload_action_points_for_map(map_identity): return false
-	_action_points.set_creation_destination(x,y)
+	_action_points.set_creation_destination(x,y,focus_call_step)
 	return true
 
 
@@ -575,7 +705,7 @@ func _wait_for_form_descriptions(_view: Control) -> void:
 	var deadline := Time.get_ticks_msec() + 10000
 	while _form_description_drain_running or not _pending_form_descriptions.is_empty() or _operations.busy:
 		if Time.get_ticks_msec() >= deadline: return
-		if _operations.busy: await _operations.completed
+		if _operations.busy: await _operations.wait_until_idle()
 		else: await Engine.get_main_loop().process_frame
 
 

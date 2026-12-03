@@ -1,323 +1,590 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=8 format=3]
 [ext_resource type="Script" path="res://src/rogue_encounter_editor.gd" id="1"]
 [ext_resource type="PackedScene" path="res://src/encounter_reference_field.tscn" id="ref"]
 [ext_resource type="PackedScene" path="res://src/rogue_action_row.tscn" id="row"]
 [ext_resource type="Theme" path="res://theme/encounter_authoring_theme.tres" id="theme"]
-[node name="Rogue Encounters" type="HBoxContainer"]
-layout_mode = 2
+[ext_resource type="PackedScene" path="res://src/encounter_empty_state.tscn" id="empty"]
+[ext_resource type="Script" path="res://src/rogue_action_layout.gd" id="layout"]
+
+[sub_resource type="StyleBoxEmpty" id="after_wait"]
+content_margin_left = 12.0
+
+[node name="Rogue Encounters" type="HSplitContainer"]
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 12
+split_offset = 60
 script = ExtResource("1")
 theme = ExtResource("theme")
+theme_override_constants/separation = 8
 
-[node name="Master" type="VBoxContainer" parent="."]
+[node name="MasterMargin" type="MarginContainer" parent="."]
+layout_mode = 2
+custom_minimum_size = Vector2(240, 0)
+theme_override_constants/margin_left = 12
+metadata/max_width = 560.0
+
+[node name="Master" type="VBoxContainer" parent="MasterMargin"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(208, 0)
+theme_override_constants/separation = 8
 
-[node name="NewCopy" type="HBoxContainer" parent="Master"]
+[node name="NewCopy" type="HBoxContainer" parent="MasterMargin/Master"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="NewEncounter" type="Button" parent="Master/NewCopy"]
+[node name="SidebarTitle" type="Label" parent="MasterMargin/Master/NewCopy"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "New"
-theme_override_font_sizes/font_size = 12
+text = "Rogue encounters"
+size_flags_horizontal = 3
+theme_type_variation = &"EncounterSidebarTitle"
 
-[node name="CopyEncounter" type="Button" parent="Master/NewCopy"]
+[node name="NewEncounter" type="Button" parent="MasterMargin/Master/NewCopy"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Copy"
-theme_override_font_sizes/font_size = 12
+text = "+ New"
+tooltip_text = "Create a new Rogue Encounter"
+theme_type_variation = &"EncounterPrimary"
+custom_minimum_size = Vector2(0, 30)
 
-[node name="EncounterSearch" type="LineEdit" parent="Master"]
+[node name="EncounterSearch" type="LineEdit" parent="MasterMargin/Master"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(0, 30)
 placeholder_text = "Search ID or content…"
+clear_button_enabled = true
 
-[node name="CollectionCount" type="Label" parent="Master"]
+[node name="CollectionCount" type="Label" parent="MasterMargin/Master"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0 encounters"
-theme_override_font_sizes/font_size = 12
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
 
-[node name="Pages" type="HBoxContainer" parent="Master"]
+[node name="Pages" type="HBoxContainer" parent="MasterMargin/Master"]
 unique_name_in_owner = true
 layout_mode = 2
+visible = false
 
-[node name="PreviousPage" type="Button" parent="Master/Pages"]
+[node name="PreviousPage" type="Button" parent="MasterMargin/Master/Pages"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Previous"
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(0, 30)
 
-[node name="NextPage" type="Button" parent="Master/Pages"]
+[node name="NextPage" type="Button" parent="MasterMargin/Master/Pages"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Next"
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(0, 30)
 
-[node name="EncounterCollection" type="ItemList" parent="Master"]
+[node name="EncounterCollection" type="ItemList" parent="MasterMargin/Master"]
+theme_override_constants/v_separation = 12
+text_overrun_behavior = 3
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_font_sizes/font_size = 12
 
-[node name="Detail" type="VBoxContainer" parent="."]
+[node name="DetailMargin" type="MarginContainer" parent="."]
+layout_mode = 2
+custom_minimum_size = Vector2(760, 0)
+size_flags_horizontal = 3
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_top = 4
+
+[node name="Detail" type="VBoxContainer" parent="DetailMargin"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="RecordToolbar" type="HBoxContainer" parent="Detail"]
+[node name="RecordToolbar" type="HBoxContainer" parent="DetailMargin/Detail"]
 layout_mode = 2
+custom_minimum_size = Vector2(0, 40)
+theme_override_constants/separation = 8
 
-[node name="EncounterIdentity" type="Label" parent="Detail/RecordToolbar"]
+[node name="EncounterIdentity" type="Label" parent="DetailMargin/Detail/RecordToolbar"]
 unique_name_in_owner = true
+layout_mode = 2
+text = "Rogue Encounter"
+theme_type_variation = &"EncounterTitle"
+
+[node name="EncounterBadge" type="Label" parent="DetailMargin/Detail/RecordToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+visible = false
+size_flags_vertical = 4
+theme_type_variation = &"EncounterBadge"
+
+[node name="ToolbarSpacer" type="Control" parent="DetailMargin/Detail/RecordToolbar"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Rogue Encounter —"
-theme_override_font_sizes/font_size = 12
 
-[node name="Callers" type="Button" parent="Detail/RecordToolbar"]
+[node name="PreviousEncounter" type="Button" parent="DetailMargin/Detail/RecordToolbar"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(90, 32)
 layout_mode = 2
-disabled = true
+custom_minimum_size = Vector2(30, 30)
+text = "‹"
+tooltip_text = "Previous encounter"
+
+[node name="NextEncounter" type="Button" parent="DetailMargin/Detail/RecordToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(30, 30)
+text = "›"
+tooltip_text = "Next encounter"
+
+[node name="Callers" type="Button" parent="DetailMargin/Detail/RecordToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
 text = "Callers…"
+disabled = true
 tooltip_text = "Find exact fields that call this record; follow Uses and Trace from Links."
+custom_minimum_size = Vector2(0, 30)
 
-[node name="ViewFlow" type="Button" parent="Detail/RecordToolbar"]
+[node name="ViewFlow" type="Button" parent="DetailMargin/Detail/RecordToolbar"]
+layout_mode = 2
 text = "View Flow…"
+custom_minimum_size = Vector2(0, 30)
 
-[node name="BodyScroll" type="ScrollContainer" parent="Detail"]
+[node name="CopyFrom" type="Button" parent="DetailMargin/Detail/RecordToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Copy From…"
+tooltip_text = "Copy selected sections of another encounter into this draft"
+custom_minimum_size = Vector2(0, 30)
+
+[node name="CopyEncounter" type="Button" parent="DetailMargin/Detail/RecordToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Duplicate"
+tooltip_text = "Create a new encounter from this one"
+custom_minimum_size = Vector2(0, 30)
+
+[node name="EmptyState" parent="DetailMargin/Detail" instance=ExtResource("empty")]
+unique_name_in_owner = true
+layout_mode = 2
+kind = "rogue"
+covers = Array[NodePath]([NodePath("../RecordToolbar"), NodePath("../BodyScroll"), NodePath("../DraftFooter")])
+
+[node name="BodyScroll" type="ScrollContainer" parent="DetailMargin/Detail"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="Body" type="VBoxContainer" parent="Detail/BodyScroll"]
+[node name="BodyMargin" type="MarginContainer" parent="DetailMargin/Detail/BodyScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_right = 12
+
+[node name="Body" type="VBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="ReturnsSection" type="VBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body"]
+layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Caller" type="HBoxContainer" parent="Detail/BodyScroll/Body"]
+[node name="ReturnsHeading" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="CallerLabel" type="Label" parent="Detail/BodyScroll/Body/Caller"]
+[node name="ReturnsHeadingTitle" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection/ReturnsHeading"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Returns to"
-theme_override_font_sizes/font_size = 12
+text = "RETURNS TO"
+theme_type_variation = &"EncounterSection"
+vertical_alignment = 1
 
-[node name="OwnerChoice" type="OptionButton" parent="Detail/BodyScroll/Body/Caller"]
+[node name="ReturnsHeadingHint" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection/ReturnsHeading"]
 unique_name_in_owner = true
 layout_mode = 2
+text = "Result numbers run in the calling Complex Encounter's result programs"
 size_flags_horizontal = 3
+text_overrun_behavior = 3
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
 
-[node name="PreviousCaller" type="Button" parent="Detail/BodyScroll/Body/Caller"]
+[node name="Caller" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CallerLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection/Caller"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Called by"
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
+
+[node name="OwnerChoice" type="OptionButton" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection/Caller"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(480, 30)
+fit_to_longest_item = false
+text_overrun_behavior = 3
+
+[node name="PreviousCaller" type="Button" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection/Caller"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "‹"
-theme_override_font_sizes/font_size = 12
+tooltip_text = "Previous page of callers"
+custom_minimum_size = Vector2(0, 30)
 
-[node name="NextCaller" type="Button" parent="Detail/BodyScroll/Body/Caller"]
+[node name="NextCaller" type="Button" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection/Caller"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "›"
-theme_override_font_sizes/font_size = 12
+tooltip_text = "Next page of callers"
+custom_minimum_size = Vector2(0, 30)
 
-[node name="OpenOwner" type="Button" parent="Detail/BodyScroll/Body/Caller"]
+[node name="OpenOwner" type="Button" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection/Caller"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Open caller"
-theme_override_font_sizes/font_size = 12
+text = "Open caller ↗"
+custom_minimum_size = Vector2(0, 30)
 
-[node name="CallerResult" type="OptionButton" parent="Detail/BodyScroll/Body/Caller"]
+[node name="CallerResultLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection/Caller"]
+layout_mode = 2
+text = "Results run in"
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
+
+[node name="CallerResult" type="OptionButton" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection/Caller"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(110, 30)
 item_count = 4
 popup/item_0/text = "Result 1"
+popup/item_0/id = 0
 popup/item_1/text = "Result 2"
+popup/item_1/id = 1
 popup/item_2/text = "Result 3"
+popup/item_2/id = 2
 popup/item_3/text = "Result 4"
+popup/item_3/id = 3
 
-[node name="OpenResult" type="Button" parent="Detail/BodyScroll/Body/Caller"]
+[node name="OpenResult" type="Button" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection/Caller"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Open Result ↗"
-theme_override_font_sizes/font_size = 12
+text = "Open result ↗"
+custom_minimum_size = Vector2(0, 30)
 
-[node name="OwnerHelp" type="Label" parent="Detail/BodyScroll/Body"]
+[node name="CallerNotes" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="OwnerHelp" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection/CallerNotes"]
 unique_name_in_owner = true
 layout_mode = 2
 text = ""
-theme_override_font_sizes/font_size = 12
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
 
-[node name="MatrixTitle" type="Label" parent="Detail/BodyScroll/Body"]
+[node name="PreviewScope" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection/CallerNotes"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Rogue Action Tests · unchecked actions keep their stored outcomes"
-theme_override_font_sizes/font_size = 12
+text = ""
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
 
-[node name="Headers" type="HBoxContainer" parent="Detail/BodyScroll/Body"]
+[node name="EnhancedNote" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ReturnsSection"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Rebuilt Enhanced: the caller's result programs can run Scenario Actions timelines. Open the result to edit what happens next."
+visible = false
+autowrap_mode = 3
+theme_override_colors/font_color = Color(0.369, 0.918, 0.831, 1)
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
+
+[node name="ActionsSection" type="VBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ActionsHeading" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ActionsHeadingTitle" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/ActionsHeading"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "ROGUE ACTIONS"
+theme_type_variation = &"EncounterSection"
+vertical_alignment = 1
+
+[node name="MatrixTitle" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/ActionsHeading"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Checked actions are offered to the party · unchecked rows keep their stored outcomes"
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
+
+[node name="JumpToTrapLock" type="Button" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/ActionsHeading"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 28)
+text = "Go to Trap · Lock ↓"
+tooltip_text = "Show the trap and lock settings below the actions"
+
+[node name="MatrixPanel" type="PanelContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection"]
+layout_mode = 2
+
+[node name="MatrixLayout" type="VBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Headers" type="Container" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout"]
+script = ExtResource("layout")
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="Header0" type="Label" parent="Detail/BodyScroll/Body/Headers"]
+[node name="Header0" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/Headers"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Action Available"
-custom_minimum_size = Vector2(184, 24)
+text = "Action"
+custom_minimum_size = Vector2(160, 22)
 size_flags_horizontal = 1
 size_flags_stretch_ratio = 1.0
-theme_override_font_sizes/font_size = 12
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
 
-[node name="Header1" type="Label" parent="Detail/BodyScroll/Body/Headers"]
+[node name="Header1" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/Headers"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "% Mod"
-custom_minimum_size = Vector2(72, 24)
+text = "Modifier"
+custom_minimum_size = Vector2(84, 22)
 size_flags_horizontal = 1
 size_flags_stretch_ratio = 1.0
-theme_override_font_sizes/font_size = 12
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
 
-[node name="Header2" type="Label" parent="Detail/BodyScroll/Body/Headers"]
+[node name="Header2" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/Headers"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Success"
-custom_minimum_size = Vector2(72, 24)
+text = "On success"
+custom_minimum_size = Vector2(104, 22)
 size_flags_horizontal = 1
 size_flags_stretch_ratio = 1.0
-theme_override_font_sizes/font_size = 12
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
+theme_override_styles/normal = SubResource("after_wait")
 
-[node name="Header3" type="Label" parent="Detail/BodyScroll/Body/Headers"]
+[node name="Header3" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/Headers"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Failure"
-custom_minimum_size = Vector2(72, 24)
+text = "On failure"
+custom_minimum_size = Vector2(104, 22)
 size_flags_horizontal = 1
 size_flags_stretch_ratio = 1.0
-theme_override_font_sizes/font_size = 12
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
+theme_override_styles/normal = SubResource("after_wait")
 
-[node name="Header4" type="Label" parent="Detail/BodyScroll/Body/Headers"]
+[node name="Header4" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/Headers"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Success Text"
-custom_minimum_size = Vector2(110, 24)
+text = "Success message"
+custom_minimum_size = Vector2(160, 22)
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 2.0
-theme_override_font_sizes/font_size = 12
+size_flags_stretch_ratio = 1.6
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
 
-[node name="Header5" type="Label" parent="Detail/BodyScroll/Body/Headers"]
+[node name="Wait" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/Headers/Header4"]
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -120.0
+grow_horizontal = 0
+grow_vertical = 2
+text = "Wait for key"
+horizontal_alignment = 2
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
+
+[node name="Header5" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/Headers"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Failure Text"
-custom_minimum_size = Vector2(110, 24)
+text = "Failure message"
+custom_minimum_size = Vector2(160, 22)
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 2.0
-theme_override_font_sizes/font_size = 12
+size_flags_stretch_ratio = 1.6
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
 
-[node name="Header6" type="Label" parent="Detail/BodyScroll/Body/Headers"]
+[node name="Wait" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/Headers/Header5"]
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -120.0
+grow_horizontal = 0
+grow_vertical = 2
+text = "Wait for key"
+horizontal_alignment = 2
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
+
+[node name="Header6" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/Headers"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Success Sound"
-custom_minimum_size = Vector2(110, 24)
+text = "Success sound"
+custom_minimum_size = Vector2(120, 22)
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.0
-theme_override_font_sizes/font_size = 12
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
+theme_override_styles/normal = SubResource("after_wait")
 
-[node name="Header7" type="Label" parent="Detail/BodyScroll/Body/Headers"]
+[node name="Wait" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/Headers/Header6"]
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -120.0
+grow_horizontal = 0
+grow_vertical = 2
+text = "Wait for sound"
+horizontal_alignment = 2
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
+
+[node name="Header7" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/Headers"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Failure Sound"
-custom_minimum_size = Vector2(110, 24)
+text = "Failure sound"
+custom_minimum_size = Vector2(120, 22)
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.0
-theme_override_font_sizes/font_size = 12
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
+theme_override_styles/normal = SubResource("after_wait")
 
-[node name="ActionRows" type="VBoxContainer" parent="Detail/BodyScroll/Body"]
+[node name="Wait" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/Headers/Header7"]
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -120.0
+grow_horizontal = 0
+grow_vertical = 2
+text = "Wait for sound"
+horizontal_alignment = 2
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
+
+[node name="ActionRows" type="VBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Action0" instance=ExtResource("row") parent="Detail/BodyScroll/Body/ActionRows"]
+[node name="Action0" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/ActionRows" instance=ExtResource("row")]
 layout_mode = 2
 
-[node name="Action1" instance=ExtResource("row") parent="Detail/BodyScroll/Body/ActionRows"]
+[node name="Action1" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/ActionRows" instance=ExtResource("row")]
 layout_mode = 2
 
-[node name="Action2" instance=ExtResource("row") parent="Detail/BodyScroll/Body/ActionRows"]
+[node name="Action2" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/ActionRows" instance=ExtResource("row")]
 layout_mode = 2
 
-[node name="Action3" instance=ExtResource("row") parent="Detail/BodyScroll/Body/ActionRows"]
+[node name="Action3" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/ActionRows" instance=ExtResource("row")]
 layout_mode = 2
 
-[node name="Action4" instance=ExtResource("row") parent="Detail/BodyScroll/Body/ActionRows"]
+[node name="Action4" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/ActionRows" instance=ExtResource("row")]
 layout_mode = 2
 
-[node name="Action5" instance=ExtResource("row") parent="Detail/BodyScroll/Body/ActionRows"]
+[node name="Action5" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/ActionRows" instance=ExtResource("row")]
 layout_mode = 2
 
-[node name="Action6" instance=ExtResource("row") parent="Detail/BodyScroll/Body/ActionRows"]
+[node name="Action6" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/ActionRows" instance=ExtResource("row")]
 layout_mode = 2
 
-[node name="Action7" instance=ExtResource("row") parent="Detail/BodyScroll/Body/ActionRows"]
+[node name="Action7" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ActionsSection/MatrixPanel/MatrixLayout/ActionRows" instance=ExtResource("row")]
 layout_mode = 2
 
-[node name="TrapLock" type="HBoxContainer" parent="Detail/BodyScroll/Body"]
+[node name="TrapLock" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="TrapsPanel" type="PanelContainer" parent="Detail/BodyScroll/Body/TrapLock"]
+[node name="TrapsPanel" type="PanelContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 1
+size_flags_vertical = 0
 
-[node name="Traps" type="VBoxContainer" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 8
-
-[node name="LocksPanel" type="PanelContainer" parent="Detail/BodyScroll/Body/TrapLock"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 1
-
-[node name="Locks" type="VBoxContainer" parent="Detail/BodyScroll/Body/TrapLock/LocksPanel"]
-tooltip_text = "Open Lock and Disarm Trap spells use the Pick Lock and Disarm Trap outcomes."
+[node name="Traps" type="VBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="TrapHeading" type="Label" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps"]
+[node name="TrapHead" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TrapHeading" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/TrapHead"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Traps"
-theme_override_font_sizes/font_size = 12
+text = "TRAP"
+theme_type_variation = &"EncounterSection"
+vertical_alignment = 1
 
-[node name="PromptRow" type="HBoxContainer" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps"]
+[node name="TrapHint" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/TrapHead"]
+layout_mode = 2
+text = "Fires when a Disarm Trap attempt fails"
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
+
+[node name="Flags" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/TrapHead"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 12
 
-[node name="TrapPromptLabel" type="Label" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/PromptRow"]
+[node name="Armed" type="CheckBox" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/TrapHead/Flags"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Prompt string"
-theme_override_font_sizes/font_size = 12
+text = "Is trapped"
 
-[node name="TrapPrompt" instance=ExtResource("ref") parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/PromptRow"]
+[node name="RogueOnly" type="CheckBox" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/TrapHead/Flags"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Affects only the acting Rogue"
+
+[node name="PromptRow" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TrapPromptLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/PromptRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Prompt"
+custom_minimum_size = Vector2(150, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
+
+[node name="TrapPrompt" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/PromptRow" instance=ExtResource("ref")]
 unique_name_in_owner = true
 layout_mode = 2
 field_key = "prompts[0]"
@@ -325,74 +592,66 @@ author_label = "Trap prompt string"
 target_kind = "message"
 none_value = 0
 
-[node name="EditPrompt" type="Button" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/PromptRow"]
+[node name="EditPrompt" type="Button" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/PromptRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Edit String"
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(0, 30)
 
-[node name="PromptPreview" type="Label" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps"]
+[node name="PromptPreview" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Choose or create a trap prompt."
-theme_override_font_sizes/font_size = 12
-autowrap_mode = 2
+autowrap_mode = 3
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
 
-[node name="Flags" type="HBoxContainer" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps"]
+[node name="Damage" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="Armed" type="CheckBox" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/Flags"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Is trapped"
-
-[node name="RogueOnly" type="CheckBox" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/Flags"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Affects acting Rogue only"
-
-[node name="Damage" type="HBoxContainer" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="DamageLabel" type="Label" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/Damage"]
+[node name="DamageLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/Damage"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Damage"
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(150, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
 
-[node name="LowDamage" type="SpinBox" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/Damage"]
+[node name="LowDamage" type="SpinBox" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/Damage"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(96, 30)
 min_value = -32768
 max_value = 32767
 allow_greater = false
 allow_lesser = false
-size_flags_horizontal = 3
 
-[node name="DamageTo" type="Label" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/Damage"]
+[node name="DamageTo" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/Damage"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "to"
-theme_override_font_sizes/font_size = 12
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
 
-[node name="HighDamage" type="SpinBox" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/Damage"]
+[node name="HighDamage" type="SpinBox" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/Damage"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(96, 30)
 min_value = -32768
 max_value = 32767
 allow_greater = false
 allow_lesser = false
-size_flags_horizontal = 3
 
-[node name="TrapSoundLabel" type="Label" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/Damage"]
+[node name="TrapSoundLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/Damage"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Trap sound"
-theme_override_font_sizes/font_size = 12
+text = "Sound"
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
 
-[node name="TrapSound" instance=ExtResource("ref") parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/Damage"]
+[node name="TrapSound" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/Damage" instance=ExtResource("ref")]
 unique_name_in_owner = true
 layout_mode = 2
 field_key = "prompts[1]"
@@ -400,17 +659,20 @@ author_label = "Trap sound"
 target_kind = "sound"
 none_value = 0
 
-[node name="SpellPower" type="HBoxContainer" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps"]
+[node name="SpellPower" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="SpellLabel" type="Label" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/SpellPower"]
+[node name="SpellLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/SpellPower"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Trap spell"
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(150, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
 
-[node name="TrapSpell" instance=ExtResource("ref") parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/SpellPower"]
+[node name="TrapSpell" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/SpellPower" instance=ExtResource("ref")]
 unique_name_in_owner = true
 layout_mode = 2
 field_key = "spell"
@@ -418,95 +680,135 @@ author_label = "Trap spell"
 target_kind = "spell"
 none_value = 0
 
-[node name="PowerLabel" type="Label" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/SpellPower"]
+[node name="PowerLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/SpellPower"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Power"
-theme_override_font_sizes/font_size = 12
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
 
-[node name="Power" type="SpinBox" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/SpellPower"]
+[node name="Power" type="SpinBox" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/SpellPower"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(96, 30)
 min_value = -32768
 max_value = 32767
 allow_greater = false
 allow_lesser = false
-size_flags_horizontal = 3
 
-[node name="DisarmChance" type="HBoxContainer" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps"]
+[node name="DisarmChance" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="DisarmLabel" type="Label" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/DisarmChance"]
+[node name="DisarmLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/DisarmChance"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Disarm magic / level"
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(150, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
 
-[node name="DisarmMagic" type="SpinBox" parent="Detail/BodyScroll/Body/TrapLock/TrapsPanel/Traps/DisarmChance"]
+[node name="DisarmMagic" type="SpinBox" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/TrapsPanel/Traps/DisarmChance"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(120, 30)
 min_value = -32768
 max_value = 32767
 allow_greater = false
 allow_lesser = false
+suffix = "%"
+
+[node name="LocksPanel" type="PanelContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock"]
+unique_name_in_owner = true
+layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 0
 
-[node name="LockHeading" type="Label" parent="Detail/BodyScroll/Body/TrapLock/LocksPanel/Locks"]
+[node name="Locks" type="VBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/LocksPanel"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Locks"
-theme_override_font_sizes/font_size = 12
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+tooltip_text = "Open Lock and Disarm Trap spells use the Pick Lock and Disarm Trap outcomes."
 
-[node name="TumblersRow" type="HBoxContainer" parent="Detail/BodyScroll/Body/TrapLock/LocksPanel/Locks"]
+[node name="LockHead" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/LocksPanel/Locks"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LockHeading" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/LocksPanel/Locks/LockHead"]
 unique_name_in_owner = true
 layout_mode = 2
+text = "LOCK"
+theme_type_variation = &"EncounterSection"
+vertical_alignment = 1
 
-[node name="TumblersLabel" type="Label" parent="Detail/BodyScroll/Body/TrapLock/LocksPanel/Locks/TumblersRow"]
+[node name="MagicHelp" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/LocksPanel/Locks/LockHead"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Lock tumblers"
-theme_override_font_sizes/font_size = 12
+text = "Open Lock magic uses the Pick Lock outcome"
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
 
-[node name="Tumblers" type="SpinBox" parent="Detail/BodyScroll/Body/TrapLock/LocksPanel/Locks/TumblersRow"]
+[node name="TumblersRow" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/LocksPanel/Locks"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TumblersLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/LocksPanel/Locks/TumblersRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Tumblers"
+custom_minimum_size = Vector2(170, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
+
+[node name="Tumblers" type="SpinBox" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/LocksPanel/Locks/TumblersRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(120, 30)
 min_value = -32768
 max_value = 32767
 allow_greater = false
 allow_lesser = false
-size_flags_horizontal = 3
 
-[node name="OpenMagicRow" type="HBoxContainer" parent="Detail/BodyScroll/Body/TrapLock/LocksPanel/Locks"]
+[node name="OpenMagicRow" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/LocksPanel/Locks"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="OpenMagicLabel" type="Label" parent="Detail/BodyScroll/Body/TrapLock/LocksPanel/Locks/OpenMagicRow"]
+[node name="OpenMagicLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/LocksPanel/Locks/OpenMagicRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Open Lock magic / level"
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(170, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
 
-[node name="OpenMagic" type="SpinBox" parent="Detail/BodyScroll/Body/TrapLock/LocksPanel/Locks/OpenMagicRow"]
+[node name="OpenMagic" type="SpinBox" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/LocksPanel/Locks/OpenMagicRow"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(120, 30)
 min_value = -32768
 max_value = 32767
 allow_greater = false
 allow_lesser = false
-size_flags_horizontal = 3
+suffix = "%"
 
-[node name="OpeningRow" type="HBoxContainer" parent="Detail/BodyScroll/Body/TrapLock/LocksPanel/Locks"]
+[node name="OpeningRow" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/LocksPanel/Locks"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="OpeningLabel" type="Label" parent="Detail/BodyScroll/Body/TrapLock/LocksPanel/Locks/OpeningRow"]
+[node name="OpeningLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/LocksPanel/Locks/OpeningRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Opening sound"
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(170, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
 
-[node name="OpeningSound" instance=ExtResource("ref") parent="Detail/BodyScroll/Body/TrapLock/LocksPanel/Locks/OpeningRow"]
+[node name="OpeningSound" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/TrapLock/LocksPanel/Locks/OpeningRow" instance=ExtResource("ref")]
 unique_name_in_owner = true
 layout_mode = 2
 field_key = "promptSounds[0]"
@@ -514,55 +816,50 @@ author_label = "Opening sound"
 target_kind = "sound"
 none_value = 0
 
-[node name="MagicHelp" type="Label" parent="Detail/BodyScroll/Body/TrapLock/LocksPanel/Locks"]
-visible = false
+[node name="DraftFooter" type="PanelContainer" parent="DetailMargin/Detail"]
+layout_mode = 2
+theme_type_variation = &"EncounterFooter"
+
+[node name="DraftActions" type="HBoxContainer" parent="DetailMargin/Detail/DraftFooter"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Open Lock and Disarm Trap magic use the Pick Lock and Disarm Trap outcomes above."
-theme_override_font_sizes/font_size = 12
-autowrap_mode = 2
+theme_override_constants/separation = 8
 
-[node name="EncounterStatus" type="Label" parent="Detail"]
-unique_name_in_owner = true
-layout_mode = 2
-text = ""
-theme_override_font_sizes/font_size = 12
-autowrap_mode = 2
-
-[node name="PreviewScope" type="Label" parent="Detail"]
-unique_name_in_owner = true
-layout_mode = 2
-text = ""
-theme_override_font_sizes/font_size = 12
-autowrap_mode = 2
-
-[node name="DraftActions" type="HBoxContainer" parent="Detail"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="DraftState" type="Label" parent="Detail/DraftActions"]
+[node name="DraftState" type="Label" parent="DetailMargin/Detail/DraftFooter/DraftActions"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "No unapplied changes"
-size_flags_horizontal = 3
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
 
-[node name="CopyFrom" type="Button" parent="Detail/DraftActions"]
+[node name="EncounterStatus" type="Label" parent="DetailMargin/Detail/DraftFooter/DraftActions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Copy From…"
-theme_override_font_sizes/font_size = 12
+text = ""
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+theme_override_colors/font_color = Color(0.941, 0.604, 0.51, 1)
 
-[node name="RevertEncounter" type="Button" parent="Detail/DraftActions"]
+[node name="GoToIssue" type="Button" parent="DetailMargin/Detail/DraftFooter/DraftActions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 30)
+text = "Go to first"
+tooltip_text = "Show the field with the first problem"
+visible = false
+
+[node name="RevertEncounter" type="Button" parent="DetailMargin/Detail/DraftFooter/DraftActions"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Revert"
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(0, 30)
 
-[node name="ApplyEncounter" type="Button" parent="Detail/DraftActions"]
+[node name="ApplyEncounter" type="Button" parent="DetailMargin/Detail/DraftFooter/DraftActions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Apply"
-theme_override_font_sizes/font_size = 12
+text = "Apply encounter"
+theme_type_variation = &"EncounterPrimary"
+custom_minimum_size = Vector2(0, 30)
 
 [node name="ReferenceDialog" type="Window" parent="."]
 unique_name_in_owner = true
@@ -863,6 +1160,7 @@ layout_mode = 2
 text = "Keep Editing"
 theme_override_font_sizes/font_size = 12
 
-[connection signal="pressed" from="Detail/RecordToolbar/Callers" to="." method="emit_signal" binds= ["discovery_requested", "incoming"]]
-
-[connection signal="pressed" from="Detail/RecordToolbar/ViewFlow" to="." method="emit_signal" binds= ["discovery_requested", "flow"]]
+[connection signal="pressed" from="DetailMargin/Detail/RecordToolbar/Callers" to="." method="emit_signal" binds= ["discovery_requested", "incoming"]]
+[connection signal="pressed" from="DetailMargin/Detail/RecordToolbar/ViewFlow" to="." method="emit_signal" binds= ["discovery_requested", "flow"]]
+[connection signal="create_requested" from="DetailMargin/Detail/EmptyState" to="MasterMargin/Master/NewCopy/NewEncounter" method="emit_signal" binds= ["pressed"]]
+[connection signal="scenario_actions_requested" from="DetailMargin/Detail/EmptyState" to="." method="emit_signal" binds= ["scenario_actions_requested"]]

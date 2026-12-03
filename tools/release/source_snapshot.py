@@ -17,6 +17,7 @@ FILES = [".gitattributes", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "R
          "tools/run-ui-checks.py", "tools/ui-checks.json", "tools/verification-process.ps1",
          "tools/verify-display-scaling.ps1", "tools/verify-map-paint.ps1", "tools/verify-mcp.ps1",
          "tools/run-item-native-check.py", "tools/run-spell-native-check.py",
+         "tools/verify-page-titles.py", "tools/verify-asset-kinds.py",
          "tools/verify-mcp-action-queries.py", "tools/verify-mcp-authority.py",
          "tools/verify-mcp-fixture-receipts.py", "tools/verify-monster-authoring-compat.py",
          "tools/verify-discovery-flow.py", "tools/adapter_test_client.py",
@@ -32,7 +33,8 @@ FILES = [".gitattributes", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "R
          "tools/verify-terrain-generation.py"]
 PRIVATE_TOOLS = {"capture_special_paint.gd", "validate_character_navigation_native.gd", "validate_rule_source_native.gd",
                  "validate_treasure_player_beta.gd", "validate_treasure_pool_native.gd",
-                 "capture_diagnostics_gate.gd", "validate_diagnostics_workflow.gd"}
+                 "capture_diagnostics_gate.gd", "capture_scenario_actions_gate.gd", "capture_phase3_domains_gate.gd",
+                 "validate_diagnostics_workflow.gd"}
 IGNORE_PARTS = {".git", ".godot", "__pycache__", "target", "artifacts"}
 
 

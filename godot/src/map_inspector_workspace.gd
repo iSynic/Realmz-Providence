@@ -5,15 +5,17 @@ signal width_changed(width: int)
 signal recovery_requested
 
 const PANES := ["Map Setup", "Paint Inspector", "Dungeon Draw", "Selection Inspector", "Action Points", "Player Maps", "Land Layout", "Land Tiles", "Random Rectangles", "Action Point Placement", "Generate Terrain"]
+# Pane keys stay stable for callers; authors see what each pane is for.
+const DISPLAY := {"Paint Inspector": "Painting", "Selection Inspector": "Cell details", "Dungeon Draw": "Dungeon cell", "Random Rectangles": "Random areas"}
 var _panels: Dictionary = {}
 var _current := ""
 var _collapsed := false
-var _expanded_width := 352
+var _expanded_width := 0
 var _label := "Paint Inspector"
 
 
 func _ready() -> void:
-	for pane: String in PANES: %InspectorChooser.add_item(pane)
+	for pane: String in PANES: %InspectorChooser.add_item(DISPLAY.get(pane, pane))
 	%InspectorChooser.item_selected.connect(func(index):
 		var requested: String = PANES[index]
 		%InspectorChooser.select(PANES.find(_label))
@@ -50,11 +52,28 @@ func show_pane(key: String, label: String) -> void:
 	_current = key
 	_label = label
 	var index := PANES.find(label)
+	# Cell panes share one titled header with Hide; record panes carry their own titles.
+	%InspectorHeading.text = "Cell details" if label in ["Selection Inspector", "Dungeon Draw", "Land Layout"] else ""
 	if index >= 0: %InspectorChooser.select(index)
 	for panel: Control in _panels.values():
 		if panel.get_parent() in [%InspectorContent, %RecordHost]: panel.visible = panel == _panels.get(key) and not _collapsed
 	%InspectorEmpty.visible = not _panels.has(key) and not _collapsed
 	_apply_collapse()
+
+
+# Land's column starts beside the route tabs, Dungeon's beside its map toolbar.
+# A top margin centres the header on the map toolbar row, so both routes place the
+# heading and Hide on the same line.
+func align_header_with(toolbar: Control) -> void:
+	for source: Control in [toolbar, self, %InspectorHeader]: source.item_rect_changed.connect(_align_header.bind(toolbar))
+	toolbar.visibility_changed.connect(_align_header.bind(toolbar))
+
+
+func _align_header(toolbar: Control) -> void:
+	if not is_instance_valid(toolbar) or not toolbar.is_visible_in_tree(): return
+	var centre := toolbar.global_position.y + toolbar.size.y / 2.0
+	var offset: float = centre - %InspectorHeader.size.y / 2.0 - global_position.y
+	%HeaderMargin.add_theme_constant_override("margin_top", maxi(0, roundi(offset)))
 
 
 func collapse() -> void:
@@ -64,16 +83,20 @@ func collapse() -> void:
 
 
 func restore() -> void:
-	_collapsed = false; show_pane(_current, %InspectorChooser.get_item_text(%InspectorChooser.selected))
-	%InspectorChooser.grab_focus()
+	_collapsed = false; show_pane(_current, PANES[%InspectorChooser.selected])
+	%CollapseMapInspector.grab_focus()
 
 
 func preferred_width() -> int:
-	return 136 if _collapsed else _expanded_width
+	if _collapsed: return 136
+	if _expanded_width > 0: return _expanded_width
+	# Until the author drags it, windows wider than 1920 give the inspector a third of the extra width.
+	var extra := int(get_viewport_rect().size.x) - 1920 if is_inside_tree() else 0
+	return clampi(352 + extra / 3, 352, 560)
 
 
 func remember_width(width: int) -> void:
-	if not _collapsed: _expanded_width = clampi(width, 352, 640)
+	if not _collapsed: _expanded_width = clampi(width, 352, 560)
 
 
 func _remember_size() -> void:
@@ -81,7 +104,7 @@ func _remember_size() -> void:
 
 
 func _apply_collapse() -> void:
-	%InspectorHeader.visible = not _collapsed
+	%HeaderMargin.visible = not _collapsed
 	var panel: Control = _panels.get(_current)
 	var record_host: bool = panel != null and panel.get_parent() == %RecordHost
 	%InspectorScroll.visible = not _collapsed and not record_host

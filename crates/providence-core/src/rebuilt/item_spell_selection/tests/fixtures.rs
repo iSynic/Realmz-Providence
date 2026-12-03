@@ -32,9 +32,10 @@ pub(super) fn scenario(classic_item_id: i16) -> RebuiltV3ScenarioDocument {
                 gosub: false,
                 extra_code: Some(vec![classic_item_id, 0, 1, 0, 0]),
             }],
+            enhanced_instructions: None,
         }],
-        scenario_actions: [],
-        state_definitions: [],
+        scenario_actions: Vec::new(),
+        state_definitions: Vec::new(),
         migrations: [],
         extra_code_tail: None,
     }

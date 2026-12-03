@@ -27,6 +27,7 @@ func _run() -> void:
 		["encounters.simple", "simple-encounter:1", "open_simple_encounter", 7],
 		["encounters.complex", "complex-encounter:3", "open_complex_encounter", 15]]:
 		await _check_context(context, args[0])
+	assert(checks.size() == 8, "The picker workflow did not finish all four contexts")
 	var receipt := FileAccess.open(args[1], FileAccess.WRITE)
 	receipt.store_string(JSON.stringify({"kind": "divinity-picker-behavior", "checks": checks}, "\t"))
 	receipt.close(); shell._bridge.stop(); shell.free()

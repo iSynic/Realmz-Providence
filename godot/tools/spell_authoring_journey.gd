@@ -95,7 +95,7 @@ func _history_and_persistence(project: String) -> void:
 	var result: Dictionary = await _view.commit_selected()
 	if not _check(not result.get("ok", false) and _view.has_unapplied_changes() and _revision == 1, "Invalid MacRoman Apply keeps the draft and revision"): return
 	_view.discard_draft()
-	if not _check(not _view.get_node("%SubmissionNotice").visible and _view.get_node("%NameFeedback").text == "9 / 255 MacRoman bytes", "Discard immediately clears the invalid draft's error and byte count"): return
+	if not _check(not _view.get_node("%SubmissionNotice").visible and _view.get_node("%NameFeedback").text == "9 / 255 characters", "Discard immediately clears the invalid draft's error and byte count"): return
 	await _idle()
 	var undone := _bridge.request("history.undo", {"expectedRevision": _revision})
 	if not _ok(undone): return

@@ -31,13 +31,14 @@ func _script_link(shell, identity: String, cell: Vector2i) -> void:
 	var dungeon := identity.begins_with("dungeon:")
 	var view: Control=shell._workbenches.dungeon if dungeon else shell._workbenches.land
 	var canvas: Control=view.get_node("%DungeonMapCanvas" if dungeon else "%LandMapCanvas")
-	var button: Button=view.get_node("%CellScript" if dungeon else "PaintSelectionContext/CellScript")
+	var button: Button=view.get_node("%CellScript") if dungeon else shell._map_inspector.get_node("%OpenSelectedActionPoint")
 	canvas.restore_navigation_state({"zoom":2,"pan":[-24,36],"cell":[cell.x,cell.y],"showActionPoints":true},true)
 	await _settle(shell); button.grab_focus(); var before: Dictionary=view.read_navigation_state(); var revision: int=shell._session_view.revision
 	button.pressed.emit(); await _settle(shell)
 	var editor: Control=shell._documents.view("scripts.action-points")
 	_check(shell._documents.identity_for_tab(shell._document_tabs.current_tab)=="scripts.action-points" and editor.current_map_identity()==identity and int(editor.get_node("%NewActionPointX").value)==cell.x and int(editor.get_node("%NewActionPointY").value)==cell.y,"Contextual creation lost the owning map or coordinate")
 	_check(shell._session_view.revision==revision,"Opening Action Point creation wrote before explicit acceptance")
+	_check(editor._call_focus.requested_cell()=={"map":identity,"x":cell.x,"y":cell.y},"Map creation did not ask the Action Points view to focus + Call Action on its cell")
 	editor.get_node("%CreateActionPoint").pressed.emit(); await _settle(shell)
 	var chosen: String=editor.selected_identity()
 	_check(not chosen.is_empty() and shell._session_view.revision==revision+1,"Explicit contextual creation did not make one bounded history entry")

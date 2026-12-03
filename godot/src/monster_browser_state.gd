@@ -100,6 +100,9 @@ func _open_record(operation: ProvidenceEditorOperation, next_id: int) -> Diction
 	native_id = next_id
 	if _bridge == null or native_id < 0:
 		return _fail("Select a source-backed monster.")
+	var row := catalog_row(native_id)
+	if not row.is_empty() and not available_sets().has(set_id):
+		return {"ok": true, "missingSet": set_id, "nativeId": native_id, "displayName": str(row.get("displayName", "")), "availableSets": available_sets()}
 	var generation := _generation
 	var response := await _request(operation, "monster.open", {
 		"setId": set_id, "nativeId": native_id,
@@ -122,6 +125,19 @@ func _open_record(operation: ProvidenceEditorOperation, next_id: int) -> Diction
 	if generation != _generation: return _changed()
 	detail_loaded.emit(detail.duplicate(true))
 	return response
+
+
+func catalog_row(id: int) -> Dictionary:
+	for row: Dictionary in catalog.get("items", []):
+		if int(row.get("nativeId", -1)) == id: return row
+	return {}
+
+
+# The difficulty sets the open monster has, from the catalog row; empty when unknown.
+func available_sets() -> Array[int]:
+	var sets: Array[int] = []
+	for value in catalog_row(native_id).get("availableSets", []): sets.append(int(value))
+	return sets
 
 
 func cancel_pending_read() -> void:

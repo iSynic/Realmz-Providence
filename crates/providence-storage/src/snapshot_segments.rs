@@ -104,4 +104,7 @@ snapshot_segments! {
     "timedEncounters" => timed_encounters, "monsterSets" => monster_sets,
     "monsterDescriptions" => monster_descriptions, "battles" => battles,
     "treasures" => treasures, "shops" => shops,
+    "authoringTarget" => authoring_target, "scenarioActions" => scenario_actions,
+    "stateDefinitions" => state_definitions, "enhancedTimelines" => enhanced_timelines,
+    "statusEffects" => status_effects, "recordScriptHooks" => record_script_hooks,
 }

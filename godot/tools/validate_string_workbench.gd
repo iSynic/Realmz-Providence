@@ -14,9 +14,8 @@ class Bridge extends "res://src/native_bridge.gd":
 		if method == fail_method: return {"ok": false, "outcomeUnknown": unknown, "error": "Controlled rejection"}
 		var message := {"identity": "message:7", "nativeId": 7, "text": text}
 		match method:
-			"text.find-long":
-				return {"ok":true,"result":{"total":1,"nativeId":8}}
 			"message.list":
+				if int(params.get("minimumCharacters", 0)) > 0: return {"ok": true, "result": {"items": [], "offset": 0, "total": 0}}
 				return {"ok": true, "result": {"items": [message], "offset": params.offset, "total": 129}}
 			"message.open":
 				return {"ok": true, "result": {"message": message, "index": 128, "usedByCount": 1}}
@@ -68,7 +67,8 @@ func _run() -> void:
 	await _check_borrowed_refresh()
 	await _check_typing_during_reads()
 	await _check_typing_during_apply()
-	await _check_stale_long_search()
+	await _check_near_limit()
+	await _check_new_draft()
 	await _check_unknown_and_session_change()
 	_view.teardown()
 	assert(_view.selected_identity().is_empty() and not _view.has_unapplied_changes())
@@ -76,7 +76,7 @@ func _run() -> void:
 	_bridge.stop()
 	_operations.free()
 	tabs.free()
-	print("PROVIDENCE_STRING_WORKBENCH_OK bounded-pages owned-drafts rejected-commit failed-refresh borrowed-history responsive single-flight late-draft unknown epoch teardown")
+	print("PROVIDENCE_STRING_WORKBENCH_OK bounded-pages owned-drafts rejected-commit failed-refresh borrowed-history responsive single-flight late-draft near-limit unknown epoch teardown")
 	quit()
 
 
@@ -175,6 +175,42 @@ func _check_typing_during_apply() -> void:
 	assert(_view._message_editor.text == "Submitted change")
 
 
+# The near-limit filter can empty the list; the author must still see the list and a way back.
+func _check_near_limit() -> void:
+	var near: CheckBox = _view.get_node("%FindLong")
+	near.button_pressed = true
+	await create_timer(0.5).timeout
+	assert(_view.total_messages() == 0 and _view.get_node("%NearLimitEmpty").visible, "Empty near-limit list gave no way back")
+	assert(not _view.get_node("%EmptyState").visible and _view.get_node("%SidebarPanel").visible, "Near-limit filter replaced the list with the empty-scenario page")
+	assert(not _view.get_node("%TextRow").visible and not _view.get_node("%GoFind").visible, "Empty near-limit list still offered an empty editor and Go to string 0")
+	assert(_view.get_node("%NearLimitEditorHint").visible, "Empty near-limit editor pane gave no explanation")
+	assert(_view._message_editor.focus_mode == Control.FOCUS_NONE, "Unselected text box can take focus")
+	assert(_view.get_node("%NearLimitEmptyText").text == "No strings of 240+ characters.", _view.get_node("%NearLimitEmptyText").text)
+	_view._message_search.text = "door"
+	_view._message_search.text_changed.emit("door")
+	await create_timer(0.5).timeout
+	assert(_view.get_node("%NearLimitEmptyText").text == "No strings of 240+ characters match \"door\".", _view.get_node("%NearLimitEmptyText").text)
+	_view._message_search.text = ""
+	_view._message_search.text_changed.emit("")
+	await create_timer(0.5).timeout
+	_view.get_node("%ClearNearLimit").pressed.emit()
+	await create_timer(0.5).timeout
+	assert(not near.button_pressed and _view.total_messages() == 129 and not _view.get_node("%NearLimitEmpty").visible, "Clear filter did not restore the list")
+	assert(_view.get_node("%TextRow").visible and _view.get_node("%GoFind").visible and not _view.get_node("%NearLimitEditorHint").visible)
+	await _view.open_native(7)
+	_view._message_editor.text = "Draft kept while filtering"
+	near.button_pressed = true
+	await create_timer(0.5).timeout
+	assert(not near.button_pressed and _view.total_messages() == 129, "A refused filter left the checkbox claiming a filter the list does not show")
+	_view.discard_draft()
+	near.button_pressed = true
+	await create_timer(0.5).timeout
+	_view.reset_document()
+	assert(not near.button_pressed, "Closing the document kept the near-limit filter")
+	assert(await _view.reload())
+	await _view.open_native(7)
+
+
 func _start_apply() -> void:
 	_pending = await _drafts.commit()
 
@@ -210,12 +246,10 @@ func _check_unknown_and_session_change() -> void:
 	assert(_pending.get("connectionChanged", false) and _view.selected_identity().is_empty())
 
 
-func _check_stale_long_search() -> void:
-	_view._navigation.find_long.call_deferred()
-	await process_frame
+func _check_new_draft() -> void:
 	_view.begin_new(8,"Local unsaved")
 	await create_timer(0.1).timeout
-	assert(_view.selected_identity()=="message:8" and _view.is_new(),"Delayed long search replaced a newer local draft")
+	assert(_view.selected_identity()=="message:8" and _view.is_new(),"A new local draft lost its identity")
 	assert(_view._message_list.get_selected_items().is_empty(),"New draft retained an unrelated saved row")
 	assert(_view.get_node("%AllCallers").disabled,"Unsaved identity exposed graph navigation")
 	_view.discard_draft()

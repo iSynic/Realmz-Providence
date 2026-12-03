@@ -1,512 +1,739 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 [ext_resource type="Script" path="res://src/timed_encounter_editor.gd" id="1"]
 [ext_resource type="PackedScene" path="res://src/encounter_reference_field.tscn" id="ref"]
 [ext_resource type="PackedScene" path="res://src/rogue_action_row.tscn" id="row"]
 [ext_resource type="Script" path="res://src/map_canvas.gd" id="cell"]
 [ext_resource type="Theme" path="res://theme/encounter_authoring_theme.tres" id="theme"]
-[node name="Timed Encounters" type="HBoxContainer"]
-layout_mode = 2
+[ext_resource type="PackedScene" path="res://src/encounter_empty_state.tscn" id="empty"]
+[ext_resource type="Script" path="res://src/width_cap_container.gd" id="cap"]
+
+[node name="Timed Encounters" type="HSplitContainer"]
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 12
+split_offset = 60
 script = ExtResource("1")
 theme = ExtResource("theme")
+theme_override_constants/separation = 8
 
-[node name="Master" type="VBoxContainer" parent="."]
+[node name="MasterMargin" type="MarginContainer" parent="."]
+layout_mode = 2
+custom_minimum_size = Vector2(240, 0)
+theme_override_constants/margin_left = 12
+metadata/max_width = 560.0
+
+[node name="Master" type="VBoxContainer" parent="MasterMargin"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(208, 0)
+theme_override_constants/separation = 8
 
-[node name="NewCopy" type="HBoxContainer" parent="Master"]
+[node name="NewCopy" type="HBoxContainer" parent="MasterMargin/Master"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="NewEncounter" type="Button" parent="Master/NewCopy"]
+[node name="SidebarTitle" type="Label" parent="MasterMargin/Master/NewCopy"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "New"
-theme_override_font_sizes/font_size = 12
+text = "Timed encounters"
+size_flags_horizontal = 3
+theme_type_variation = &"EncounterSidebarTitle"
 
-[node name="CopyEncounter" type="Button" parent="Master/NewCopy"]
+[node name="NewEncounter" type="Button" parent="MasterMargin/Master/NewCopy"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Copy"
-theme_override_font_sizes/font_size = 12
+text = "+ New"
+tooltip_text = "Create a new Timed Encounter"
+theme_type_variation = &"EncounterPrimary"
+custom_minimum_size = Vector2(0, 30)
 
-[node name="EncounterSearch" type="LineEdit" parent="Master"]
+[node name="EncounterSearch" type="LineEdit" parent="MasterMargin/Master"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(0, 30)
 placeholder_text = "Search ID or content…"
+clear_button_enabled = true
 
-[node name="CollectionCount" type="Label" parent="Master"]
+[node name="CollectionCount" type="Label" parent="MasterMargin/Master"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0 encounters"
-theme_override_font_sizes/font_size = 12
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
 
-[node name="Pages" type="HBoxContainer" parent="Master"]
+[node name="Pages" type="HBoxContainer" parent="MasterMargin/Master"]
 unique_name_in_owner = true
 layout_mode = 2
+visible = false
 
-[node name="PreviousPage" type="Button" parent="Master/Pages"]
+[node name="PreviousPage" type="Button" parent="MasterMargin/Master/Pages"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Previous"
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(0, 30)
 
-[node name="NextPage" type="Button" parent="Master/Pages"]
+[node name="NextPage" type="Button" parent="MasterMargin/Master/Pages"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Next"
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(0, 30)
 
-[node name="EncounterCollection" type="ItemList" parent="Master"]
+[node name="EncounterCollection" type="ItemList" parent="MasterMargin/Master"]
+theme_override_constants/v_separation = 12
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_font_sizes/font_size = 12
 
-[node name="Detail" type="VBoxContainer" parent="."]
+[node name="DetailMargin" type="MarginContainer" parent="."]
+layout_mode = 2
+custom_minimum_size = Vector2(760, 0)
+size_flags_horizontal = 3
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_top = 4
+
+[node name="Detail" type="VBoxContainer" parent="DetailMargin"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="RecordToolbar" type="HBoxContainer" parent="Detail"]
+[node name="RecordToolbar" type="HBoxContainer" parent="DetailMargin/Detail"]
 layout_mode = 2
+custom_minimum_size = Vector2(0, 40)
+theme_override_constants/separation = 8
 
-[node name="EncounterIdentity" type="Label" parent="Detail/RecordToolbar"]
+[node name="EncounterIdentity" type="Label" parent="DetailMargin/Detail/RecordToolbar"]
 unique_name_in_owner = true
+layout_mode = 2
+text = "Timed Encounter"
+theme_type_variation = &"EncounterTitle"
+
+[node name="EncounterBadge" type="Label" parent="DetailMargin/Detail/RecordToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+visible = false
+size_flags_vertical = 4
+theme_type_variation = &"EncounterBadge"
+
+[node name="ToolbarSpacer" type="Control" parent="DetailMargin/Detail/RecordToolbar"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Timed Encounter —"
-theme_override_font_sizes/font_size = 12
 
-[node name="Callers" type="Button" parent="Detail/RecordToolbar"]
+[node name="PreviousEncounter" type="Button" parent="DetailMargin/Detail/RecordToolbar"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(90, 32)
 layout_mode = 2
-disabled = true
+custom_minimum_size = Vector2(30, 30)
+text = "‹"
+tooltip_text = "Previous encounter"
+
+[node name="NextEncounter" type="Button" parent="DetailMargin/Detail/RecordToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(30, 30)
+text = "›"
+tooltip_text = "Next encounter"
+
+[node name="Callers" type="Button" parent="DetailMargin/Detail/RecordToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
 text = "Callers…"
+disabled = true
 tooltip_text = "Find exact fields that call this record; follow Uses and Trace from Links."
+custom_minimum_size = Vector2(0, 30)
 
-[node name="ViewFlow" type="Button" parent="Detail/RecordToolbar"]
+[node name="ViewFlow" type="Button" parent="DetailMargin/Detail/RecordToolbar"]
+layout_mode = 2
 text = "View Flow…"
+custom_minimum_size = Vector2(0, 30)
 
-[node name="BodyScroll" type="ScrollContainer" parent="Detail"]
+[node name="CopyFrom" type="Button" parent="DetailMargin/Detail/RecordToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Copy From…"
+tooltip_text = "Copy selected sections of another encounter into this draft"
+custom_minimum_size = Vector2(0, 30)
+
+[node name="CopyEncounter" type="Button" parent="DetailMargin/Detail/RecordToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Duplicate"
+tooltip_text = "Create a new encounter from this one"
+custom_minimum_size = Vector2(0, 30)
+
+[node name="EmptyState" parent="DetailMargin/Detail" instance=ExtResource("empty")]
+unique_name_in_owner = true
+layout_mode = 2
+kind = "timed"
+covers = Array[NodePath]([NodePath("../RecordToolbar"), NodePath("../BodyScroll"), NodePath("../DraftFooter")])
+
+[node name="BodyScroll" type="ScrollContainer" parent="DetailMargin/Detail"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="Body" type="VBoxContainer" parent="Detail/BodyScroll"]
+[node name="BodyMargin" type="MarginContainer" parent="DetailMargin/Detail/BodyScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_right = 12
+
+[node name="Body" type="VBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 12
 
-[node name="EligibilityBannerPanel" type="PanelContainer" parent="Detail/BodyScroll/Body"]
+[node name="ColumnCap" type="Container" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body"]
+layout_mode = 2
+script = ExtResource("cap")
+max_width = 1532.0
+
+[node name="Capped" type="VBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="EligibilityBannerPanel" type="PanelContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 1
-theme_type_variation = "EligibilityBanner"
+theme_type_variation = &"EligibilityBanner"
 
-[node name="EligibilityBanner" type="VBoxContainer" parent="Detail/BodyScroll/Body/EligibilityBannerPanel"]
+[node name="EligibilityBanner" type="VBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/EligibilityBannerPanel"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
-[node name="ScheduleSummary" type="Label" parent="Detail/BodyScroll/Body/EligibilityBannerPanel/EligibilityBanner"]
+[node name="ScheduleSummary" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/EligibilityBannerPanel/EligibilityBanner"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Midnight Schedule"
-theme_override_font_sizes/font_size = 12
-autowrap_mode = 2
+text = "Midnight schedule"
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 15
+theme_type_variation = &"EncounterSidebarTitle"
 
-[node name="Eligibility" type="Label" parent="Detail/BodyScroll/Body/EligibilityBannerPanel/EligibilityBanner"]
+[node name="Eligibility" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/EligibilityBannerPanel/EligibilityBanner"]
 unique_name_in_owner = true
 layout_mode = 2
 text = ""
-theme_override_font_sizes/font_size = 12
-autowrap_mode = 2
+autowrap_mode = 3
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
 
-[node name="Columns" type="HBoxContainer" parent="Detail/BodyScroll/Body"]
+[node name="Columns" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="SchedulePanel" type="PanelContainer" parent="Detail/BodyScroll/Body/Columns"]
-unique_name_in_owner = true
+[node name="LeftColumn" type="VBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 1
+size_flags_vertical = 0
+theme_override_constants/separation = 12
 
-[node name="Schedule" type="VBoxContainer" parent="Detail/BodyScroll/Body/Columns/SchedulePanel"]
+[node name="SchedulePanel" type="PanelContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 0
+
+[node name="Schedule" type="VBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="ScheduleHead" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel/Schedule"]
+layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="LocationPanel" type="PanelContainer" parent="Detail/BodyScroll/Body/Columns"]
+[node name="ScheduleHeading" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel/Schedule/ScheduleHead"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 1
+text = "WHEN"
+theme_type_variation = &"EncounterSection"
+vertical_alignment = 1
 
-[node name="Location" type="VBoxContainer" parent="Detail/BodyScroll/Body/Columns/LocationPanel"]
+[node name="ScheduleHint" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel/Schedule/ScheduleHead"]
+layout_mode = 2
+text = "Checked once each midnight"
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
+
+[node name="DayRow" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel/Schedule"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="ScheduleHeading" type="Label" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Midnight Schedule"
-theme_override_font_sizes/font_size = 12
-
-[node name="DayRow" type="HBoxContainer" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="DayRowLabel" type="Label" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule/DayRow"]
+[node name="DayRowLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel/Schedule/DayRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Day"
-custom_minimum_size = Vector2(148, 30)
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(150, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
 
-[node name="Day" type="SpinBox" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule/DayRow"]
-tooltip_text = "Runs when the current day equals this value."
+[node name="Day" type="SpinBox" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel/Schedule/DayRow"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(140, 30)
 min_value = -32768
 max_value = 32767
 allow_greater = false
 allow_lesser = false
-size_flags_horizontal = 3
+suffix = ""
 
-[node name="DayHelp" type="Label" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule"]
-visible = false
+[node name="DayHelp" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel/Schedule"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Runs only when the current day equals this value."
-theme_override_font_sizes/font_size = 12
-autowrap_mode = 2
+text = "Runs when the current day equals this value. A negative day keeps it dormant until an Action Point reschedules it."
+autowrap_mode = 3
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
 
-[node name="IncrementRow" type="HBoxContainer" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule"]
+[node name="IncrementRow" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel/Schedule"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="IncrementRowLabel" type="Label" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule/IncrementRow"]
+[node name="IncrementRowLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel/Schedule/IncrementRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Increment"
-custom_minimum_size = Vector2(148, 30)
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(150, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
 
-[node name="Increment" type="SpinBox" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule/IncrementRow"]
-tooltip_text = "Added before chance and gates; zero does not advance the day."
+[node name="Increment" type="SpinBox" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel/Schedule/IncrementRow"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(140, 30)
 min_value = -32768
 max_value = 32767
 allow_greater = false
 allow_lesser = false
-size_flags_horizontal = 3
+suffix = ""
 
-[node name="IncrementHelp" type="Label" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule"]
-visible = false
+[node name="IncrementHelp" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel/Schedule"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Added before chance and gates; 0 does not advance the day."
-theme_override_font_sizes/font_size = 12
-autowrap_mode = 2
+text = "Added to Day before chance and requirements are checked; 0 does not advance the day."
+autowrap_mode = 3
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
 
-[node name="ChanceRow" type="HBoxContainer" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule"]
+[node name="ChanceRow" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel/Schedule"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="ChanceRowLabel" type="Label" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule/ChanceRow"]
+[node name="ChanceRowLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel/Schedule/ChanceRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Chance"
-custom_minimum_size = Vector2(148, 30)
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(150, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
 
-[node name="Chance" type="SpinBox" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule/ChanceRow"]
-tooltip_text = "Zero chance disables eligibility without removing the encounter."
+[node name="Chance" type="SpinBox" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel/Schedule/ChanceRow"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(140, 30)
 min_value = -32768
 max_value = 32767
 allow_greater = false
 allow_lesser = false
+suffix = "%"
+
+[node name="ChanceHelp" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/SchedulePanel/Schedule"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0% keeps the encounter but never fires."
+autowrap_mode = 3
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
+
+[node name="LocationPanel" type="PanelContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns"]
+unique_name_in_owner = true
+layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 0
 
-[node name="ChanceHelp" type="Label" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule"]
-visible = false
+[node name="Location" type="VBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Zero chance retains the encounter but disables eligibility."
-theme_override_font_sizes/font_size = 12
-autowrap_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
 
-[node name="ExtraAPRow" type="HBoxContainer" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule"]
+[node name="LocationHead" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LocationHeading" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/LocationHead"]
 unique_name_in_owner = true
 layout_mode = 2
+text = "REQUIRES"
+theme_type_variation = &"EncounterSection"
+vertical_alignment = 1
 
-[node name="ExtraAPRowLabel" type="Label" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule/ExtraAPRow"]
+[node name="LocationHint" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/LocationHead"]
+layout_mode = 2
+text = "Every requirement must be met"
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
+
+[node name="RequiredItemRow" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Extra AP to activate"
-custom_minimum_size = Vector2(148, 30)
-theme_override_font_sizes/font_size = 12
+theme_override_constants/separation = 8
 
-[node name="ExtraAP" instance=ExtResource("ref") parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule/ExtraAPRow"]
+[node name="RequiredItemRowLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/RequiredItemRow"]
 unique_name_in_owner = true
 layout_mode = 2
-field_key = "door"
-author_label = "Extra Action Point"
-target_kind = "extra-action-point"
-none_value = -1
+text = "Item carried"
+custom_minimum_size = Vector2(150, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
 
-[node name="RequiredItemRow" type="HBoxContainer" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="RequiredItemRowLabel" type="Label" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule/RequiredItemRow"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Required item"
-custom_minimum_size = Vector2(148, 30)
-theme_override_font_sizes/font_size = 12
-
-[node name="RequiredItem" instance=ExtResource("ref") parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule/RequiredItemRow"]
+[node name="RequiredItem" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/RequiredItemRow" instance=ExtResource("ref")]
 unique_name_in_owner = true
 layout_mode = 2
 field_key = "requiredItem"
 author_label = "Required item"
 target_kind = "item"
 none_value = -1
+size_flags_horizontal = 0
+custom_minimum_size = Vector2(280, 30)
 
-[node name="RequiredQuestRow" type="HBoxContainer" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule"]
+[node name="RequiredQuestRow" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="RequiredQuestRowLabel" type="Label" parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule/RequiredQuestRow"]
+[node name="RequiredQuestRowLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/RequiredQuestRow"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Required quest"
-custom_minimum_size = Vector2(148, 30)
-theme_override_font_sizes/font_size = 12
+text = "Quest set"
+custom_minimum_size = Vector2(150, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
 
-[node name="RequiredQuest" instance=ExtResource("ref") parent="Detail/BodyScroll/Body/Columns/SchedulePanel/Schedule/RequiredQuestRow"]
+[node name="RequiredQuest" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/RequiredQuestRow" instance=ExtResource("ref")]
 unique_name_in_owner = true
 layout_mode = 2
 field_key = "requiredQuest"
 author_label = "Required quest"
 target_kind = "quest"
 none_value = -1
+size_flags_horizontal = 0
+custom_minimum_size = Vector2(280, 30)
 
-[node name="LocationHeading" type="Label" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location"]
+[node name="PositionRow" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Position Required"
-theme_override_font_sizes/font_size = 12
+theme_override_constants/separation = 8
 
-[node name="PositionRow" type="HBoxContainer" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location"]
+[node name="PositionRowLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/PositionRow"]
 unique_name_in_owner = true
 layout_mode = 2
+text = "Location"
+custom_minimum_size = Vector2(150, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
 
-[node name="PositionRowLabel" type="Label" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location/PositionRow"]
+[node name="Position" type="OptionButton" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/PositionRow"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Position"
-custom_minimum_size = Vector2(148, 30)
-theme_override_font_sizes/font_size = 12
-
-[node name="Position" type="OptionButton" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location/PositionRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
+custom_minimum_size = Vector2(280, 30)
+size_flags_horizontal = 0
 item_count = 3
 popup/item_0/text = "Any location"
+popup/item_0/id = 0
 popup/item_1/text = "Land"
+popup/item_1/id = 1
 popup/item_2/text = "Dungeon"
+popup/item_2/id = 2
 
-[node name="RequiredLevelRow" type="HBoxContainer" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location"]
+[node name="RequiredLevelRow" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="RequiredLevelRowLabel" type="Label" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location/RequiredLevelRow"]
+[node name="RequiredLevelRowLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/RequiredLevelRow"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Required level"
-custom_minimum_size = Vector2(148, 30)
-theme_override_font_sizes/font_size = 12
+text = "Map"
+custom_minimum_size = Vector2(150, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
 
-[node name="RequiredLevel" instance=ExtResource("ref") parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location/RequiredLevelRow"]
+[node name="RequiredLevel" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/RequiredLevelRow" instance=ExtResource("ref")]
 unique_name_in_owner = true
 layout_mode = 2
 field_key = "requiredLevel"
 author_label = "Required level"
 target_kind = "map"
 none_value = -1
+size_flags_horizontal = 0
+custom_minimum_size = Vector2(280, 30)
 
-[node name="RectangleRow" type="HBoxContainer" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location"]
+[node name="RectangleRow" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="RectangleRowLabel" type="Label" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location/RectangleRow"]
+[node name="RectangleRowLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/RectangleRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Random rectangle"
-custom_minimum_size = Vector2(148, 30)
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(150, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
 
-[node name="Rectangle" instance=ExtResource("ref") parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location/RectangleRow"]
+[node name="Rectangle" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/RectangleRow" instance=ExtResource("ref")]
 unique_name_in_owner = true
 layout_mode = 2
 field_key = "requiredRandomRect"
 author_label = "Random rectangle"
 target_kind = "random-rectangle"
 none_value = -1
+size_flags_horizontal = 0
+custom_minimum_size = Vector2(280, 30)
 
-[node name="Axes" type="HBoxContainer" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location"]
+[node name="Axes" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="ExactXLabel" type="Label" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location/Axes"]
+[node name="AxesLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/Axes"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Exact X"
-theme_override_font_sizes/font_size = 12
+text = "Exact cell"
+custom_minimum_size = Vector2(150, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
 
-[node name="ExactX" type="SpinBox" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location/Axes"]
+[node name="ExactXLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/Axes"]
 unique_name_in_owner = true
 layout_mode = 2
+text = "X"
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
+
+[node name="ExactX" type="SpinBox" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/Axes"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(170, 30)
 min_value = -32768
 max_value = 32767
 allow_greater = false
 allow_lesser = false
-size_flags_horizontal = 3
 
-[node name="ExactYLabel" type="Label" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location/Axes"]
+[node name="ExactYLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/Axes"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Exact Y"
-theme_override_font_sizes/font_size = 12
+text = "Y"
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
 
-[node name="ExactY" type="SpinBox" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location/Axes"]
+[node name="ExactY" type="SpinBox" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/Axes"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(170, 30)
 min_value = -32768
 max_value = 32767
 allow_greater = false
 allow_lesser = false
-size_flags_horizontal = 3
 
-[node name="LocationHelp" type="Label" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location"]
-unique_name_in_owner = true
-layout_mode = 2
-text = ""
-theme_override_font_sizes/font_size = 12
-autowrap_mode = 2
-
-[node name="MapActions" type="HBoxContainer" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="ChooseMap" type="Button" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location/MapActions"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Choose map…"
-theme_override_font_sizes/font_size = 12
-
-[node name="PickCell" type="Button" parent="Detail/BodyScroll/Body/Columns/LocationPanel/Location/MapActions"]
+[node name="PickCell" type="Button" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location/Axes"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Pick map cell…"
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(0, 30)
 
-[node name="ChecksAndUsesPanel" type="PanelContainer" parent="Detail/BodyScroll/Body"]
+[node name="MapActions" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 1
+visible = false
 
-[node name="ChecksAndUses" type="VBoxContainer" parent="Detail/BodyScroll/Body/ChecksAndUsesPanel"]
+[node name="LocationHelp" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LocationPanel/Location"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
+text = ""
+autowrap_mode = 3
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
+
+[node name="ChecksAndUsesPanel" type="PanelContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ChecksAndUses" type="VBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/ChecksAndUsesPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="RunsHead" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/ChecksAndUsesPanel/ChecksAndUses"]
+layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="ChecksHeading" type="Label" parent="Detail/BodyScroll/Body/ChecksAndUsesPanel/ChecksAndUses"]
+[node name="ChecksHeading" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/ChecksAndUsesPanel/ChecksAndUses/RunsHead"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Checks and Uses"
-theme_override_font_sizes/font_size = 12
+text = "RUNS"
+theme_type_variation = &"EncounterSection"
+vertical_alignment = 1
 
-[node name="ChecksSummary" type="Label" parent="Detail/BodyScroll/Body/ChecksAndUsesPanel/ChecksAndUses"]
+[node name="RunsHint" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/ChecksAndUsesPanel/ChecksAndUses/RunsHead"]
+layout_mode = 2
+text = "What happens when it fires"
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
+
+[node name="ExtraAPRow" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/ChecksAndUsesPanel/ChecksAndUses"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ExtraAPRowLabel" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/ChecksAndUsesPanel/ChecksAndUses/ExtraAPRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Extra Action Point"
+custom_minimum_size = Vector2(150, 30)
+vertical_alignment = 1
+theme_type_variation = &"EncounterFieldLabel"
+
+[node name="ExtraAP" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/ChecksAndUsesPanel/ChecksAndUses/ExtraAPRow" instance=ExtResource("ref")]
+custom_minimum_size = Vector2(0, 30)
+size_flags_horizontal = 3
+unique_name_in_owner = true
+layout_mode = 2
+field_key = "door"
+author_label = "Extra Action Point"
+target_kind = "extra-action-point"
+none_value = -1
+row_names_kind = true
+
+[node name="NewExtraAP" type="Button" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/ChecksAndUsesPanel/ChecksAndUses/ExtraAPRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 30)
+text = "+ New Extra Action Point"
+tooltip_text = "Create an empty Extra Action Point and link it from this encounter"
+
+[node name="NewExtraAPHint" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/ChecksAndUsesPanel/ChecksAndUses"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+autowrap_mode = 3
+theme_type_variation = &"EncounterHint"
+
+[node name="ChecksSummary" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/ChecksAndUsesPanel/ChecksAndUses"]
 unique_name_in_owner = true
 layout_mode = 2
 text = ""
-theme_override_font_sizes/font_size = 12
-autowrap_mode = 2
+autowrap_mode = 3
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
 
-[node name="DormantHelp" type="Label" parent="Detail/BodyScroll/Body"]
+[node name="EnhancedRow" type="HBoxContainer" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/ChecksAndUsesPanel/ChecksAndUses"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Negative day remains dormant until rescheduled by an Action Point. Stored values stay intact."
-theme_override_font_sizes/font_size = 12
-autowrap_mode = 2
+visible = false
+theme_override_constants/separation = 8
 
-[node name="EncounterStatus" type="Label" parent="Detail"]
+[node name="EnhancedBadge" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/ChecksAndUsesPanel/ChecksAndUses/EnhancedRow"]
+layout_mode = 2
+text = "Rebuilt Enhanced"
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(0.369, 0.918, 0.831, 1)
+theme_type_variation = &"EncounterBadge"
+
+[node name="EnhancedNote" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/ChecksAndUsesPanel/ChecksAndUses/EnhancedRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Open it with ↗ to add its Scenario Actions steps; to preview, playtest the scenario."
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
+
+[node name="PreviewScope" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body/ColumnCap/Capped/Columns/LeftColumn/ChecksAndUsesPanel/ChecksAndUses"]
 unique_name_in_owner = true
 layout_mode = 2
 text = ""
-theme_override_font_sizes/font_size = 12
+autowrap_mode = 3
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
+
+[node name="TechnicalDetails" type="Button" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "▸  Developer details"
+flat = true
+alignment = 0
+theme_override_colors/font_color = Color(0.557, 0.62, 0.682, 1)
+size_flags_horizontal = 0
+
+[node name="TechnicalText" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
 autowrap_mode = 2
 
-[node name="PreviewScope" type="Label" parent="Detail"]
+[node name="DormantHelp" type="Label" parent="DetailMargin/Detail/BodyScroll/BodyMargin/Body"]
 unique_name_in_owner = true
 layout_mode = 2
 text = ""
-theme_override_font_sizes/font_size = 12
-autowrap_mode = 2
+visible = false
+theme_type_variation = &"EncounterHint"
+vertical_alignment = 1
 
-[node name="DraftActions" type="HBoxContainer" parent="Detail"]
+[node name="DraftFooter" type="PanelContainer" parent="DetailMargin/Detail"]
+layout_mode = 2
+theme_type_variation = &"EncounterFooter"
+
+[node name="DraftActions" type="HBoxContainer" parent="DetailMargin/Detail/DraftFooter"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="DraftState" type="Label" parent="Detail/DraftActions"]
+[node name="DraftState" type="Label" parent="DetailMargin/Detail/DraftFooter/DraftActions"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "No unapplied changes"
-size_flags_horizontal = 3
+theme_type_variation = &"EncounterFieldLabel"
+vertical_alignment = 1
 
-[node name="CopyFrom" type="Button" parent="Detail/DraftActions"]
+[node name="EncounterStatus" type="Label" parent="DetailMargin/Detail/DraftFooter/DraftActions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Copy From…"
-theme_override_font_sizes/font_size = 12
+text = ""
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+theme_override_colors/font_color = Color(0.941, 0.604, 0.51, 1)
 
-[node name="RevertEncounter" type="Button" parent="Detail/DraftActions"]
+[node name="GoToIssue" type="Button" parent="DetailMargin/Detail/DraftFooter/DraftActions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 30)
+text = "Go to first"
+tooltip_text = "Show the field with the first problem"
+visible = false
+
+[node name="RevertEncounter" type="Button" parent="DetailMargin/Detail/DraftFooter/DraftActions"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Revert"
-theme_override_font_sizes/font_size = 12
+custom_minimum_size = Vector2(0, 30)
 
-[node name="ApplyEncounter" type="Button" parent="Detail/DraftActions"]
+[node name="ApplyEncounter" type="Button" parent="DetailMargin/Detail/DraftFooter/DraftActions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Apply"
-theme_override_font_sizes/font_size = 12
+text = "Apply encounter"
+theme_type_variation = &"EncounterPrimary"
+custom_minimum_size = Vector2(0, 30)
 
 [node name="ReferenceDialog" type="Window" parent="."]
 unique_name_in_owner = true
@@ -892,6 +1119,7 @@ layout_mode = 2
 text = "Use cell"
 theme_override_font_sizes/font_size = 12
 
-[connection signal="pressed" from="Detail/RecordToolbar/Callers" to="." method="emit_signal" binds= ["discovery_requested", "incoming"]]
-
-[connection signal="pressed" from="Detail/RecordToolbar/ViewFlow" to="." method="emit_signal" binds= ["discovery_requested", "flow"]]
+[connection signal="pressed" from="DetailMargin/Detail/RecordToolbar/Callers" to="." method="emit_signal" binds= ["discovery_requested", "incoming"]]
+[connection signal="pressed" from="DetailMargin/Detail/RecordToolbar/ViewFlow" to="." method="emit_signal" binds= ["discovery_requested", "flow"]]
+[connection signal="create_requested" from="DetailMargin/Detail/EmptyState" to="MasterMargin/Master/NewCopy/NewEncounter" method="emit_signal" binds= ["pressed"]]
+[connection signal="scenario_actions_requested" from="DetailMargin/Detail/EmptyState" to="." method="emit_signal" binds= ["scenario_actions_requested"]]

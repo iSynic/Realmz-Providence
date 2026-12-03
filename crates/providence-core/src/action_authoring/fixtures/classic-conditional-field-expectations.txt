@@ -14,7 +14,9 @@ patch-unsupported-negative 7 1736 messages -3 2 3 0 0 value unresolved extra-act
 patch-action-point 7 1736 messages 4 2 3 0 0 map same-map-action-point extra-action-point value value
 single-action-point 13 1881 messages 0 5 80 0 0 map same-map-action-point value value value
 land-action-point-range 13 1881 messages 0 0 80 13 18 map value value same-map-action-point same-map-action-point
-unsafe-dungeon-action-point-range 13 1881 messages 0 0 80 -13 -18 map value value unresolved unresolved
+# Rebuilt FD-SCENARIO-030 runs a dungeon range by record number; Classic's signed loop never iterates.
+dungeon-action-point-range 13 1881 messages 0 0 80 -13 -18 map value value same-map-action-point same-map-action-point
+dungeon-range-through-zero 13 1881 messages 0 0 80 -12 0 map value value unresolved unresolved
 keep-move-level 20 2010 messages -1 -1 -1 0 0 value value value sound message
 item-replacement 22 3684 messages 1 4 3 0 8 item value value value item
 item-charge-change 22 3684 messages 1 4 2 0 8 item value value value value

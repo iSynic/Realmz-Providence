@@ -18,6 +18,7 @@ const CATEGORIES := [
 	["Supplies / Special · IDs 800–999", "supply"],
 ]
 
+var _invalid_fields: Array = []
 var commit_handler := Callable()
 var _applied_record: Dictionary = {}
 var _draft_record: Dictionary = {}
@@ -35,6 +36,7 @@ var _rendering := false
 var _new_record: Button
 var _clear_record: Button
 var _apply_record: Button
+var _discard_record: Button
 var _category_filter: OptionButton
 var _item_search: LineEdit
 var _clear_confirmation: ConfirmationDialog
@@ -104,18 +106,20 @@ func set_item_catalog(result: Dictionary) -> void:
 	pool.clear()
 	for value in _catalog_items:
 		var item := value as Dictionary
-		var index := pool.add_item("%03d  %s" % [int(item.get("classicId", 0)), str(item.get("name", "Unnamed item"))])
+		var index := pool.add_item("%d · %s" % [int(item.get("classicId", 0)), str(item.get("name", "Unnamed item"))])
 		pool.set_item_metadata(index, item.duplicate(true))
 		_apply_catalog_icon(index, item)
 	if pool.item_count == 0:
 		pool.add_item("No items match this category and search.")
 		pool.set_item_disabled(0, true)
-	_set_pool_status("%d–%d of %d items" % [_item_offset + 1, _item_offset + _catalog_items.size(), _item_total] if not _catalog_items.is_empty() else "0 matching items", false)
+	var count := "0 matching items" if _catalog_items.is_empty() else ("%d items" % _item_total if _item_total <= 64
+		else "%d–%d of %d items" % [_item_offset + 1, _item_offset + _catalog_items.size(), _item_total])
+	_set_pool_status(count, false)
 	_update_economy_actions()
 
 
 func item_catalog_query() -> Dictionary:
-	return {"scope": "all", "query": _item_search.text.strip_edges(), "category": _selected_category(), "offset": _item_offset, "limit": 64}
+	return {"scope": "all", "query": _item_search.text.strip_edges(), "category": _selected_category(), "offset": _item_offset, "limit": 64, "excludeEmptySlots": true}
 
 
 func show_item_pool_loading() -> void:
@@ -139,6 +143,10 @@ func _set_pool_status(message: String, unavailable: bool) -> void:
 	status.text = message
 	(find_child("PoolPrevious", true, false) as Button).disabled = unavailable or _item_offset == 0
 	(find_child("PoolNext", true, false) as Button).disabled = unavailable or _item_offset + _catalog_items.size() >= _item_total
+	# Treasure and Shops share one pool pattern: a count line, with the pager only past one page.
+	for pager in ["PoolPrevious", "PoolNext"]: (find_child(pager, true, false) as Button).visible = _item_total > 64
+	var retry := find_child("PoolRetry", true, false) as Button
+	if retry != null: retry.visible = unavailable
 
 
 func _page_items(direction: int) -> void:
@@ -240,11 +248,15 @@ func _ready() -> void:
 	_item_search = find_child("ItemSearch", true, false) as LineEdit
 	_open_catalog_item = find_child("OpenCatalogItem", true, false) as Button
 	_open_record_item = find_child("OpenRecordItem", true, false) as Button
-	_configure_section_switcher()
 	_configure_categories()
 	_new_record.pressed.connect(_request_create)
+	%CreateFirst.pressed.connect(_request_create)
 	_clear_record.pressed.connect(_show_clear_confirmation)
 	_apply_record.pressed.connect(commit_selected)
+	_discard_record = find_child("DiscardDraft", true, false) as Button
+	if _discard_record != null: _discard_record.pressed.connect(discard_draft)
+	var go_to := find_child("GoToProblem", true, false) as Button
+	if go_to != null: go_to.pressed.connect(_go_to_first_problem)
 	_category_filter.item_selected.connect(func(_index): _item_filter_edited())
 	_item_search.text_changed.connect(func(_value): _item_filter_edited())
 	_item_pool_control().item_selected.connect(_on_catalog_selected)
@@ -256,9 +268,9 @@ func _ready() -> void:
 	if _open_catalog_item != null: _open_catalog_item.pressed.connect(_open_selected_catalog_item)
 	if _open_record_item != null: _open_record_item.pressed.connect(_open_selected_record_item)
 	_clear_confirmation = ConfirmationDialog.new()
-	_clear_confirmation.title = "Clear %s to defaults?" % _record_label()
+	_clear_confirmation.title = "Reset %s to defaults?" % _record_label().to_lower()
 	_clear_confirmation.dialog_autowrap = true
-	_clear_confirmation.get_ok_button().text = "Clear To Defaults"
+	_clear_confirmation.get_ok_button().text = "Reset"
 	_clear_confirmation.confirmed.connect(_confirm_clear)
 	add_child(_clear_confirmation)
 	var clear_cancel := _clear_confirmation.get_cancel_button()
@@ -307,6 +319,8 @@ func _request_create() -> void:
 	if has_unapplied_changes():
 		navigation_requested.emit(_request_create, "creating %s %d" % [_record_label(), _next_native_id])
 	else:
+		# The new record must be listed, so a search that would hide it is cleared first.
+		_search.text = ""
 		create_requested.emit(_next_native_id)
 
 
@@ -330,15 +344,6 @@ func _configure_categories() -> void:
 		_category_filter.add_item(str(entry[0]))
 		_category_filter.set_item_metadata(_category_filter.item_count - 1, str(entry[1]))
 	_category_filter.select(0)
-
-
-func _configure_section_switcher() -> void:
-	$EconomyNavigation.configure(route_identity())
-	$EconomyNavigation.route_requested.connect(_request_route)
-
-
-func _request_route(route: String) -> void:
-	navigation_requested.emit(route_requested.emit.bind(route), "opening %s" % route)
 
 
 func _selected_category() -> String:
@@ -374,20 +379,72 @@ func _update_authoring_state() -> void:
 	if _new_record != null: _new_record.disabled = _next_native_id < 0
 	if _clear_record != null: _clear_record.disabled = not selected
 	if _apply_record != null: _apply_record.disabled = not dirty or not problem.is_empty()
+	if _discard_record != null: _discard_record.disabled = not dirty
 	if _category_filter != null: _category_filter.disabled = not selected
 	if _item_search != null: _item_search.editable = selected
 	_set_authoring_enabled(selected)
 	_update_economy_actions()
 	_update_item_navigation()
+	var problems := [] if problem.is_empty() else _draft_problems()
 	if _reason != null:
-		_reason.text = str(problem.get("error", "")) if not problem.is_empty() else ("Unapplied changes" if dirty else _ready_reason())
+		_reason.text = _problem_summary(problems) if not problem.is_empty() else ("● Unapplied changes" if dirty else (_ready_reason() if selected else "Select a %s to edit." % _record_label().to_lower()))
+		if problem.is_empty(): _reason.remove_theme_color_override("font_color")
+		else: _reason.add_theme_color_override("font_color", ERROR_COLOR)
+	var go_to := find_child("GoToProblem", true, false) as Button
+	if go_to != null: go_to.visible = not problem.is_empty()
+	# The saved record's reference summary would contradict the draft's problem count.
+	if _problems != null: _problems.visible = problem.is_empty()
+	_mark_invalid_fields(problems)
+
+
+const ERROR_COLOR := Color(0.949, 0.42, 0.36)
+
+
+# Every problem the draft has, first one first; each editor lists its own fields once.
+func _draft_problems() -> Array:
+	return []
+
+
+func _problem_summary(problems: Array) -> String:
+	if problems.is_empty(): return ""
+	return "%d problem%s · %s" % [problems.size(), "" if problems.size() == 1 else "s", str(problems[0].get("error", ""))]
+
+
+func _go_to_first_problem() -> void:
+	var problems := _draft_problems()
+	if problems.is_empty() or not problems[0].get("control") is Control: return
+	(problems[0].control as Control).grab_focus()
+
+
+# Each invalid field gets a red border and its message in the row-wide label the scene places
+# beneath it (<Field>Error, or the field's error_label metadata); the footer counts them.
+func _mark_invalid_fields(problems: Array) -> void:
+	var controls := problems.filter(func(row): return row.get("control") is Control).map(func(row): return row.control)
+	for field in _invalid_fields:
+		if is_instance_valid(field) and not field in controls: _show_field_error(field, "")
+	_invalid_fields = controls
+	for row in problems:
+		if row.get("control") is Control: _show_field_error(row.control, str(row.get("error", "")))
+
+
+func _show_field_error(field: Control, message: String) -> void:
+	field.theme_type_variation = &"" if message.is_empty() else &"InvalidField"
+	field.tooltip_text = message
+	var label := find_child(str(field.get_meta("error_label", str(field.name) + "Error")), true, false) as Label
+	if label == null: return
+	label.text = message
+	label.visible = not message.is_empty()
 
 
 func _parse_i16(control: LineEdit, label: String) -> Dictionary:
 	var text := control.text.strip_edges()
 	if not text.is_valid_int(): return {"ok": false, "error": "%s must be a whole number." % label, "control": control}
 	var value := int(text)
-	if value < -32768 or value > 32767: return {"ok": false, "error": "%s must be between -32768 and 32767." % label, "control": control}
+	# Classic stores these as signed 16-bit numbers. Imported records keep that range; a fresh
+	# project counts up from zero.
+	if value < 0 and not bool(_applied_result.get("signedAmounts", false)): return {"ok": false, "error": "%s can't be negative." % label, "control": control}
+	if value > 32767: return {"ok": false, "error": "%s is too large: the most it can be is 32,767." % label, "control": control}
+	if value < -32768: return {"ok": false, "error": "%s is too small: the least it can be is -32,768." % label, "control": control}
 	return {"ok": true, "value": value}
 
 
@@ -400,7 +457,8 @@ func _render_draft(_record: Dictionary) -> void:
 
 
 func _validate_draft() -> Dictionary:
-	return {}
+	var problems := _draft_problems()
+	return {} if problems.is_empty() else problems[0]
 
 
 func _synchronize_draft_from_controls() -> void:
@@ -422,11 +480,12 @@ func _item_pool_control() -> ItemList:
 func _render_problem_summary(result: Dictionary) -> void:
 	var references := result.get("references", []) as Array
 	var diagnostics := result.get("diagnostics", []) as Array
-	_problems.text = "%d item reference%s · %s" % [
+	_problems.text = "%d item reference%s%s" % [
 		references.size(), "" if references.size() == 1 else "s",
-		"No problems" if diagnostics.is_empty() else "%d problem%s" % [diagnostics.size(), "" if diagnostics.size() == 1 else "s"],
+		", all valid" if diagnostics.is_empty() else " · %d with problems" % diagnostics.size(),
 	]
-	_reason.text = _disabled_reason()
+	# The open record is editable; report its draft state, not the no-record reason.
+	_update_authoring_state()
 
 
 func _update_item_navigation() -> void:
@@ -470,6 +529,16 @@ func _apply_record_artwork(_icon_id: int, _texture: Texture2D) -> void:
 	pass
 
 
+# With no records at all the document gives way to one create-first card and the sidebar has
+# nothing to search; a search or filter that matches nothing keeps the workspace and says so.
+func _show_empty_state(empty: bool) -> void:
+	for child: Control in %EmptyState.get_parent().get_children():
+		child.visible = (child == %EmptyState) == empty
+	_search.visible = not empty
+	_records.visible = not empty
+	%CreateFirst.disabled = _next_native_id < 0
+
+
 func _new_button_name() -> String:
 	return ""
 
@@ -495,11 +564,23 @@ func _clear_method() -> String:
 
 
 func _ready_reason() -> String:
-	return "No record selected."
+	return "No unapplied changes"
+
+
+func _list_heading(total: int, truncated: bool) -> String:
+	return "%s (%d%s)" % [_record_label().to_upper(), total, ", first 128 shown" if truncated else ""]
+
+
+func owns_apply_action() -> bool:
+	return true
 
 
 func route_identity() -> String:
 	return ""
+
+
+func workbench_title() -> String:
+	return "  ECONOMY  /  %s" % _record_label().to_upper()
 
 
 func _read_catalog(operation: ProvidenceEditorOperation) -> Dictionary:

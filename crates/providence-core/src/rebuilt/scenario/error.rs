@@ -188,6 +188,7 @@ pub enum RebuiltV3ScenarioError {
         encounter: StableId,
         rogue_id: i8,
     },
+    InvalidSafeAction(String),
 }
 
 impl std::fmt::Display for RebuiltV3ScenarioError {
@@ -249,6 +250,9 @@ impl std::fmt::Display for RebuiltV3ScenarioError {
             | Self::InvalidComplexEncounter { .. }
             | Self::MissingComplexEncounterMessage { .. }
             | Self::MissingRogueEncounter { .. } => self.write_reference_message(formatter),
+            Self::InvalidSafeAction(reason) => {
+                write!(formatter, "invalid Safe Scenario Action: {reason}")
+            }
         }
     }
 }

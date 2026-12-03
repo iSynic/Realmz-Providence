@@ -2,9 +2,11 @@ extends RefCounted
 
 const Decoder = preload("res://src/asset_preview_decoder.gd")
 var operations: ProvidenceEditorOperation
-signal rows_ready
+signal rows_ready(kind_counts: Dictionary)
 signal artwork_ready
 var _stock_previews := preload("res://src/asset_preview_cache.gd").shared()
+## The last scenario facets; a scenario answer without facets keeps them.
+var _kind_counts := {}
 
 
 static func page_params(state: Dictionary, offset: int) -> Dictionary:
@@ -38,7 +40,9 @@ func _load_workflow(operation: ProvidenceEditorOperation, bridge: RefCounted, sc
 	if not guard.call(): return _changed()
 	var applied: Dictionary = apply_page.call(page, previews)
 	if not applied.get("ok", false): return applied
-	rows_ready.emit()
+	if scope != "scenario": _kind_counts = {}
+	elif page.get("kindCounts") is Dictionary: _kind_counts = preload("res://src/asset_kind_counts.gd").from_facets(page.kindCounts)
+	rows_ready.emit(_kind_counts)
 	page["thumbnailsOnly"] = true
 	var pending: Array[Dictionary] = []
 	for row: Dictionary in page.items:

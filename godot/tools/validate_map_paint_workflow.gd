@@ -49,7 +49,7 @@ func _run() -> void:
 	shell.queue_free()
 	OS.set_environment("PROVIDENCE_PROJECT_PATH", prior)
 	await process_frame
-	if not _failed: print("PROVIDENCE_MAP_PAINT_WORKFLOW_OK gesture=one-command markers=core-owned undo=visible redo=visible rejection=atomic context=guarded save=reopened")
+	if not _failed: print("PROVIDENCE_MAP_PAINT_WORKFLOW_OK gesture=one-command markers=core-owned undo=visible redo=visible rejection=atomic context=guarded save=reopened secrets-overlay=follows-paint")
 	quit(1 if _failed else 0)
 
 
@@ -109,7 +109,20 @@ func _exercise(shell) -> void:
 	await _exercise_persistence(shell, canvas)
 	await _exercise_viewport_input(shell, canvas)
 	await _exercise_full_map(shell, canvas)
+	await _exercise_secret_overlay(shell)
 	_check(shell.reported_errors == ["Controlled paint rejection"], "The workflow reported an unexpected native or Save failure: " + str(shell.reported_errors))
+
+
+func _exercise_secret_overlay(shell) -> void:
+	var overlay: Control = shell._workbenches.land.get_node("%MapViewOverlay")
+	var marked := func() -> bool:
+		return overlay.hints.get("hiddenPathCells", []).any(func(cell): return int(cell.x) == 30 and int(cell.y) == 30)
+	shell._map_inspector.set_paint_tile_value(169)
+	await shell._maps.paint.paint_cell(30, 30); await _settle(shell)
+	_check(marked.call(), "Painting a walkable mountain did not mark it on the Secrets overlay")
+	shell._map_inspector.set_paint_tile_value(42)
+	await shell._maps.paint.paint_cell(30, 30); await _settle(shell)
+	_check(not marked.call(), "Painting over a walkable mountain left it on the Secrets overlay")
 
 
 func _exercise_rejections(shell, canvas) -> void:

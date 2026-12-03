@@ -48,8 +48,17 @@ fn host_crash_restarts_with_a_new_generation_and_recovers_acknowledged_history()
         replacement.ok("session.operation-status", receipt)["state"],
         "committed"
     );
+    assert_eq!(current["undoStep"]["origin"], "earlier-session");
     let mut undo = meta(&current);
     undo["operationId"] = json!("undo-after-host-crash");
+    let refused = replacement.call("history.undo", undo.clone());
+    assert!(!refused.ok);
+    assert_eq!(
+        refused.error_detail.unwrap()["code"],
+        "history-confirmation-required"
+    );
+    undo["operationId"] = json!("confirmed-undo-after-host-crash");
+    undo["confirmOtherClient"] = json!(true);
     assert_eq!(replacement.ok("history.undo", undo)["revision"], 2);
     drop(replacement);
     wait_for_writer_release(root.path());
@@ -327,7 +336,16 @@ fn verify_shared_history(mut native: Proxy, assistant: &mut Proxy) {
     assert_eq!(changed["undoEntry"]["operationId"], "process-edit");
     // Native commands keep their original revision shape; the proxy supplies
     // session identity and a receipt ID, never a replacement expected revision.
-    let undone = native.ok("history.undo", json!({"expectedRevision":1}));
+    assert_eq!(changed["undoStep"]["origin"], "other-client");
+    assert!(
+        !native
+            .call("history.undo", json!({"expectedRevision":1}))
+            .ok
+    );
+    let undone = native.ok(
+        "history.undo",
+        json!({"expectedRevision":1,"confirmOtherClient":true}),
+    );
     assert_eq!(undone["revision"], 2);
     assert!(
         !native

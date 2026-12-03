@@ -377,10 +377,11 @@ fn apply_eligibility(
 }
 
 fn validate_text(name: &str, note: &str) -> Result<(), String> {
-    if name.trim().is_empty() || name.len() > 1024 || note.len() > 16384 {
-        return Err(
-            "Enter a name up to 1024 UTF-8 bytes and a project note up to 16384 bytes.".into(),
-        );
+    match super::validation::text_issues(name, note)
+        .into_iter()
+        .next()
+    {
+        Some(issue) => Err(issue.message),
+        None => Ok(()),
     }
-    Ok(())
 }

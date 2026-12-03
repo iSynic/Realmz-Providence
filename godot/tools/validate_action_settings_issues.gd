@@ -20,6 +20,7 @@ class IssuesBridge extends "res://src/native_bridge.gd":
 		return super._request(method, params)
 
 var _failed := false
+var _shell
 
 
 func _initialize() -> void:
@@ -37,6 +38,7 @@ func _run() -> void:
 	root.gui_embed_subwindows = true
 	root.size = Vector2i(1600, 900)
 	var shell = load("res://src/editor_shell.tscn").instantiate()
+	_shell = shell
 	shell.set_script(CheckedShell)
 	root.add_child(shell)
 	await shell.startup_completed
@@ -130,7 +132,8 @@ func _save_and_reopen(shell, fixture, original_revision: int) -> void:
 func _settle(workbench) -> void:
 	await _frames(3)
 	for frame in 600:
-		if not workbench.state.has_pending_refresh() and not workbench.state._bridge.operation_busy(): return
+		# Opening a finding waits for the editor to go idle before it shows the repair.
+		if not workbench.state.has_pending_refresh() and not workbench.state._bridge.operation_busy() and not _shell._operations.busy and not _shell._issues._source_open_in_progress: return
 		await process_frame
 	_check(false, "Issues check did not settle")
 

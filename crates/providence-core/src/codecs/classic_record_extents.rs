@@ -33,6 +33,10 @@ const GRILOCH_DATA_MD1_BYTES: usize = 36_750;
 const GRILOCH_AUTHORED_STRONG_MONSTERS: usize = 171;
 const BYWATER_DATA_MD_SHA256: &str =
     "b1badaf44c9e48f51f143310bce20b28a18f779b1e4fb9914993885e40c746bf";
+// The owner's source changes only records 62 and 70. Its complete foreign tail
+// at 28770..32550 is byte-identical to the pinned Castle source above.
+const BYWATER_OWNER_DATA_MD_SHA256: &str =
+    "26988273232a0f6ae85e7fbbf2c1e51af62e3cbeeb3527273b0e873a4087f3ea";
 const BYWATER_DATA_MD_BYTES: usize = 32_550;
 const BYWATER_AUTHORED_NORMAL_MONSTERS: usize = 137;
 const PRELUDE_DATA_MD_MINUS_1_SHA256: &str =
@@ -127,6 +131,15 @@ pub fn certified_monster_extent(bytes: &[u8], native_path: &str) -> Option<Certi
                 BYWATER_AUTHORED_NORMAL_MONSTERS,
                 "City of Bywater Data MD post-terminator payload audit",
             )
+        })
+        .or_else(|| {
+            exact_extent(
+                bytes,
+                BYWATER_OWNER_DATA_MD_SHA256,
+                BYWATER_DATA_MD_BYTES,
+                BYWATER_AUTHORED_NORMAL_MONSTERS,
+                "City of Bywater owner source with identical post-terminator payload",
+            )
         }),
         "Data MD-1" => exact_extent(
             bytes,
@@ -159,10 +172,19 @@ pub fn certified_monster_source(
                 source: "Grilochs Revenge Data MD foreign-tail provenance audit",
             })
         }
-        "Data MD" if digest == BYWATER_DATA_MD_SHA256 && byte_length == BYWATER_DATA_MD_BYTES => {
+        "Data MD"
+            if matches!(
+                digest,
+                BYWATER_DATA_MD_SHA256 | BYWATER_OWNER_DATA_MD_SHA256
+            ) && byte_length == BYWATER_DATA_MD_BYTES =>
+        {
             Some(CertifiedRecordExtent {
                 authored_records: BYWATER_AUTHORED_NORMAL_MONSTERS,
-                source: "City of Bywater Data MD post-terminator payload audit",
+                source: if digest == BYWATER_OWNER_DATA_MD_SHA256 {
+                    "City of Bywater owner source with identical post-terminator payload"
+                } else {
+                    "City of Bywater Data MD post-terminator payload audit"
+                },
             })
         }
         "Data MD-1"
@@ -354,6 +376,17 @@ mod tests {
                 .expect("certified Bywater normal set")
                 .authored_records,
             BYWATER_AUTHORED_NORMAL_MONSTERS
+        );
+        let owner = certified_monster_source(
+            BYWATER_OWNER_DATA_MD_SHA256,
+            BYWATER_DATA_MD_BYTES,
+            "Data MD",
+        )
+        .expect("owner Bywater source with the identical tail");
+        assert_eq!(owner.authored_records, BYWATER_AUTHORED_NORMAL_MONSTERS);
+        assert!(owner.source.starts_with("City of Bywater owner source"));
+        assert!(
+            certified_monster_source(BYWATER_OWNER_DATA_MD_SHA256, 28_770, "Data MD").is_none()
         );
         assert_eq!(
             certified_monster_source(

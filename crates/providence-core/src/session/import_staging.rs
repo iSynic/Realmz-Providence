@@ -24,6 +24,7 @@ impl EditorSession {
         command: EditorCommand,
     ) -> Result<ChangeProjection, SessionError> {
         let changed = self.apply_domain_command(command)?;
+        self.require_unchanged_base(&changed)?;
         if let Some(staged) = &mut self.staged_changes {
             staged.extend(changed.iter().cloned());
         }

@@ -71,11 +71,13 @@ func _run() -> void:
 	_shell._bridge = Bridge.new(args[0].path_join("settings.cfg"))
 	_checkpoint("create project")
 	await _shell._project_session.create_project("world-workflows", args[0].path_join("project"))
-	for path in ["MapSectionTabs/RandomEncountersSection", "MapViewFilters/MapOverlayButton", "PaintTools/SmartTerrain", "PaintSelectionContext/CellDetails"]:
+	for path in ["MapToolbar/MapViewFilters/MapOverlayButton", "PaintTools/SmartTerrain", "PaintSelectionContext/CellDetails"]:
 		assert(_shell._workbenches.land.get_node(path).disabled)
 	assert(_shell._maps.paint.workspace.tiles_dock.ui.customization.disabled and _shell._maps.paint.workspace.tiles_dock.ui.special.disabled)
 	_checkpoint("map lifecycle")
 	await _map_lifecycle()
+	_checkpoint("layout focus")
+	await _layout_focus()
 	_checkpoint("layout")
 	await _land_layout()
 	_checkpoint("layout recovery")
@@ -104,7 +106,7 @@ func _run() -> void:
 	_shell.free()
 	OS.set_environment("PROVIDENCE_PROJECT_PATH", previous)
 	await process_frame
-	print("PROVIDENCE_WORLD_WORKFLOWS_OK native-map-create-duplicate draft-guard layout-reviewed-relocation layout-recovery level-settings local-preview random-regions spatial-draft contextual-pickers region-recovery dungeon-atomic-feature-draft dungeon-drawing mixed-region preserved-untouched-features operation-receipt rejected-write dropped-ack no-replay rebase-read-only player-map-atomic apply undo redo clear selection-pan-zoom visible-before-release bounded-requests save-reopen")
+	print("PROVIDENCE_WORLD_WORKFLOWS_OK native-map-create-duplicate draft-guard layout-focus layout-reviewed-relocation layout-recovery level-settings local-preview random-regions spatial-draft contextual-pickers region-recovery dungeon-atomic-feature-draft dungeon-drawing mixed-region preserved-untouched-features operation-receipt rejected-write dropped-ack no-replay rebase-read-only player-map-atomic apply undo redo clear selection-pan-zoom visible-before-release bounded-requests save-reopen")
 	quit()
 
 
@@ -139,7 +141,7 @@ func _map_lifecycle() -> void:
 	await _shell._navigation.create_map("land")
 	assert((await _shell._maps.lifecycle.apply_review()).ok)
 	assert(_shell._maps.document.identity == "land:0" and not _shell._operations.busy)
-	assert(not _shell._workbenches.land.get_node("MapSectionTabs/RandomEncountersSection").disabled)
+	assert(not _shell._map_context_sidebar.get_node("%RandomAreaTool").disabled)
 	assert(not _shell._maps.paint.workspace.tiles_dock.ui.customization.disabled and not _shell._maps.paint.workspace.tiles_dock.ui.special.disabled)
 	_shell._workbenches.land.select_cell(3,4)
 	assert(not _shell._workbenches.land.get_node("PaintSelectionContext/CellDetails").disabled)
@@ -147,7 +149,7 @@ func _map_lifecycle() -> void:
 	_shell._map_inspector.set_tile_value(9)
 	await _shell._maps.paint.commit_cell()
 	assert(_shell._maps.document.original_tile == 9)
-	_shell._map_inspector.set_tile_value(10)
+	await _tile_draft_survives_cell_click()
 	var revision: int = _shell._session_view.revision
 	await _shell._navigation.duplicate_map("land:0")
 	assert(_shell._unapplied_dialog.visible and _shell._session_view.revision == revision)
@@ -160,6 +162,46 @@ func _map_lifecycle() -> void:
 	assert(_shell._maps.document.identity == "land:0" and _shell._maps.document.maps.size() == 1)
 	await _shell._redo()
 	assert(_shell._maps.document.maps.size() == 2)
+
+
+# A tile chosen for one cell shows as unapplied and is never dropped silently by clicking another cell.
+func _tile_draft_survives_cell_click() -> void:
+	var inspector: ProvidenceMapInspector = _shell._map_inspector
+	assert(not inspector.has_tile_draft() and inspector.get_node("%CommitSelectedTile").disabled and inspector.get_node("%TileDraftState").text == "No unapplied changes")
+	inspector.set_tile_value(10)
+	assert(inspector.has_tile_draft() and _shell._maps.has_unapplied_changes())
+	assert(inspector.get_node("%TileDraftState").text == "● Unapplied tile" and not inspector.get_node("%CommitSelectedTile").disabled and not inspector.get_node("%RevertSelectedTile").disabled)
+	var canvas: ProvidenceMapCanvas = _shell._workbenches.land.get_node("%LandMapCanvas")
+	canvas.record_selection_requested.emit(Vector2i(5, 6), Vector2(8, 8))
+	await process_frame
+	assert(_shell._unapplied_dialog.visible and inspector.tile_value() == 10, "Clicking another cell must ask before dropping the chosen tile")
+	_shell._unapplied_dialog.canceled.emit()
+	_shell._unapplied_dialog.hide()
+	assert(_shell._maps.document.selected_cell == Vector2i(3, 4) and inspector.tile_value() == 10 and inspector.has_tile_draft())
+
+
+# Opening Layout from the Maps route list or from the Land inspector's pane chooser moves focus
+# from the control that opened it to the grid.
+func _layout_focus() -> void:
+	await _shell._navigation.select_route("maps.land")
+	var route: Button
+	for button in _shell._domain_navigation.buttons():
+		if str(button.get_meta("route_id", "")) == "maps.layout": route = button
+	route.grab_focus(); route.pressed.emit()
+	await _settle_focus()
+	var grid: Control = _shell._workbenches.land_layout.get_node("%LayoutGrid")
+	assert(grid.has_focus(), "Opening Layout from the route list leaves focus on the list.")
+	await _shell._navigation.select_route("maps.land")
+	# The pane chooser may sit in a collapsed inspector; the route list stands in as prior focus.
+	route.grab_focus(); _shell._maps.chrome.land_inspector.pane_requested.emit("Land Layout")
+	await _settle_focus()
+	assert(grid.has_focus(), "Opening Layout from the Land inspector leaves focus outside the page.")
+
+
+func _settle_focus() -> void:
+	for _frame in 6: await process_frame
+	await _shell._operations.wait_until_idle()
+	for _frame in 2: await process_frame
 
 
 func _land_layout() -> void:
@@ -177,6 +219,7 @@ func _land_layout() -> void:
 	await commands.set_cell(1, 3, "land:1")
 	assert((await commands.apply_review()).ok)
 	assert(_cell(19).identity == "land:1")
+	assert(_shell._status.text.begins_with("Placed Land 1 · ") and _shell._status.text.ends_with(" at Row 2 · Column 4"), _shell._status.text)
 	await _shell._undo()
 	assert(_cell(19).identity.is_empty())
 	await _shell._redo()
@@ -404,6 +447,21 @@ func _dungeon_cells() -> void:
 	await _shell._redo()
 	assert(view.draft.features.wall != initial_wall and view.draft.features.stairs)
 	assert(view.selected_coordinate() == Vector2i(3, 4) and canvas.zoom_percent() == zoom and canvas.pan_offset() == pan)
+	await _cell_inspector_headings_align()
+
+
+# Land and Dungeon place the cell inspector heading on the same line beside their map toolbars.
+func _cell_inspector_headings_align() -> void:
+	var dungeon_heading: Label = _shell._maps.chrome.dungeon_inspector.get_node("%InspectorHeading")
+	for _frame in 6: await process_frame
+	var dungeon_y := dungeon_heading.global_position.y
+	await _shell._navigation.open_map("land:0")
+	for _frame in 6: await process_frame
+	var land_heading: Label = _shell._maps.chrome.land_inspector.get_node("%InspectorHeading")
+	assert(land_heading.is_visible_in_tree() and absf(land_heading.global_position.y - dungeon_y) <= 1.0,
+		"Land and Dungeon cell inspector headings must align within 1 px (%.1f vs %.1f)" % [land_heading.global_position.y, dungeon_y])
+	await _shell._navigation.open_map("dungeon:0")
+	await _shell._workbenches.dungeon_cells.open_cell(3, 4)
 
 
 func _player_maps(fixture_root: String) -> void:

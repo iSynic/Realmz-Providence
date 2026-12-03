@@ -104,9 +104,10 @@ fn scenario() -> RebuiltV3ScenarioDocument {
             owner_kind: RebuiltV3ProgramOwnerKind::ExtraActionPoint,
             owner_id: StableId("extra-action-point:1".into()),
             instructions: program_instructions(),
+            enhanced_instructions: None,
         }],
-        scenario_actions: [],
-        state_definitions: [],
+        scenario_actions: Vec::new(),
+        state_definitions: Vec::new(),
         migrations: [],
         extra_code_tail: None,
     }

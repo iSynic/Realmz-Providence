@@ -1,10 +1,10 @@
-extends HBoxContainer
+extends HSplitContainer
 
 signal authoring_requested(action: String, context: Dictionary)
 signal library_changed
 signal scenario_changed(projection: Dictionary)
 signal artwork_applied(projection: Dictionary, record_index: int)
-signal catalog_ready
+signal catalog_ready(kind_counts: Dictionary)
 signal artwork_ready
 @export var unified_browser := false
 
@@ -37,11 +37,13 @@ var _seek_identity := ""
 var _page_start := 0
 var _catalog_current := false
 var authoring_locked := false
+## The asset whose Music audition a page refit keeps playing while the page reloads.
+var _refit_identity := ""
 @onready var _audition: Control = %MusicAudition
 
 
 func _ready() -> void:
-	_catalog.rows_ready.connect(func(): catalog_ready.emit())
+	_catalog.rows_ready.connect(func(counts): catalog_ready.emit(counts))
 	_catalog.artwork_ready.connect(func(): artwork_ready.emit())
 	_bind_preview()
 	theme_changed.connect(_refresh_theme_glyphs)
@@ -56,10 +58,7 @@ func _ready() -> void:
 	TextPresentation.configure(self)
 	for entry: Array in [["One", 1], ["Two", 2], ["Four", 4]]:
 		$InspectorInset/Selection/PreviewScale.get_node(entry[0]).pressed.connect(_zoom_preview.bind(entry[1]))
-	%Search.text_submitted.connect(func(_text):
-		_seek_identity = ""
-		_paired_identity_filter = ""
-		await reload(_bridge))
+	%Search.text_submitted.connect(func(_text): _seek_identity = ""; _paired_identity_filter = ""; await reload(_bridge))
 	%ReplaceScenario.pressed.connect(func():
 		if _selected >= 0 and _rows[_selected].get("kind") == "text-resource": _open_selected_resource()
 		else: _request_authoring("replace"))
@@ -73,7 +72,11 @@ func _ready() -> void:
 			%ItemUsesMenu.show_uses(_bridge, str(_rows[_selected].identity), %FindScenarioUses))
 	%More.hide()
 	%Paging.page_requested.connect(func(offset): _seek_identity = ""; await _load_page(offset))
-	%Paging.settings_changed.connect(func(): _seek_identity = ""; await reload(_bridge))
+	# A page resized with the window keeps the selection, or else the current place.
+	%Paging.settings_changed.connect(func(keep: bool):
+		if keep and _selected >= 0: await _refit_selection(str(_rows[_selected].identity))
+		elif keep: await _load_page(_page_start - _page_start % %Paging.page_size)
+		else: _seek_identity = ""; await reload(_bridge))
 	%Paging.card_size_changed.connect(func(size): %Gallery.fixed_icon_size = Vector2i(size, size); %Gallery.call_deferred("_fit_columns"))
 	%Gallery.item_selected.connect(_select)
 	%Import.pressed.connect(func(): %ImportFile.popup_centered())
@@ -97,7 +100,7 @@ func configure_operations(operations: ProvidenceEditorOperation) -> void:
 	_library_commands.operations = operations
 	_transfer.configure_operations(operations)
 	%TextDialog.configure_operations(operations)
-	%ItemUsesMenu.operations = operations
+	%ItemUsesMenu.operations = operations; %Paging.operations = operations
 
 
 func reload(bridge, borrowed: ProvidenceEditorOperation = null) -> Dictionary:
@@ -154,8 +157,7 @@ func _reset_browser() -> void:
 	%Preview.texture = null
 	%OpenPreview.disabled = true
 	_zoom_preview(_preview_scale)
-	%Name.text = "Choose an asset"
-	$InspectorInset/Selection/SelectionBox/Labels/Label.text = "SELECTION"
+	$InspectorInset.show_empty()
 	%Name.tooltip_text = ""
 	%Dimensions.text = ""
 	%Rename.disabled = true
@@ -218,7 +220,7 @@ func show_scope(bridge, scope: String) -> Dictionary:
 	_asset_kind = "icon" if _icons_only else "all"
 	_configure_kind_filter()
 	%Search.text = ""
-	$BrowseInset/Browse/Heading/Title.text = {"personal": "My additions", "scenario": "Scenario Assets", "stock": "Stock Assets"}[scope]
+	$BrowseInset/Browse/Heading/Title.text = {"personal": "My additions", "scenario": "Scenario Assets", "stock": "Reference Libraries"}[scope]
 	%Search.placeholder_text = "Search assets…"
 	%Import.visible = scope == "personal"
 	%Copy.visible = scope == "personal"
@@ -228,7 +230,7 @@ func show_scope(bridge, scope: String) -> Dictionary:
 		control.visible = scope == "personal"
 	for control: Control in [%ReplaceScenario, %AddToLibrary, %RemoveScenario, %ScenarioUses, %FindScenarioUses]:
 		control.visible = unified_browser and scope == "scenario"
-	$InspectorInset/Selection/Rights.text = {"personal": "Your reusable original. Scenario copies stay unchanged when you edit this entry.", "stock": "Available in Realmz. Using this artwork adds a reference, not a copy.", "scenario": "Ships with this scenario. Library originals stay unchanged."}[scope]
+	$InspectorInset/Selection/Rights.text = {"personal": "Your reusable original. Scenario copies stay unchanged when you edit this entry.", "stock": "Available in Realmz. Using this artwork adds a reference, not a copy.", "scenario": "Select an asset to replace it, find its uses or add it to My Library."}[scope]
 	return await reload(bridge)
 
 
@@ -286,17 +288,15 @@ func _apply_page(result: Dictionary, previews: Dictionary, offset: int) -> Dicti
 	_rows.append_array(page)
 	for row: Dictionary in page:
 		var kind := str(row.get("kind", ""))
-		%Gallery.add_item(preload("res://src/media_card_presentation.gd").caption(row, _scope) if unified_browser else str(row.get("name", row.get("label", "Unnamed asset"))), TextPresentation.glyph(kind) if kind in ["text-resource", "text-style-resource"] else UNAVAILABLE)
+		%Gallery.add_item(preload("res://src/media_card_presentation.gd").caption(row, _scope) if unified_browser else str(row.get("name", row.get("label", "Unnamed asset"))), preload("res://src/media_card_presentation.gd").placeholder(kind))
 		if kind == "music": %Gallery.set_item_icon(%Gallery.item_count - 1, preload("res://src/music_note.svg")); %Gallery.set_item_icon_modulate(%Gallery.item_count - 1, preload("res://src/media_card_presentation.gd").color(row, self))
 		if unified_browser: %Gallery.set_item_custom_fg_color(%Gallery.item_count - 1, preload("res://src/media_card_presentation.gd").color(row, self))
 	var total := int(result.get("total", 0))
 	%Status.text = "%d of %d assets shown" % [_rows.size(), total] if total else "No matching assets."
 	if result.get("scenarioMusicSlots", false): %Status.text = "%d scenario music slots · %d assigned" % [total, int(result.assigned)]
 	if _page_start > 0: %Status.text = "Assets %d–%d of %d" % [_page_start + 1, _page_start + _rows.size(), total]
-	if not _paired_identity_filter.is_empty() and total > 0:
-		%Status.text = "Paired text · Enter a search to browse other assets."
-	if not bool(result.get("configured", true)):
-		%Status.text = "The stock library is not configured."
+	if not _paired_identity_filter.is_empty() and total > 0: %Status.text = "Paired text · Enter a search to browse other assets."
+	if not bool(result.get("configured", true)): %Status.text = "The stock library is not configured."
 	%More.hide()
 	%Paging.present(result)
 	for index in _rows.size():
@@ -397,6 +397,15 @@ func select_created_text(identity: String) -> void:
 	await refresh_selection(identity)
 
 
+# A window resize or gallery refit reloads the page with the same selection; the
+# author's Music audition continues unless that selection did not survive.
+func _refit_selection(identity: String) -> void:
+	_refit_identity = identity
+	await refresh_selection(identity)
+	_refit_identity = ""
+	if _selected < 0 or _selected >= _rows.size() or str(_rows[_selected].identity) != identity: _audition.stop()
+
+
 func refresh_selection(identity: String, borrowed: ProvidenceEditorOperation = null, recheck := false) -> Dictionary:
 	if _bridge == null: return {"ok": true}
 	_ensure_operations()
@@ -452,7 +461,7 @@ func set_icons_only(enabled: bool, reload_view := true) -> void:
 func _configure_kind_filter() -> void:
 	var selector: OptionButton = $BrowseInset/Browse/FilterInset/Filters/Kind
 	selector.clear()
-	var kinds := [["All types", "all"], ["Icons", "icon"], ["Monster artwork", "combat-icon"], ["Pictures", "picture"], ["Sounds", "sound"], ["Text & formatting", "all-text"], ["Text", "text-resource"], ["Text styles", "text-style-resource"], ["Land tiles", "special-land-tile"], ["Music", "music"]]
+	var kinds := [["All types", "all"], ["Icons", "icon"], ["Monster artwork", "combat-icon"], ["Portraits", "portrait"], ["Map tilesets", "tileset"], ["Pictures", "picture"], ["Sounds", "sound"], ["Text & formatting", "all-text"], ["Text", "text-resource"], ["Text styles", "text-style-resource"], ["Land tiles", "special-land-tile"], ["Music", "music"]]
 	if _icons_only:
 		kinds = [["Icons", "icon"]]
 	for entry in kinds:
@@ -481,7 +490,7 @@ func _zoom_preview(scale: int) -> void:
 
 
 func _stop_audio() -> void:
-	_audition.stop()
+	if _refit_identity.is_empty(): _audition.stop()
 	%MediaPreview.cancel()
 	%SoundPreview.stop(); %PlayPreview.text = "Play Sound"
 

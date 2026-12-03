@@ -15,8 +15,8 @@ const ROUTES := {
 }
 
 const REQUIRED_NODES := {
-	"scripts.action-points": ["StoryRouteTabs", "ActionPointRouteHeader", "ActionPointMasterDetail", "ActionPointCollection", "ActionPointActions", "ActionPointSourceEvidence"],
-	"scripts.macros": ["StoryRouteTabs", "ExtraActionPointRouteHeader", "ExtraActionPointMasterDetail", "ExtraActionPointCollection", "ExtraActionPointActions", "ExtraActionPointSourceEvidence"],
+	"scripts.action-points": ["ActionPointRouteHeader", "ActionPointMasterDetail", "ActionPointCollection", "ActionPointActions", "ActionPointSourceEvidence"],
+	"scripts.macros": ["ExtraActionPointRouteHeader", "ExtraActionPointMasterDetail", "ExtraActionPointCollection", "ExtraActionPointActions", "ExtraActionPointSourceEvidence"],
 	"scripts.global-macros": ["GlobalMacroRouteHeader", "GlobalMacroMasterDetail", "GlobalMacroAssignments", "GlobalMacroPicker", "PreviewSteps", "ApplyHooks", "GlobalMacroSourceEvidence"],
 	"scripts.quests": ["QuestHeader", "QuestSearch", "QuestCollection", "QuestIdentity", "Checks", "Changes", "QuestFlow", "ContextNotes", "ApplyLabel", "DisabledReason"],
 	"text.messages": ["StringEditorHeader", "TextAuthoringTabs", "OptionLabelsTab", "StringNavigator", "MessageSearch", "MessageCollection", "MessageEditor", "MessageText", "ByteStatus", "SoundContext", "MessageUsedBy", "NewString", "ApplyString", "ImportText", "OccurrenceSearch"],
@@ -66,8 +66,35 @@ func _run() -> void:
 				return
 		surface.queue_free()
 		await process_frame
-	print("PROVIDENCE_STORY_ROUTE_SCENES_OK routes=11 compactDocumentWidth=1490")
+	if not await _check_unapplied_destination(): return
+	print("PROVIDENCE_STORY_ROUTE_SCENES_OK routes=11 compactDocumentWidth=1490 unapplied-destination")
 	quit(0)
+
+
+# Leaving a draft names the destination by its route title, including the
+# Validate & Publish routes that live outside the domain catalog.
+func _check_unapplied_destination() -> bool:
+	var navigation = load("res://src/document_navigation.gd").new()
+	var tabs := TabContainer.new()
+	root.add_child(tabs)
+	var asked: Array[String] = []
+	navigation._tabs = tabs
+	var operation := ProvidenceEditorOperation.new()
+	navigation._operations = operation
+	navigation._registry = ProvidenceRouteCatalog
+	navigation._issues = {"guard": _PendingInput.new()}
+	navigation._has_draft = func(): return true
+	navigation._guard = func(_action: Callable, description: String): asked.append(description)
+	for identity in ["scripts.scenario-actions", "linter.issues"]: await navigation.select_route(identity)
+	tabs.free(); operation.free()
+	if asked != ["opening Scenario Actions", "opening Issues"]:
+		_fail("The unapplied-changes guard named %s" % str(asked))
+		return false
+	return true
+
+
+class _PendingInput:
+	func prepare_pending_input() -> void: pass
 
 
 func _fail(message: String) -> void:

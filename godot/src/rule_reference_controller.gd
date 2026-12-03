@@ -83,11 +83,11 @@ func preview(choice: Dictionary, generation: int) -> void:
 		await _view.get_tree().process_frame
 		if not _matches(context) or generation != _picker.generation: return
 	if context.field == "startingItem":
-		var response: Dictionary = await _operations.run_workflow(_read_bridge.call(), "Preview starting item", _item_preview.bind(str(choice.targetIdentity)))
+		var response: Dictionary = await _operations.run_workflow(_read_bridge.call(), "", _item_preview.bind(str(choice.targetIdentity)))
 		if _matches(context) and generation == _picker.generation and _picker.selected.get("targetIdentity") == choice.get("targetIdentity"):
 			_picker.show_item_preview(response)
 		return
-	var response: Dictionary = await _operations.run_workflow(_read_bridge.call(), "Preview Rule portrait", func(operation):
+	var response: Dictionary = await _operations.run_workflow(_read_bridge.call(), "", func(operation):
 		return await operation.request("rule-reference.preview", {"expectedRevision": context.projectRevision, "field": context.field, "value": int(choice.value)}))
 	if _matches(context): _picker.receive_spell_preview(response, generation, int(choice.value))
 
@@ -133,7 +133,7 @@ func _load_portrait(request_id: int, context: Dictionary) -> void:
 		await _view.get_tree().process_frame
 		if request_id != _presentation_generation or not _presentation_matches(context): return
 	if request_id != _presentation_generation or not _presentation_matches(context): return
-	var response: Dictionary = await _operations.run_workflow(_read_bridge.call(), "Read Rule portrait", func(operation):
+	var response: Dictionary = await _operations.run_workflow(_read_bridge.call(), "", func(operation):
 		return await operation.request("rule-reference.preview", {"expectedRevision": context.projectRevision, "field": context.field, "value": int(context.currentValue)}))
 	if request_id != _presentation_generation or not _presentation_matches(context): return
 	var decoded := preload("res://src/spell_presentation.gd").decode(response)

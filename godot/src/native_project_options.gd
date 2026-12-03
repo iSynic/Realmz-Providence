@@ -7,7 +7,7 @@ static func prepare(path: String, require_snapshot: bool, options: Dictionary) -
 		return {"ok": false, "error": "Selected directory does not contain project.providence.json: %s" % normalized}
 	var shared: bool = options.get("shared", false)
 	var arguments := PackedStringArray(["serve-native-project" if shared else "serve-project", normalized])
-	if shared: arguments.append_array(["--native-client-id", options.owner])
+	if shared: arguments.append_array(["--native-client-id", options.owner, "--native-history-id", options.history])
 	for entry in [["--application-library-root", options.application], ["--reference-catalog-root", options.reference]]:
 		if not str(entry[1]).is_empty(): arguments.append_array(entry)
 	var monster := preload("res://src/native_library_settings.gd").append_monster(arguments, options.settingsPath, options.monster)

@@ -1,0 +1,10 @@
+[gd_resource type="LabelSettings" load_steps=2 format=3]
+
+[sub_resource type="SystemFont" id="SectionFont"]
+font_names = PackedStringArray("Source Sans 3", "Segoe UI")
+font_weight = 600
+
+[resource]
+font = SubResource("SectionFont")
+font_size = 12
+font_color = Color(0.615686, 0.811765, 1, 1)

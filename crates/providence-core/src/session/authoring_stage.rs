@@ -30,6 +30,7 @@ impl EditorSession {
         &self,
         expected: Revision,
     ) -> Result<AuthoringStage, SessionError> {
+        self.require_writable()?;
         if expected != self.revision {
             return Err(SessionError::RevisionConflict {
                 expected,
@@ -38,6 +39,10 @@ impl EditorSession {
         }
         let mut session = Self::new(self.snapshot.clone());
         session.revision = self.revision;
+        // Staged steps check record bases against the live session's changes;
+        // the stage records none of its own, so later steps may revise a
+        // record an earlier step wrote.
+        session.entity_revisions = self.entity_revisions.clone();
         session.private_staging = true;
         session.staged_changes = Some(BTreeSet::new());
         Ok(AuthoringStage {
@@ -51,6 +56,7 @@ impl EditorSession {
         &mut self,
         stage: AuthoringStage,
     ) -> Result<ChangeProjection, SessionError> {
+        self.require_writable()?;
         if stage.base != self.revision || stage.owner != self.instance_id {
             return Err(SessionError::RevisionConflict {
                 expected: stage.base,

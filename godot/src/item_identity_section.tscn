@@ -30,7 +30,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Names/Body/NamesGrid/ItemUnidentifiedNameField"]
 layout_mode = 2
-text = "UNIDENTIFIED NAME"
+text = "Unidentified name"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ItemUnidentifiedName" type="LineEdit" parent="Names/Body/NamesGrid/ItemUnidentifiedNameField"]
@@ -41,9 +41,8 @@ metadata/field_name = "unidentifiedName"
 
 [node name="ItemUnidentifiedNameCount" type="Label" parent="Names/Body/NamesGrid/ItemUnidentifiedNameField"]
 layout_mode = 2
-text = "255-byte Classic limit"
+text = "Up to 255 characters"
 theme_type_variation = &"ItemContext"
-
 autowrap_mode = 2
 
 [node name="ItemIdentifiedNameField" type="VBoxContainer" parent="Names/Body/NamesGrid"]
@@ -52,7 +51,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Names/Body/NamesGrid/ItemIdentifiedNameField"]
 layout_mode = 2
-text = "IDENTIFIED NAME"
+text = "Identified name"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ItemIdentifiedName" type="LineEdit" parent="Names/Body/NamesGrid/ItemIdentifiedNameField"]
@@ -63,9 +62,8 @@ metadata/field_name = "name"
 
 [node name="ItemIdentifiedNameCount" type="Label" parent="Names/Body/NamesGrid/ItemIdentifiedNameField"]
 layout_mode = 2
-text = "255-byte Classic limit"
+text = "Up to 255 characters"
 theme_type_variation = &"ItemContext"
-
 autowrap_mode = 2
 
 [node name="ItemDescriptionField" type="VBoxContainer" parent="Names/Body"]
@@ -74,7 +72,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Names/Body/ItemDescriptionField"]
 layout_mode = 2
-text = "DESCRIPTION"
+text = "Description"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ItemDescription" type="TextEdit" parent="Names/Body/ItemDescriptionField"]
@@ -86,9 +84,8 @@ wrap_mode = 1
 
 [node name="ItemDescriptionCount" type="Label" parent="Names/Body/ItemDescriptionField"]
 layout_mode = 2
-text = "255-byte Classic limit"
+text = "Up to 255 characters"
 theme_type_variation = &"ItemContext"
-
 autowrap_mode = 2
 
 [node name="IdentityUse" type="PanelContainer" parent="."]
@@ -116,7 +113,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="IdentityUse/Body/UseGrid/IconIdField"]
 layout_mode = 2
-text = "ARTWORK"
+text = "Artwork"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="IdentityUse/Body/UseGrid/IconIdField"]
@@ -143,7 +140,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="IdentityUse/Body/UseGrid/ItemTypeField"]
 layout_mode = 2
-text = "EQUIPMENT / USE TYPE"
+text = "Equipment / use type"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="IdentityUse/Body/UseGrid/ItemTypeField"]
@@ -170,7 +167,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="IdentityUse/Body/UseGrid/CostField"]
 layout_mode = 2
-text = "COST"
+text = "Cost"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="IdentityUse/Body/UseGrid/CostField"]
@@ -192,7 +189,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="IdentityUse/Body/UseGrid/InitialChargesField"]
 layout_mode = 2
-text = "INITIAL CHARGES"
+text = "Initial charges"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="IdentityUse/Body/UseGrid/InitialChargesField"]
@@ -214,7 +211,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="IdentityUse/Body/UseGrid/SoundIdField"]
 layout_mode = 2
-text = "USE SOUND"
+text = "Use sound"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="IdentityUse/Body/UseGrid/SoundIdField"]
@@ -235,11 +232,16 @@ layout_mode = 2
 text = "Choose…"
 custom_minimum_size = Vector2(0, 32)
 
+[node name="PlaySound" type="Button" parent="IdentityUse/Body/UseGrid/SoundIdField/ValueRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 32)
+text = "▶"
+tooltip_text = "Play sound"
+
 [node name="TypeExplanation" type="Label" parent="IdentityUse/Body"]
 layout_mode = 2
-text = "Negative cost marks a unique item. Exact signed types are retained."
+text = "Negative cost marks a unique item."
 theme_type_variation = &"ItemContext"
-
 autowrap_mode = 2
 
 [node name="Curse" type="PanelContainer" parent="."]
@@ -254,7 +256,6 @@ theme_override_constants/separation = 8
 layout_mode = 2
 text = "Detectable as magical"
 metadata/field_name = "magical"
-
 custom_minimum_size = Vector2(240, 32)
 size_flags_vertical = 4
 
@@ -264,7 +265,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Curse/Body/CursedForm"]
 layout_mode = 2
-text = "CURSED FORM ITEM"
+text = "Cursed form item"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="CurseRow" type="HBoxContainer" parent="Curse/Body/CursedForm"]
@@ -280,10 +281,3 @@ placeholder_text = "None"
 layout_mode = 2
 text = "Choose…"
 custom_minimum_size = Vector2(0, 32)
-
-[node name="PlaySound" type="Button" parent="Curse/Body"]
-layout_mode = 2
-text = "▶ Play sound"
-custom_minimum_size = Vector2(0, 32)
-
-size_flags_vertical = 8

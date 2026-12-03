@@ -74,6 +74,7 @@ impl ResultPrograms<'_> {
                 } else {
                     instructions_projection(&program_id, &actions, self.extra_codes)?
                 },
+                enhanced_instructions: None,
             });
         }
         Ok(())

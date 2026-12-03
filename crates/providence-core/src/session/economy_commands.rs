@@ -54,6 +54,19 @@ impl EditorSession {
                 reason: error.to_string(),
             }
         })?;
+        reject_fresh_negative_amounts(
+            &self.snapshot.origin,
+            &[
+                ("Victory Points", treasure.experience),
+                ("Gold", treasure.gold),
+                ("Gems", treasure.gems),
+                ("Jewelry", treasure.jewelry),
+            ],
+        )
+        .map_err(|reason| SessionError::InvalidTreasure {
+            identity: treasure.identity.clone(),
+            reason,
+        })?;
         let existing = self
             .snapshot
             .treasures
@@ -184,6 +197,14 @@ impl EditorSession {
             identity: shop.identity.clone(),
             reason: error.to_string(),
         })?;
+        reject_fresh_negative_amounts(
+            &self.snapshot.origin,
+            &[("Price inflation", shop.inflation)],
+        )
+        .map_err(|reason| SessionError::InvalidShop {
+            identity: shop.identity.clone(),
+            reason,
+        })?;
         let existing = self
             .snapshot
             .shops
@@ -292,6 +313,21 @@ impl EditorSession {
 }
 
 const MAX_ECONOMY_NATIVE_ID: u32 = i16::MAX as u32;
+
+/// Fresh projects count rewards and prices up from zero. Imported Classic records keep the
+/// signed 16-bit range their native words carry, so editing one never rejects its source value.
+fn reject_fresh_negative_amounts(
+    origin: &ProjectOrigin,
+    amounts: &[(&str, i16)],
+) -> Result<(), String> {
+    if !matches!(origin, ProjectOrigin::Authored) {
+        return Ok(());
+    }
+    match amounts.iter().find(|(_, value)| *value < 0) {
+        Some((label, _)) => Err(format!("{label} can't be negative.")),
+        None => Ok(()),
+    }
+}
 
 fn economy_identity(prefix: &str, native_id: NativeRecordId) -> StableId {
     StableId(format!("{prefix}:{}", native_id.0))

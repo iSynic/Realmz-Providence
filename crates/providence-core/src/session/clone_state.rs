@@ -11,7 +11,10 @@ impl Clone for EditorSession {
             projections: self.projections.clone(),
             private_staging: self.private_staging,
             staged_changes: self.staged_changes.clone(),
+            read_only: self.read_only,
             instance_id: next_session_id(),
+            entity_revisions: self.entity_revisions.clone(),
+            command_base: self.command_base,
         }
     }
 }

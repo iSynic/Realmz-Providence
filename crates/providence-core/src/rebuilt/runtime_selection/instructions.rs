@@ -18,6 +18,7 @@ pub(super) fn collect(
             unavailable_extra_code(program, instruction, deferred_references);
             invalid_branch_operands(program, instruction, deferred_references);
             missing_text(snapshot, program, instruction, deferred_references);
+            missing_player_map(snapshot, program, instruction, deferred_references);
             invalid_result_context(program, instruction, deferred_references);
             invalid_item_buffer(program, instruction, deferred_references);
             unsupported_opcode(program, instruction, deferred_references);
@@ -105,6 +106,35 @@ fn missing_text(
             source: program.id.clone(),
             field: format!("instructions[{}].id", instruction.slot),
             target_kind: "TEXT".into(),
+            target_id: instruction.id.to_string(),
+            reason: "the retained authored instruction references an unavailable runtime target"
+                .into(),
+            disposition: RebuiltV3DeferredDisposition::Deferred,
+        });
+    }
+}
+
+/// Opcode 29 keeps its native operand; Castle's map table has 20 entries.
+fn missing_player_map(
+    snapshot: &ProjectSnapshot,
+    program: &RebuiltV3ScenarioProgram,
+    instruction: &RebuiltV3ClassicInstruction,
+    deferred: &mut BTreeSet<RebuiltV3DeferredReference>,
+) {
+    if instruction.opcode != 29 {
+        return;
+    }
+    let native_id = u32::from(instruction.id.unsigned_abs());
+    let available = native_id < 20
+        && snapshot.world.player_maps.iter().any(|record| {
+            record.native_id.0 == native_id
+                && crate::codecs::player_map_record_has_semantics(record)
+        });
+    if !available {
+        deferred.insert(RebuiltV3DeferredReference {
+            source: program.id.clone(),
+            field: format!("instructions[{}].id", instruction.slot),
+            target_kind: "player-map".into(),
             target_id: instruction.id.to_string(),
             reason: "the retained authored instruction references an unavailable runtime target"
                 .into(),

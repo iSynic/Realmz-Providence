@@ -78,7 +78,7 @@ func _check_accept_and_cancel() -> void:
 	assert((await _controller.apply_review()).ok)
 	assert(_applied == 1 and _view.get_node("%LayoutGrid").cells[19].identity == "land:1")
 	assert(_view.get_node("%LandMapPalette").get_selected_items()[0] == 1)
-	assert(_view.get_node("%SelectedLayoutCell").text == "ROW 2 · COLUMN 4")
+	assert(_view.get_node("%SelectedLayoutCell").text == "Row 2 · Column 4")
 	await _controller.set_cell(1, 3, "land:1")
 	assert(_review.get_node("%AcceptPlacement").disabled and not _view.has_unapplied_changes())
 	_review.close_requested.emit()

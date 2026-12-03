@@ -13,6 +13,7 @@ var _review: Window
 var _accept_draft: Callable
 var _intent: Dictionary = {}
 var _pending: Dictionary = {}
+var _placement: Dictionary = {}
 var _thumbnails := preload("res://src/layout_thumbnail_controller.gd").new()
 
 
@@ -46,7 +47,9 @@ func teardown() -> void:
 
 func reload(borrowed: ProvidenceEditorOperation = null) -> Dictionary:
 	if _bridge == null: return _stale()
-	return await _operations.run_workflow(_bridge, "Load Land Layout", _read.bind(_generation), borrowed)
+	var response := await _operations.run_workflow(_bridge, "Load Land Layout", _read.bind(_generation), borrowed)
+	if response.get("ok", false) and borrowed == null: status_changed.emit(_view.status_summary())
+	return response
 
 
 func _read(operation: ProvidenceEditorOperation, generation: int) -> Dictionary:
@@ -68,6 +71,7 @@ func set_cell(row: int, column: int, target: Variant) -> void:
 	_view.set_pending(true)
 	var response := await _operations.run_workflow(_bridge, "Review layout placement", _prepare.bind(params, _generation), null, true)
 	if _generation != _intent.get("generation", -1): return
+	if response.get("ok", false) and _review.visible: status_changed.emit("Reviewing placement…")
 	if not response.get("ok", false):
 		if response.get("outcomeUnknown", false): _pending = {"readOnly": true, "applied": false, "intent": _intent.duplicate(true)}
 		_show_failure(response)
@@ -78,6 +82,7 @@ func remove() -> void:
 	if _bridge == null or not _pending.is_empty(): return
 	await _thumbnails.pause()
 	_intent = {"generation": _generation, "method": "land-layout.remove", "params": {"expectedRevision": int(_context.call().revision)}}
+	_placement = {}
 	_view.set_pending(true)
 	await apply_review()
 
@@ -89,9 +94,11 @@ func apply_review() -> Dictionary:
 	var generation := _generation
 	_view.set_loading(true)
 	_review.set_loading(true)
+	var placement := _placement.duplicate(true)
 	var response := await _operations.run_workflow(_bridge, "Apply world layout", _mutate.bind(_intent.duplicate(true)), null, true)
 	if generation != _generation: return _stale()
 	if not response.get("ok", false): _show_failure(response, not _accept_draft.is_valid())
+	elif not response.get("viewRefreshPending", false): status_changed.emit(_applied_message(placement))
 	if _accept_draft.is_valid(): _accept_draft.call(response)
 	return response
 
@@ -117,14 +124,22 @@ func _mutate(operation: ProvidenceEditorOperation, intent: Dictionary) -> Dictio
 		return refreshed
 	_intent.clear()
 	_thumbnails.resume()
-	status_changed.emit("World layout applied · revision %d" % int(response.result.revision))
 	return response
+
+
+# Status names what changed, in the author's row and column numbers.
+func _applied_message(placement: Dictionary) -> String:
+	if placement.is_empty(): return "Cleared the world layout"
+	var cell := "Row %d · Column %d" % [int(placement.row) + 1, int(placement.column) + 1]
+	var target: Variant = placement.get("target")
+	return "Placed %s at %s" % [_review.occupant_label(target), cell] if target is Dictionary else "Cleared %s" % cell
 
 
 func _prepare(operation: ProvidenceEditorOperation, params: Dictionary, generation: int) -> Dictionary:
 	var response := await operation.request("land-layout.preview-cell", params)
 	if not response.get("ok", false): return response
 	if generation != _generation: return _stale()
+	_placement = (response.result.get("placement", {}) as Dictionary).duplicate(true)
 	_review.open_review(response.result, _view.get_node("%PlaceCurrentLand") if params.target != null else _view.get_node("%ClearLayoutCell"))
 	if not response.result.canApply:
 		_intent.clear()

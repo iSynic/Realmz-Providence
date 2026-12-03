@@ -3,6 +3,8 @@ extends Control
 signal marker_placed(cell: Vector2i)
 signal painting_stopped
 
+const MAX_ZOOM := 4.0
+
 var projection: Dictionary = {}
 var zoom := 1.0
 var placing := false
@@ -11,6 +13,8 @@ var _picture: Texture2D
 var _markers: Array = []
 var _overlays: Dictionary = {}
 var _dragging := false
+# Marker icons seen in any preview, by icon ID, so the marker row can show one before the next preview.
+var _icons: Dictionary = {}
 
 
 func clear() -> void:
@@ -32,13 +36,14 @@ func receive(response: Dictionary) -> String:
 		for row: Dictionary in projection.markers:
 			var texture: Texture2D = preload("res://src/item_artwork_lookup.gd").decode_texture({"ok": row.resource != null, "result": row.resource if row.resource != null else {}})
 			_markers.append({"slot": row.get("slot", -1), "marker": row.marker, "texture": texture, "reason": row.reason})
+			if texture != null: _icons[int(row.marker.iconId)] = {"texture": texture, "label": str(row.resource.get("choice", {}).get("label", ""))}
 	queue_redraw()
 	var missing := _markers.filter(func(row): return row.texture == null).size()
 	return "%d marker resource(s) unavailable; their exact IDs are retained." % missing if missing > 0 else ""
 
 
 func set_zoom(value: float) -> void:
-	zoom = clampf(value, 0.5, 3.0)
+	zoom = clampf(value, 0.5, MAX_ZOOM)
 	custom_minimum_size = Vector2.ONE * 320 * zoom
 	queue_redraw()
 
@@ -124,6 +129,10 @@ func _paint_at(position: Vector2) -> void:
 
 func cancel_pointer() -> void:
 	_dragging = false
+
+
+func marker_icon(icon_id: int) -> Dictionary:
+	return _icons.get(icon_id, {})
 
 
 func move_marker(slot: int, cell: Vector2i) -> void:

@@ -76,7 +76,7 @@ func _check_released_completion_owner() -> void:
 	var pending := preload("res://src/map_inspector_controller.gd").new()
 	pending.initialize(_view, _map, _operations, func(): return {"revision": 0}, func(): return [])
 	pending._queued = true
-	pending._operation_completed({"ok": true})
+	pending._busy_changed(false, "")
 	var observer: WeakRef = weakref(pending)
 	_map.refresh_selection = _controller.refresh_selection
 	pending = null
@@ -104,7 +104,7 @@ func _check_read_and_repair() -> void:
 	var canvas = _land.get_node("%LandMapCanvas")
 	canvas.zoom_in()
 	_land.select_cell(40, 40)
-	assert(_operations.busy and _view.get_node("%SelectedCoordinate").text == "CELL 40, 40")
+	assert(_operations.busy and _view.get_node("%SelectedCoordinate").text == "Cell 40, 40")
 	_view.set_tile_value(72)
 	var frames := _frames
 	await _settle()
@@ -137,7 +137,7 @@ func _check_borrowed_and_late_selection() -> void:
 	assert(_operations.busy)
 	_land.select_cell(41, 40)
 	await _settle()
-	assert(_view.get_node("%SelectedCoordinate").text == "CELL 41, 40")
+	assert(_view.get_node("%SelectedCoordinate").text == "Cell 41, 40")
 	assert(_view.get_node("%MapReferenceSource").text == "—")
 	_land.select_cell(40, 40)
 	_land.select_cell(41, 40)

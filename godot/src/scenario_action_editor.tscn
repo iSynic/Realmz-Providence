@@ -1,0 +1,566 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/scenario_action_editor.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenario_action_outline_tree.gd" id="3"]
+[ext_resource type="Script" path="res://src/scenario_action_drawer.gd" id="4"]
+[ext_resource type="Theme" path="res://src/story_text_theme.tres" id="5"]
+[ext_resource type="Theme" path="res://src/story_scripts_type.tres" id="6"]
+
+[node name="ScenarioActionEditor" type="VBoxContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("5")
+theme_override_constants/separation = 6
+script = ExtResource("1")
+
+[node name="WorkspaceSplit" type="HSplitContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+split_offset = 330
+
+[node name="MasterPanel" type="PanelContainer" parent="WorkspaceSplit"]
+theme = ExtResource("6")
+clip_contents = true
+custom_minimum_size = Vector2(240, 0)
+layout_mode = 2
+size_flags_vertical = 3
+metadata/max_width = 560.0
+
+[node name="Body" type="VBoxContainer" parent="WorkspaceSplit/MasterPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="StoryHeading" type="Label" parent="WorkspaceSplit/MasterPanel/Body"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"ItemHeading"
+text = "STORY SCRIPTS"
+
+[node name="ClassicLockedSidebar" type="PanelContainer" parent="WorkspaceSplit/MasterPanel/Body"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="Body" type="VBoxContainer" parent="WorkspaceSplit/MasterPanel/Body/ClassicLockedSidebar"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Badge" type="Label" parent="WorkspaceSplit/MasterPanel/Body/ClassicLockedSidebar/Body"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.827451, 0.478431, 1)
+theme_override_font_sizes/font_size = 11
+text = "● LOCKED IN CLASSIC MODE"
+
+[node name="Copy" type="Label" parent="WorkspaceSplit/MasterPanel/Body/ClassicLockedSidebar/Body"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
+theme_override_font_sizes/font_size = 12
+text = "Scenario Actions and Persistent Variables unlock when this project switches to Rebuilt Enhanced mode."
+autowrap_mode = 2
+
+[node name="ActionsHeader" type="HBoxContainer" parent="WorkspaceSplit/MasterPanel/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ActionsTitle" type="Label" parent="WorkspaceSplit/MasterPanel/Body/ActionsHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme = ExtResource("6")
+theme_type_variation = &"ScriptTitle"
+text = "Scenario Actions"
+
+[node name="NewActionButton" type="Button" parent="WorkspaceSplit/MasterPanel/Body/ActionsHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ New"
+
+
+[node name="ActionFilterInput" type="LineEdit" parent="WorkspaceSplit/MasterPanel/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Filter scenario actions..."
+
+[node name="ActionFilterRow" type="HFlowContainer" parent="WorkspaceSplit/MasterPanel/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+
+[node name="ActionList" type="ItemList" parent="WorkspaceSplit/MasterPanel/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/v_separation = 12
+
+[node name="VariablesHeader" type="HBoxContainer" parent="WorkspaceSplit/MasterPanel/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="VariablesToggle" type="Button" parent="WorkspaceSplit/MasterPanel/Body/VariablesHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Show or hide the Persistent Variables list."
+toggle_mode = true
+button_pressed = true
+flat = true
+text = "▾"
+
+[node name="VariablesTitle" type="Label" parent="WorkspaceSplit/MasterPanel/Body/VariablesHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme = ExtResource("6")
+theme_type_variation = &"ScriptSection"
+text = "PERSISTENT VARIABLES · 0"
+
+[node name="AddVariableButton" type="Button" parent="WorkspaceSplit/MasterPanel/Body/VariablesHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Var"
+
+[node name="VariableEditorRow" type="VBoxContainer" parent="WorkspaceSplit/MasterPanel/Body"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="VarInputRow" type="HBoxContainer" parent="WorkspaceSplit/MasterPanel/Body/VariableEditorRow"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="VarScopeOption" type="OptionButton" parent="WorkspaceSplit/MasterPanel/Body/VariableEditorRow/VarInputRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="VarNameInput" type="LineEdit" parent="WorkspaceSplit/MasterPanel/Body/VariableEditorRow/VarInputRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "flag_name"
+
+[node name="VarTypeRow" type="HBoxContainer" parent="WorkspaceSplit/MasterPanel/Body/VariableEditorRow"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="VarTypeOption" type="OptionButton" parent="WorkspaceSplit/MasterPanel/Body/VariableEditorRow/VarTypeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="VarDefaultInput" type="LineEdit" parent="WorkspaceSplit/MasterPanel/Body/VariableEditorRow/VarTypeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "false"
+
+[node name="SaveVarButton" type="Button" parent="WorkspaceSplit/MasterPanel/Body/VariableEditorRow/VarTypeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Save"
+
+[node name="VariablesScroll" type="ScrollContainer" parent="WorkspaceSplit/MasterPanel/Body"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+
+[node name="VariablesList" type="VBoxContainer" parent="WorkspaceSplit/MasterPanel/Body/VariablesScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+
+[node name="VariablesLegend" type="Label" parent="WorkspaceSplit/MasterPanel/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.517647, 0.603922, 0.690196, 1)
+theme_override_font_sizes/font_size = 11
+text = "World values last the whole adventure, Map values reset per map, Party values travel with the party."
+autowrap_mode = 3
+
+[node name="ContentSplit" type="HSplitContainer" parent="WorkspaceSplit"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+split_offset = 0
+
+[node name="MainContent" type="VBoxContainer" parent="WorkspaceSplit/ContentSplit"]
+clip_contents = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="TargetGuardPanel" type="CenterContainer" parent="WorkspaceSplit/ContentSplit/MainContent"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Card" type="PanelContainer" parent="WorkspaceSplit/ContentSplit/MainContent/TargetGuardPanel"]
+custom_minimum_size = Vector2(720, 0)
+layout_mode = 2
+
+[node name="Body" type="VBoxContainer" parent="WorkspaceSplit/ContentSplit/MainContent/TargetGuardPanel/Card"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="GuardBadge" type="Label" parent="WorkspaceSplit/ContentSplit/MainContent/TargetGuardPanel/Card/Body"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.827451, 0.478431, 1)
+theme_override_font_sizes/font_size = 11
+text = "● CLASSIC COMPATIBLE TARGET"
+
+[node name="GuardTitle" type="Label" parent="WorkspaceSplit/ContentSplit/MainContent/TargetGuardPanel/Card/Body"]
+layout_mode = 2
+theme_type_variation = &"ItemTitle"
+text = "Scenario Actions require Rebuilt Enhanced mode"
+
+[node name="GuardIntro" type="Label" parent="WorkspaceSplit/ContentSplit/MainContent/TargetGuardPanel/Card/Body"]
+layout_mode = 2
+text = "This scenario currently targets Classic Compatible mode so every Action Point, Extra Action Point, and Encounter fits within Classic Realmz's 8-step limits and exports cleanly to both Classic folders and .realmz2 packages (for Realmz Rebuilt)."
+autowrap_mode = 2
+
+[node name="CompareRow" type="HBoxContainer" parent="WorkspaceSplit/ContentSplit/MainContent/TargetGuardPanel/Card/Body"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ClassicCol" type="PanelContainer" parent="WorkspaceSplit/ContentSplit/MainContent/TargetGuardPanel/Card/Body/CompareRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Text" type="Label" parent="WorkspaceSplit/ContentSplit/MainContent/TargetGuardPanel/Card/Body/CompareRow/ClassicCol"]
+layout_mode = 2
+size_flags_vertical = 0
+text = "CLASSIC COMPATIBLE (CURRENT)\n• 8 Classic steps per AP, XAP, or Encounter result\n• Exports both Classic scenario folder and .realmz2\n• Scenario Actions & persistent variables disabled"
+autowrap_mode = 2
+
+[node name="EnhancedCol" type="PanelContainer" parent="WorkspaceSplit/ContentSplit/MainContent/TargetGuardPanel/Card/Body/CompareRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Text" type="Label" parent="WorkspaceSplit/ContentSplit/MainContent/TargetGuardPanel/Card/Body/CompareRow/EnhancedCol"]
+layout_mode = 2
+size_flags_vertical = 0
+text = "REBUILT ENHANCED\n• Visual Outline (no coding) & GDScript Code actions\n• Persistent world, map, and party variables\n• Up to 4,096 steps per trigger + Call Scenario Action\n• .realmz2 export ready · Classic folder export off"
+autowrap_mode = 2
+
+[node name="SafetyNote" type="Label" parent="WorkspaceSplit/ContentSplit/MainContent/TargetGuardPanel/Card/Body"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.654902, 0.952941, 0.764706, 1)
+text = "Safe & undoable switch: All existing Classic Action Points, Extra Action Points, maps, and source files stay untouched. Undo with Ctrl+Z or switch back via the Target button whenever no Scenario Actions or >8-step timelines remain."
+autowrap_mode = 2
+
+[node name="Actions" type="HBoxContainer" parent="WorkspaceSplit/ContentSplit/MainContent/TargetGuardPanel/Card/Body"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SwitchToEnhancedButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/TargetGuardPanel/Card/Body/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Switch Project to Rebuilt Enhanced"
+
+[node name="Spacer" type="Control" parent="WorkspaceSplit/ContentSplit/MainContent/TargetGuardPanel/Card/Body/Actions"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ReturnToActionPointsButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/TargetGuardPanel/Card/Body/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Return to Action Points"
+
+[node name="AuthoringWorkspace" type="VBoxContainer" parent="WorkspaceSplit/ContentSplit/MainContent"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="RecordHeader" type="PanelContainer" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace"]
+theme = ExtResource("6")
+layout_mode = 2
+
+[node name="Rows" type="VBoxContainer" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Row1" type="HBoxContainer" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ActionNameLabel" type="Label" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/Row1"]
+unique_name_in_owner = true
+layout_mode = 2
+theme = ExtResource("6")
+theme_type_variation = &"ScriptTitle"
+text = "No action selected"
+
+[node name="ActionDescriptionInput" type="LineEdit" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/Row1"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Readable label..."
+
+[node name="FormatButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/Row1"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Format"
+
+[node name="HeaderDuplicateButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/Row1"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Duplicate"
+
+[node name="DeleteActionButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/Row1"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Delete"
+
+[node name="ToggleDrawerButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/Row1"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+text = "▸ Drawer"
+
+[node name="Row2" type="HBoxContainer" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ModeOutlineButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/Row2"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Outline"
+
+[node name="ModeCodeButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/Row2"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "Code"
+
+[node name="ModeSplitButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/Row2"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+button_pressed = true
+text = "Split"
+
+[node name="ContextOption" type="OptionButton" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/Row2"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="VisibilityOption" type="OptionButton" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/Row2"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ParamsLabel" type="Label" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/Row2"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.615686, 0.811765, 1, 1)
+autowrap_mode = 3
+
+[node name="AddParamButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/Row2"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Param"
+tooltip_text = "Add a typed parameter without writing GDScript"
+
+[node name="StatusBadgeLabel" type="Label" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/Row2"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.654902, 0.952941, 0.764706, 1)
+text = "Ready"
+
+[node name="ParamEditorRow" type="HBoxContainer" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ParamNameInput" type="LineEdit" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/ParamEditorRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+placeholder_text = "parameter_name"
+
+[node name="ParamTypeOption" type="OptionButton" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/ParamEditorRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SaveParamButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/ParamEditorRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Add Parameter"
+
+[node name="CancelParamButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/RecordHeader/Rows/ParamEditorRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Cancel"
+
+[node name="EditorSplit" type="HSplitContainer" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="OutlinePane" type="VBoxContainer" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/EditorSplit"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.82
+theme_override_constants/separation = 6
+
+[node name="OutlineToolbar" type="HBoxContainer" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/EditorSplit/OutlinePane"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="OutlineHeading" type="Label" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/EditorSplit/OutlinePane/OutlineToolbar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"ItemHeading"
+text = "OUTLINE · 1:1"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="AddStepOption" type="OptionButton" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/EditorSplit/OutlinePane/OutlineToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="AddStepButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/EditorSplit/OutlinePane/OutlineToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Add Step"
+
+[node name="OutlineScroll" type="ScrollContainer" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/EditorSplit/OutlinePane"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="OutlineTree" type="VBoxContainer" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/EditorSplit/OutlinePane/OutlineScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+script = ExtResource("3")
+
+[node name="CodePane" type="VBoxContainer" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/EditorSplit"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.25
+theme_override_constants/separation = 4
+
+[node name="CodeToolbar" type="HBoxContainer" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/EditorSplit/CodePane"]
+layout_mode = 2
+
+[node name="CodeHeading" type="Label" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/EditorSplit/CodePane/CodeToolbar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"ItemHeading"
+text = "CODE VIEW · GDSCRIPT"
+
+[node name="CodeHint" type="Label" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/EditorSplit/CodePane/CodeToolbar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.517647, 0.603922, 0.690196, 1)
+theme_override_font_sizes/font_size = 10
+text = "Apply syncs Outline & checks references"
+
+[node name="CodeEditor" type="CodeEdit" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/EditorSplit/CodePane"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 12
+wrap_mode = 1
+gutters_draw_line_numbers = true
+indent_size = 4
+indent_use_spaces = true
+auto_brace_completion_enabled = true
+
+[node name="ProblemsStrip" type="PanelContainer" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace"]
+theme = ExtResource("6")
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="Row" type="HBoxContainer" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/ProblemsStrip"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ProblemsLabel" type="Label" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/ProblemsStrip/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "0 problems · Compiled"
+autowrap_mode = 2
+
+[node name="QuickFixButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/ProblemsStrip/Row"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Apply Quick Fix"
+
+[node name="DraftFooter" type="HBoxContainer" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace"]
+theme = ExtResource("6")
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DraftState" type="Label" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/DraftFooter"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "No unapplied changes"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="GoToIssue" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/DraftFooter"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+tooltip_text = "Show the first issue in the steps."
+text = "Go to first"
+
+[node name="RevertButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/DraftFooter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+disabled = true
+tooltip_text = "Return the name, settings and steps to the applied Scenario Action."
+text = "Revert"
+
+[node name="ApplyButton" type="Button" parent="WorkspaceSplit/ContentSplit/MainContent/AuthoringWorkspace/DraftFooter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+disabled = true
+text = "Apply Scenario Action"
+
+[node name="RightDrawer" type="PanelContainer" parent="WorkspaceSplit/ContentSplit"]
+theme = ExtResource("6")
+unique_name_in_owner = true
+layout_mode = 2
+metadata/max_width = 560.0
+size_flags_vertical = 3
+script = ExtResource("4")

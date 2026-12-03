@@ -132,3 +132,19 @@ fn music_slot_catalog_is_bounded_searchable_and_revision_bound() {
         0
     );
 }
+
+#[test]
+fn music_slots_carry_the_same_browse_facets_as_the_asset_list() {
+    let mut f = Fixture::new();
+    let source = f.temporary.path().join("harbor.mod");
+    fs::write(&source, module("Harbor")).unwrap();
+    let params = import(&f, &source, 2);
+    f.commit("media.import", params);
+    let slots = f.request("media.music-slots", json!({"expectedRevision":1}));
+    let assets = f.request("project-asset.list", json!({"includeChecks":false}));
+    assert_eq!(slots["result"]["kindCounts"]["music"], 1);
+    assert_eq!(
+        slots["result"]["kindCounts"],
+        assets["result"]["kindCounts"]
+    );
+}

@@ -40,7 +40,7 @@ impl Request {
     ) -> Result<Value, String> {
         match self {
             Self::Catalog => {
-                crate::item_catalog::dispatch(session, catalogs.stock_items, method, params)
+                crate::item_catalog::dispatch(session, store, catalogs.stock_items, method, params)
             }
             Self::References => crate::item_references::list(session, catalogs, &params),
             Self::Artwork => crate::item_references::artwork(session, catalogs, &params),

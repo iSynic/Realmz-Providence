@@ -19,10 +19,12 @@ use super::{
     canonical::canonical_json_bytes, compile_rebuilt_content, compile_rebuilt_v3_manifest,
     compile_rebuilt_v3_reachable_content, compile_rebuilt_v3_reachable_world_with_application,
     compile_rebuilt_v3_world, compile_rebuilt_v4_manifest, compile_rebuilt_v5_manifest,
-    compile_rebuilt_v6_manifest, compile_rebuilt_v7_manifest, imported_extra_code_tail,
-    imported_requires_rebuilt_v4, is_missing_imported_presentation_reference,
-    project_rebuilt_v3_asset_index, project_rebuilt_v3_reachable_media_with_application,
-    project_rebuilt_v3_runtime, project_rebuilt_v3_scenario,
+    compile_rebuilt_v6_manifest, compile_rebuilt_v7_manifest, compile_rebuilt_v8_manifest,
+    compile_rebuilt_v9_manifest, detect_phase3_usage, detect_phase3_usage_from_snapshot,
+    imported_extra_code_tail, imported_requires_rebuilt_v4,
+    is_missing_imported_presentation_reference, project_rebuilt_v3_asset_index,
+    project_rebuilt_v3_reachable_media_with_application, project_rebuilt_v3_runtime,
+    project_rebuilt_v3_scenario,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -297,7 +299,9 @@ fn assemble_rebuilt_v3_document_set(
     has_deferred_references: bool,
     contract: ExportContract,
 ) -> Result<RebuiltV3DocumentSetArtifact, RebuiltV3DocumentSetError> {
+    let phase3 = detect_phase3_usage(snapshot, &scenario);
     let schema_version = document_schema(snapshot, &mut world, contract)?;
+    let schema_version = package_schema(schema_version, phase3, &content);
     align_document_schema(
         schema_version,
         &mut content,
@@ -315,6 +319,8 @@ fn assemble_rebuilt_v3_document_set(
         &asset_index.assets,
         content_needs_battle_atlas(&content),
         has_deferred_references || scenario.extra_code_tail.is_some(),
+        scenario.has_safe_actions(),
+        phase3,
     );
     let inputs = document_file_inputs(
         &content,
@@ -323,13 +329,13 @@ fn assemble_rebuilt_v3_document_set(
         &asset_index_json,
         media_payloads,
     );
-    let manifest = match schema_version {
-        7 => compile_rebuilt_v7_manifest(snapshot, compiler_identity, &capabilities, &inputs),
-        6 => compile_rebuilt_v6_manifest(snapshot, compiler_identity, &capabilities, &inputs),
-        5 => compile_rebuilt_v5_manifest(snapshot, compiler_identity, &capabilities, &inputs),
-        4 => compile_rebuilt_v4_manifest(snapshot, compiler_identity, &capabilities, &inputs),
-        _ => compile_rebuilt_v3_manifest(snapshot, compiler_identity, &capabilities, &inputs),
-    }
+    let manifest = compile_schema_manifest(
+        schema_version,
+        snapshot,
+        compiler_identity,
+        &capabilities,
+        &inputs,
+    )
     .map_err(RebuiltV3DocumentSetError::Manifest)?;
 
     Ok(RebuiltV3DocumentSetArtifact {
@@ -339,6 +345,24 @@ fn assemble_rebuilt_v3_document_set(
         asset_index_json,
         manifest,
     })
+}
+
+fn compile_schema_manifest(
+    schema_version: u8,
+    snapshot: &ProjectSnapshot,
+    compiler_identity: &RebuiltV3CompilerIdentity,
+    capabilities: &[String],
+    inputs: &[RebuiltV3FileInput<'_>],
+) -> Result<RebuiltV3ManifestArtifact, RebuiltV3ManifestError> {
+    match schema_version {
+        9 => compile_rebuilt_v9_manifest(snapshot, compiler_identity, capabilities, inputs),
+        8 => compile_rebuilt_v8_manifest(snapshot, compiler_identity, capabilities, inputs),
+        7 => compile_rebuilt_v7_manifest(snapshot, compiler_identity, capabilities, inputs),
+        6 => compile_rebuilt_v6_manifest(snapshot, compiler_identity, capabilities, inputs),
+        5 => compile_rebuilt_v5_manifest(snapshot, compiler_identity, capabilities, inputs),
+        4 => compile_rebuilt_v4_manifest(snapshot, compiler_identity, capabilities, inputs),
+        _ => compile_rebuilt_v3_manifest(snapshot, compiler_identity, capabilities, inputs),
+    }
 }
 
 fn document_schema(
@@ -372,6 +396,38 @@ fn document_schema(
         map.classic_tile_values = Some(native.tiles.clone());
     }
     Ok(6)
+}
+
+/// Later schemas are supersets: Phase 3 data needs v8, and exact Monster sides need v9.
+fn package_schema(
+    document_schema: u8,
+    phase3: super::Phase3CapabilityUsage,
+    content: &RebuiltV3ContentArtifact,
+) -> u8 {
+    if content_carries_classic_sides(content) {
+        9
+    } else if phase3.requires_schema_v8() {
+        8
+    } else {
+        document_schema
+    }
+}
+
+/// Exact Monster sides travel only when some side is a rival hostile team (see
+/// `RebuiltV3MonsterDefinition::classic_traitor`); only schema v9 can carry them.
+fn content_carries_classic_sides(content: &RebuiltV3ContentArtifact) -> bool {
+    content
+        .document
+        .monsters
+        .iter()
+        .chain(
+            content
+                .document
+                .monster_sets
+                .iter()
+                .flat_map(|set| &set.monsters),
+        )
+        .any(|monster| monster.classic_traitor.is_some())
 }
 
 fn content_needs_battle_atlas(content: &RebuiltV3ContentArtifact) -> bool {
@@ -447,6 +503,18 @@ pub fn package_capabilities(snapshot: &ProjectSnapshot) -> Vec<String> {
                 .chain(&snapshot.standard_spells)
                 .any(|spell| spell.definition.queue_icon != 0),
         false,
+        !snapshot.scenario_actions.is_empty()
+            || !snapshot.state_definitions.is_empty()
+            || snapshot.enhanced_timelines.iter().any(|timeline| {
+                timeline.steps.len() > 8
+                    || timeline.steps.iter().any(|step| {
+                        matches!(
+                            step,
+                            crate::model::EnhancedTimelineStep::CallScenarioAction { .. }
+                        )
+                    })
+            }),
+        detect_phase3_usage_from_snapshot(snapshot),
     )
 }
 
@@ -454,6 +522,8 @@ fn package_capabilities_for_assets(
     assets: &[super::RebuiltV3AssetRecord],
     has_reachable_battles: bool,
     has_deferred_references: bool,
+    has_safe_actions: bool,
+    phase3: super::Phase3CapabilityUsage,
 ) -> Vec<String> {
     let mut capabilities = BTreeSet::from([
         "realmz.core.classic-rules-v1".to_string(),
@@ -471,6 +541,21 @@ fn package_capabilities_for_assets(
     }
     if has_deferred_references {
         capabilities.insert("realmz.scenario.deferred-references-v1".into());
+    }
+    if has_safe_actions {
+        capabilities.insert("realmz.scenario.safe-actions-v1".into());
+    }
+    if phase3.status_effects {
+        capabilities.insert("realmz.scenario.status-effects-v1".into());
+    }
+    if phase3.rule_hooks {
+        capabilities.insert("realmz.scenario.rule-hooks-v1".into());
+    }
+    if phase3.companions {
+        capabilities.insert("realmz.scenario.companions-v1".into());
+    }
+    if phase3.safe_exploration {
+        capabilities.insert("realmz.scenario.safe-exploration-v1".into());
     }
     capabilities.into_iter().collect()
 }

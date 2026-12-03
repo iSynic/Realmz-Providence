@@ -139,13 +139,16 @@ pub fn status(store: &ProjectStore, params: &Value) -> Result<Value, String> {
     serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
 pub(super) fn write(path: &Path, value: &Value) -> Result<(), String> {
-    let mut temporary =
-        tempfile::NamedTempFile::new_in(path.parent().ok_or("missing receipt directory")?)
-            .map_err(|e| e.to_string())?;
+    let mut temporary = tempfile::NamedTempFile::new_in(providence_storage::extended_length_path(
+        path.parent().ok_or("missing receipt directory")?,
+    ))
+    .map_err(|e| e.to_string())?;
     temporary
         .write_all(&serde_json::to_vec(value).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
     temporary.as_file().sync_all().map_err(|e| e.to_string())?;
-    temporary.persist(path).map_err(|e| e.to_string())?;
+    temporary
+        .persist(providence_storage::extended_length_path(path))
+        .map_err(|e| e.to_string())?;
     Ok(())
 }

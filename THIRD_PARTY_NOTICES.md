@@ -8,11 +8,6 @@ license and notice files are reproduced in full in
 `third-party/rust-licenses.txt`, and `third-party/rust-dependencies.json` lists
 each crate's license and source. Their original licenses remain in force.
 
-The official Rust MCP SDK (`rmcp` 3.5.1) is Apache-2.0 licensed. Its published
-crate omits the workspace license file; `support/mcp/sdk` retains that file from
-the crate's exact packaged VCS revision and records its source and checksum.
-Both packaging paths include it in the dependency notice inventory.
-
 ## Divinity Manual and Red Dragon artwork
 
 The bundled Divinity Manual chapter artwork preserves the manual HTML, CSS and

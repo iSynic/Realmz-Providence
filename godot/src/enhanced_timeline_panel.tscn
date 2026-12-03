@@ -1,0 +1,279 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/enhanced_timeline_panel.gd" id="1"]
+[ext_resource type="Theme" path="res://src/story_scripts_type.tres" id="2"]
+[ext_resource type="Script" path="res://src/width_cap_container.gd" id="3"]
+
+[sub_resource type="StyleBoxFlat" id="PanelStyle"]
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(0.0470588, 0.0823529, 0.109804, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.0784314, 0.721569, 0.65098, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="PreviewStyle"]
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(0.0392157, 0.0705882, 0.0980392, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.141176, 0.211765, 0.278431, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="StatusStyle"]
+content_margin_left = 9.0
+content_margin_top = 9.0
+content_margin_right = 9.0
+content_margin_bottom = 9.0
+bg_color = Color(0.0392157, 0.0705882, 0.0980392, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.141176, 0.211765, 0.278431, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[node name="EnhancedTimelinePanel" type="PanelContainer"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme = ExtResource("2")
+theme_override_styles/panel = SubResource("PanelStyle")
+script = ExtResource("1")
+
+[node name="Body" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="Header" type="HBoxContainer" parent="Body"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Body/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"ScriptSection"
+text = "STEPS · 0"
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="AddCallStepButton" type="Button" parent="Body/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Add a step that runs a Scenario Action, the Rebuilt Enhanced way to author story logic."
+text = "+ Call Scenario Action"
+
+[node name="AddClassicStepButton" type="Button" parent="Body/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Add a Classic Realmz code, such as Show message or Start battle."
+text = "+ Classic code"
+
+[node name="ApplyTimelineButton" type="Button" parent="Body/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Apply Steps"
+
+[node name="TimelineMenu" type="MenuButton" parent="Body/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "More timeline actions"
+text = "⋯"
+item_count = 1
+popup/item_0/text = "Convert to Classic steps…"
+popup/item_0/id = 0
+
+[node name="ConvertConfirmation" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Convert to Classic steps"
+ok_button_text = "Convert"
+dialog_text = "Remove this Enhanced timeline and use the Classic eight-step script instead? Scenario Action calls in the timeline are removed. Undo remains available."
+dialog_autowrap = true
+
+[node name="StepsSplit" type="HSplitContainer" parent="Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+split_offset = 360
+
+[node name="StepsColumn" type="VBoxContainer" parent="Body/StepsSplit"]
+custom_minimum_size = Vector2(260, 160)
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="OrderRow" type="HBoxContainer" parent="Body/StepsSplit/StepsColumn"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="MoveStepUp" type="Button" parent="Body/StepsSplit/StepsColumn/OrderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Move the selected step up"
+text = "Move up"
+
+[node name="MoveStepDown" type="Button" parent="Body/StepsSplit/StepsColumn/OrderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Move the selected step down"
+text = "Move down"
+
+[node name="OrderSpacer" type="Control" parent="Body/StepsSplit/StepsColumn/OrderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RemoveStep" type="Button" parent="Body/StepsSplit/StepsColumn/OrderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Remove"
+
+[node name="StepsScroll" type="ScrollContainer" parent="Body/StepsSplit/StepsColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="StepsCards" type="VBoxContainer" parent="Body/StepsSplit/StepsColumn/StepsScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+
+[node name="StepsTail" type="Control" parent="Body/StepsSplit/StepsColumn"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+
+[node name="InspectorScroll" type="ScrollContainer" parent="Body/StepsSplit"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Inspector" type="VBoxContainer" parent="Body/StepsSplit/InspectorScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="StepHeader" type="HBoxContainer" parent="Body/StepsSplit/InspectorScroll/Inspector"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StepKindLabel" type="Label" parent="Body/StepsSplit/InspectorScroll/Inspector/StepHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"ItemName"
+text = "Select a step"
+
+[node name="StepKindBadge" type="Label" parent="Body/StepsSplit/InspectorScroll/Inspector/StepHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "SCENARIO ACTION"
+
+[node name="HeaderSpacer" type="Control" parent="Body/StepsSplit/InspectorScroll/Inspector/StepHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="OpenScriptButton" type="Button" parent="Body/StepsSplit/InspectorScroll/Inspector/StepHeader"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Open script…"
+
+[node name="FormBox" type="VBoxContainer" parent="Body/StepsSplit/InspectorScroll/Inspector"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="ActionPickerRow" type="HBoxContainer" parent="Body/StepsSplit/InspectorScroll/Inspector/FormBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ActionLabel" type="Label" parent="Body/StepsSplit/InspectorScroll/Inspector/FormBox/ActionPickerRow"]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+text = "Scenario Action"
+
+[node name="ActionOption" type="OptionButton" parent="Body/StepsSplit/InspectorScroll/Inspector/FormBox/ActionPickerRow"]
+unique_name_in_owner = true
+layout_mode = 2
+clip_text = true
+
+[node name="ArgumentsBox" type="VBoxContainer" parent="Body/StepsSplit/InspectorScroll/Inspector/FormBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ClassicStepBox" type="VBoxContainer" parent="Body/StepsSplit/InspectorScroll/Inspector/FormBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PreviewWidth" type="Container" parent="Body/StepsSplit/InspectorScroll/Inspector"]
+layout_mode = 2
+script = ExtResource("3")
+
+[node name="PreviewCard" type="PanelContainer" parent="Body/StepsSplit/InspectorScroll/Inspector/PreviewWidth"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("PreviewStyle")
+
+[node name="PreviewBody" type="VBoxContainer" parent="Body/StepsSplit/InspectorScroll/Inspector/PreviewWidth/PreviewCard"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PreviewHeading" type="Label" parent="Body/StepsSplit/InspectorScroll/Inspector/PreviewWidth/PreviewCard/PreviewBody"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"ScriptSection"
+text = "WHAT IT DOES"
+
+[node name="ActionPreviewLabel" type="Label" parent="Body/StepsSplit/InspectorScroll/Inspector/PreviewWidth/PreviewCard/PreviewBody"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="StatusCard" type="PanelContainer" parent="Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("StatusStyle")
+
+[node name="StatusLabel" type="Label" parent="Body/StatusCard"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"ScriptQuiet"
+text = "No steps · add a Scenario Action call or a Classic step"
+autowrap_mode = 3

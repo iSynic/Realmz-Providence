@@ -300,6 +300,23 @@ const FEATURES: &[Feature] = &[
         "session_routes/overview",
         "Bounded native records and exact stable identities",
     ),
+    (
+        &[
+            "authoring-target",
+            "scenario-action",
+            "state-variable",
+            "enhanced-timeline",
+        ],
+        "rebuilt-enhanced-scripting",
+        "session_routes/safe_actions",
+        "Rebuilt Enhanced authoring target for mutations; Safe DSL typechecking, transitive yield-class safety, and exact stable content references",
+    ),
+    (
+        &["status-effect", "script-hooks"],
+        "rebuilt-phase3-domains",
+        "session_routes/status_effects",
+        "Rebuilt Enhanced authoring target for mutations; Phase 3 StatusEffect/Form definitions and Spell/Item/Monster hook bindings with static sync-yield enforcement",
+    ),
 ];
 
 fn feature(method: &str) -> (&'static str, &'static str, &'static str) {

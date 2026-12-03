@@ -3,7 +3,17 @@ extends MarginContainer
 var _scale := 4
 
 
+## Before a selection the Inspector offers no commands, only a hint; every
+## action reappears with the first presented asset.
+func show_empty() -> void:
+	%Name.text = "Choose an asset"
+	$Selection/SelectionBox/Labels/Label.text = "SELECTION"
+	%SelectionActions.hide()
+	$Selection/PreviewHost.hide()
+
+
 func present(row: Dictionary, preview: Dictionary, context: Dictionary) -> void:
+	%SelectionActions.show()
 	%Name.text = str(row.get("name", row.get("label", "")))
 	%Name.tooltip_text = %Name.text
 	var kind := str(row.get("kind", ""))

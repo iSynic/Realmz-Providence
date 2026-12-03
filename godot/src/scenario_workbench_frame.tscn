@@ -1,140 +1,63 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
-[ext_resource path="res://theme/player_scenario_theme.tres" type="Theme" id="1"]
+[ext_resource path="res://src/scenario_page_theme.tres" type="Theme" id="1"]
+
+[sub_resource type="StyleBoxEmpty" id="Plain"]
 
 [node name="ScenarioWorkbenchFrame" type="VBoxContainer"]
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme = ExtResource("1")
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
 [node name="Header" type="HBoxContainer" parent="."]
 layout_mode = 2
+theme_override_constants/separation = 12
 
+[node name="LeftGutter" type="Control" parent="Header"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 0)
 
 [node name="Title" type="Label" parent="Header"]
 layout_mode = 2
-text = "SCENARIO"
-theme_type_variation = &"ScenarioTitle"
-size_flags_horizontal = 3
+text = "Scenario"
+theme_type_variation = &"DocumentTitle"
 
-[node name="Subtitle" type="Label" parent="."]
-visible = false
+[node name="Subtitle" type="Label" parent="Header"]
 layout_mode = 2
+size_flags_horizontal = 3
 text = ""
-theme_type_variation = &"ItemContext"
+clip_text = true
+text_overrun_behavior = 3
+theme_type_variation = &"HelpText"
+
+[node name="RightGutter" type="Control" parent="Header"]
+layout_mode = 2
+custom_minimum_size = Vector2(12, 0)
 
 [node name="Body" type="HBoxContainer" parent="."]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 16
+theme_override_constants/separation = 0
 
-[node name="SectionsPanel" type="PanelContainer" parent="Body"]
+[node name="LeftGutter" type="Control" parent="Body"]
 layout_mode = 2
-custom_minimum_size = Vector2(240, 0)
-theme_type_variation = &"ScenarioPanel"
-
-[node name="Sections" type="VBoxContainer" parent="Body/SectionsPanel"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="FindLabel" type="Label" parent="Body/SectionsPanel/Sections"]
-layout_mode = 2
-text = "FIND"
-theme_type_variation = &"ScenarioField"
-
-[node name="SectionSearch" type="LineEdit" parent="Body/SectionsPanel/Sections"]
-layout_mode = 2
-placeholder_text = "Scenario sections"
-
-[node name="StartupTab" type="Button" parent="Body/SectionsPanel/Sections"]
-layout_mode = 2
-text = "Startup"
-custom_minimum_size = Vector2(0, 34)
-alignment = 0
-
-[node name="RestrictionsTab" type="Button" parent="Body/SectionsPanel/Sections"]
-layout_mode = 2
-text = "Restrictions"
-custom_minimum_size = Vector2(0, 34)
-alignment = 0
-
-[node name="ContactTab" type="Button" parent="Body/SectionsPanel/Sections"]
-layout_mode = 2
-text = "Contact"
-custom_minimum_size = Vector2(0, 34)
-alignment = 0
-
-[node name="SecurityTab" type="Button" parent="Body/SectionsPanel/Sections"]
-layout_mode = 2
-text = "Security"
-custom_minimum_size = Vector2(0, 34)
-alignment = 0
-
-[node name="Space" type="Control" parent="Body/SectionsPanel/Sections"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 22)
-
-[node name="RelatedLabel" type="Label" parent="Body/SectionsPanel/Sections"]
-layout_mode = 2
-text = "Related editors"
-theme_type_variation = &"ScenarioHeading"
-
-[node name="Assets" type="Button" parent="Body/SectionsPanel/Sections"]
-layout_mode = 2
-text = "Assets"
-custom_minimum_size = Vector2(0, 34)
-alignment = 0
-
-[node name="Spells" type="Button" parent="Body/SectionsPanel/Sections"]
-layout_mode = 2
-text = "Spells"
-custom_minimum_size = Vector2(0, 34)
-alignment = 0
-
-[node name="Races" type="Button" parent="Body/SectionsPanel/Sections"]
-layout_mode = 2
-text = "Races"
-custom_minimum_size = Vector2(0, 34)
-alignment = 0
-
-[node name="Castes" type="Button" parent="Body/SectionsPanel/Sections"]
-layout_mode = 2
-text = "Castes"
-custom_minimum_size = Vector2(0, 34)
-alignment = 0
-
-[node name="GlobalMacrosTab" type="Button" parent="Body/SectionsPanel/Sections"]
-layout_mode = 2
-text = "Global Macros"
-custom_minimum_size = Vector2(0, 34)
-alignment = 0
-
-[node name="SidebarHelp" type="Label" parent="Body/SectionsPanel/Sections"]
-visible = false
-layout_mode = 2
-text = ""
-autowrap_mode = 2
-theme_type_variation = &"ItemContext"
+custom_minimum_size = Vector2(12, 0)
 
 [node name="FormPanel" type="PanelContainer" parent="Body"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_type_variation = &"ScenarioPanel"
+theme_override_styles/panel = SubResource("Plain")
 
 [node name="Form" type="VBoxContainer" parent="Body/FormPanel"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 12
 
 [node name="SectionHeading" type="Label" parent="Body/FormPanel/Form"]
+visible = false
 layout_mode = 2
-text = "SCENARIO DRAFT"
-theme_type_variation = &"ScenarioHeading"
-
-[node name="DraftStatus" type="Label" parent="Body/FormPanel/Form"]
-layout_mode = 2
-autowrap_mode = 2
-text = "Loading…"
+text = ""
+theme_type_variation = &"SectionHeading"
 
 [node name="WorkbenchScroll" type="ScrollContainer" parent="Body/FormPanel/Form"]
 layout_mode = 2
@@ -144,23 +67,30 @@ horizontal_scroll_mode = 0
 [node name="Fields" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 16
+size_flags_vertical = 3
+theme_override_constants/separation = 12
 
 [node name="Footer" type="HBoxContainer" parent="Body/FormPanel/Form"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 
-[node name="ApplySection" type="Button" parent="Body/FormPanel/Form/Footer"]
+[node name="DraftStatus" type="Label" parent="Body/FormPanel/Form/Footer"]
 layout_mode = 2
-text = "Apply"
-custom_minimum_size = Vector2(160, 34)
-theme_type_variation = &"ScenarioPrimary"
-disabled = true
+size_flags_horizontal = 3
+text = "Loading…"
+autowrap_mode = 3
 
-[node name="DiscardSection" type="Button" parent="Body/FormPanel/Form/Footer"]
+[node name="GoToProblem" type="Button" parent="Body/FormPanel/Form/Footer"]
+visible = false
 layout_mode = 2
-text = "Discard"
-disabled = true
+text = "Go to first problem"
+theme_type_variation = &"LinkAction"
+
+[node name="FooterHelp" type="Label" parent="Body/FormPanel/Form/Footer"]
+visible = false
+layout_mode = 2
+text = ""
+theme_type_variation = &"HelpText"
 
 [node name="CopyDraft" type="Button" parent="Body/FormPanel/Form/Footer"]
 layout_mode = 2
@@ -172,8 +102,18 @@ layout_mode = 2
 text = "Resolve outcome"
 visible = false
 
-[node name="FooterHelp" type="Label" parent="Body/FormPanel/Form/Footer"]
-visible = false
+[node name="DiscardSection" type="Button" parent="Body/FormPanel/Form/Footer"]
 layout_mode = 2
-text = ""
-theme_type_variation = &"ItemContext"
+text = "Revert"
+disabled = true
+
+[node name="ApplySection" type="Button" parent="Body/FormPanel/Form/Footer"]
+layout_mode = 2
+text = "Apply"
+custom_minimum_size = Vector2(140, 30)
+theme_type_variation = &"ScenarioPrimary"
+disabled = true
+
+[node name="RightGutter" type="Control" parent="Body"]
+layout_mode = 2
+custom_minimum_size = Vector2(12, 0)

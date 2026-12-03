@@ -29,6 +29,7 @@ mod index;
 mod libraries;
 mod lifecycle;
 mod loading_integrity;
+mod long_paths;
 mod migration;
 mod project_open;
 mod reference_uses;

@@ -19,6 +19,7 @@ pub(super) fn list(session: &mut EditorSession, params: Value) -> Result<Value, 
         .ok_or_else(|| format!("map {map_identity} was not found"))?;
     let all_items = catalog_items(session, map);
     let counts = catalog_counts(&all_items);
+    let occupied = occupied_squares(session, map);
     let query = CatalogQuery::from_params(&params, 100);
     let activation_filter: providence_core::action_point_activation::ActivationFilter =
         serde_json::from_value(
@@ -48,10 +49,28 @@ pub(super) fn list(session: &mut EditorSession, params: Value) -> Result<Value, 
         "limit": query.limit,
         "total": total,
         "counts": counts,
+        "occupied": occupied,
         "filter": query.filter,
         "search": query.search,
         "truncated": offset.saturating_add(query.limit) < total,
     }))
+}
+
+/// Every placed point on the map, independent of filters and paging, so a new
+/// point's square can be checked against the whole map.
+fn occupied_squares(session: &EditorSession, map: &MapLevel) -> Vec<Value> {
+    session
+        .snapshot()
+        .world
+        .action_points
+        .iter()
+        .filter(|row| belongs_to_map(row, map))
+        .filter_map(|row| {
+            row.coordinate.map(|coordinate| {
+                json!({"x": coordinate.x, "y": coordinate.y, "recordIndex": row.record_index})
+            })
+        })
+        .collect()
 }
 
 type CatalogItem = (
@@ -70,8 +89,15 @@ fn catalog_items(session: &EditorSession, map: &MapLevel) -> Vec<CatalogItem> {
         .map(|row| {
             let current_map = belongs_to_map(row, map);
             let status = providence_core::action_point_activation::project(session.snapshot(), row);
+            let enhanced_steps = session
+                .snapshot()
+                .enhanced_timelines
+                .iter()
+                .find(|timeline| timeline.owner_id == row.identity)
+                .map(|timeline| timeline.steps.len());
             let item = catalog_row(
                 row,
+                enhanced_steps,
                 descriptor(session, &row.identity),
                 current_map,
                 &diagnostics,
@@ -118,8 +144,10 @@ fn action_point_matches(item: &Value, query: &CatalogQuery) -> bool {
             .contains(&query.search))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn catalog_row(
     row: &ActionPoint,
+    enhanced_steps: Option<usize>,
     descriptor: &str,
     current_map: bool,
     diagnostics: &[providence_core::validation::Diagnostic],
@@ -127,7 +155,12 @@ fn catalog_row(
     source_ids: &std::collections::BTreeSet<StableId>,
     status: &providence_core::action_point_activation::ActionPointActivation,
 ) -> Value {
-    let reusable = row.classic_door_id <= 0 && row.coordinate.is_none() && row.actions.is_empty();
+    // Matches the core rule (holds_authored_script): steps or a name hold the slot.
+    let reusable = row.classic_door_id <= 0
+        && row.coordinate.is_none()
+        && row.actions.is_empty()
+        && enhanced_steps.unwrap_or(0) == 0
+        && descriptor.trim().is_empty();
     let problems = diagnostics
         .iter()
         .filter(|diagnostic| diagnostic.entity.as_ref() == Some(&row.identity))
@@ -161,6 +194,7 @@ fn catalog_row(
         "active": row.coordinate.is_some() && row.chance_percent > 0,
         "reusable": reusable,
         "populatedActions": row.actions.len(),
+        "enhancedSteps": enhanced_steps,
         "usedBy": used_by,
         "problems": problems,
         "activation": status,

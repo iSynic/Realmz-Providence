@@ -1,11 +1,13 @@
 use super::super::{
-    placed_trigger_is_defined,
+    placed_trigger_is_defined_in,
     runtime_ids::{action_point_program_id, application_program_id},
 };
 use super::battle_ranges::classic_battle_values;
 use super::{
     ReachabilityBuilder, RebuiltV3ReachabilityRelation, RebuiltV3ReachabilityTarget, xap_program,
 };
+use crate::references::TargetKind;
+use crate::standard_record_callers::{StandardRecordCallers, copies_application_catalog};
 impl ReachabilityBuilder<'_> {
     pub(super) fn add_roots(&mut self) {
         self.add_placed_roots();
@@ -21,7 +23,7 @@ impl ReachabilityBuilder<'_> {
             .world
             .action_points
             .iter()
-            .filter(|trigger| placed_trigger_is_defined(trigger))
+            .filter(|trigger| placed_trigger_is_defined_in(self.snapshot, trigger))
         {
             self.reference(
                 trigger.identity.clone(),
@@ -110,21 +112,35 @@ impl ReachabilityBuilder<'_> {
     }
 
     fn add_item_roots(&mut self) {
-        let door_items = self
+        let door = |item: &&crate::model::ItemRuleDefinition| {
+            (item.item_type.unsigned_abs() == 23 || item.special[0] == -23) && item.special[4] >= 0
+        };
+        let standard_doors = self
             .snapshot
             .item_rules
             .iter()
             .map(|item| &item.definition)
+            .filter(door)
+            .collect::<Vec<_>>();
+        // A copied application door item addresses the stock scenario that defined it.
+        let references = (!standard_doors.is_empty()
+            && copies_application_catalog(self.snapshot, "Data ID"))
+        .then(|| crate::session::references_for(self.snapshot));
+        let callers = references.as_deref().map(StandardRecordCallers::new);
+        let door_items = standard_doors
+            .into_iter()
+            .filter(|item| {
+                callers.as_ref().is_none_or(|callers| {
+                    callers.names(&TargetKind::Item, &item.id, item.classic_id)
+                })
+            })
             .chain(
                 self.snapshot
                     .scenario_item_rules
                     .iter()
-                    .map(|item| &item.definition),
+                    .map(|item| &item.definition)
+                    .filter(door),
             )
-            .filter(|item| {
-                (item.item_type.unsigned_abs() == 23 || item.special[0] == -23)
-                    && item.special[4] >= 0
-            })
             .map(|item| (item.id.clone(), item.special[4]))
             .collect::<Vec<_>>();
         for (item, target) in door_items {

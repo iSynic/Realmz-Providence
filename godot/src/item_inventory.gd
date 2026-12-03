@@ -4,8 +4,9 @@ signal item_selected(index: int)
 signal visible_records_changed(rows: Array)
 
 const Row = preload("res://src/item_inventory_row.tscn")
-const ROW_HEIGHT := 56
-const ROW_PITCH := 62
+# Single-line 30 px rows, the family list pattern.
+const ROW_HEIGHT := 30
+const ROW_PITCH := 32
 var _records: Array = []
 var _rows: Array[Button] = []
 var _active: Dictionary = {}
@@ -33,13 +34,13 @@ func clear() -> void:
 func set_records(records: Array) -> void:
 	clear()
 	_records = records.duplicate(true)
-	custom_minimum_size.y = maxi(0, _records.size() * ROW_PITCH - 6)
+	custom_minimum_size.y = maxi(0, _records.size() * ROW_PITCH - (ROW_PITCH - ROW_HEIGHT))
 	_queue_window()
 
 
 func add_record(record: Dictionary) -> void:
 	_records.append(record.duplicate(true))
-	custom_minimum_size.y = _records.size() * ROW_PITCH - 6
+	custom_minimum_size.y = _records.size() * ROW_PITCH - (ROW_PITCH - ROW_HEIGHT)
 	_queue_window()
 
 
@@ -85,8 +86,12 @@ func _bind_row(row: Button, index: int) -> void:
 	var label := str(record.get("name", ""))
 	if label.is_empty(): label = str(record.get("unidentifiedName", ""))
 	if label.is_empty(): label = "Unnamed item"
-	var context := "%s · %d uses" % ["Scenario" if record.get("scope") == "scenario" else "Stock", int(record.get("usedBy", 0))]
-	if int(record.get("problems", 0)) > 0: context += " · %d problems" % int(record.problems)
+	# Single-line rows leave the name the room: Stock and zero uses go unsaid.
+	var facts: Array[String] = []
+	if record.get("scope") == "scenario": facts.append("Scenario")
+	if int(record.get("usedBy", 0)) > 0: facts.append("%d use%s" % [int(record.usedBy), "" if int(record.usedBy) == 1 else "s"])
+	if int(record.get("problems", 0)) > 0: facts.append("%d problem%s" % [int(record.problems), "" if int(record.problems) == 1 else "s"])
+	var context := " · ".join(facts)
 	row.set_meta("identity", str(record.get("identity", "")))
 	row.get_node("Margin/Body/Labels/Name").text = label
 	row.get_node("Margin/Body/Labels/Context").text = context
@@ -134,7 +139,7 @@ func get_selected_items() -> PackedInt32Array:
 
 
 func set_item_tooltip(index: int, label: String) -> void:
-	if _active.has(index): _active[index].tooltip_text = label + "\n" + _active[index].get_node("Margin/Body/Labels/Context").text
+	if _active.has(index): _active[index].tooltip_text = (label + "\n" + _active[index].get_node("Margin/Body/Labels/Context").text).strip_edges()
 
 
 func get_v_scroll_bar() -> VScrollBar: return get_parent().get_v_scroll_bar()

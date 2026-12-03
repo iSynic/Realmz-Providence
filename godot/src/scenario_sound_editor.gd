@@ -7,12 +7,10 @@ signal sound_update_requested(identity: String, label: String, resource_id: int)
 signal sound_remove_requested(identity: String)
 signal compile_requested
 signal selection_changed(sound: Dictionary)
-signal picture_route_requested
-signal icon_route_requested
-signal library_scope_requested(scope: String)
 
 const MIN_SOUND_ID := 200
 const MAX_SOUND_ID := 500
+const Frame = preload("res://src/scenario_media_frame.gd")
 
 var _sounds: Array = []
 var _revision := 0
@@ -44,6 +42,15 @@ var _import_id: SpinBox
 var _pending_path := ""
 var commit_handler: Callable
 var import_handler: Callable
+var _frame := Frame.new()
+
+
+func owns_apply_action() -> bool:
+	return true
+
+
+func configure_asset_links(item_opener: Callable, source_opener: Callable, replace: Callable, find_uses := Callable()) -> void:
+	_frame.configure_links(item_opener, source_opener, replace, find_uses)
 
 
 func selected_identity() -> String:
@@ -63,6 +70,7 @@ func accept_saved_metadata(metadata: Dictionary) -> void:
 	# Keep later typing while making Discard return to the acknowledged metadata.
 	for key in ["label", "resourceId"]:
 		if metadata.has(key): _selected_sound[key] = metadata[key]
+	_update_draft()
 
 
 func read_state() -> Dictionary:
@@ -122,7 +130,6 @@ func set_sounds(result: Dictionary, revision: int, preferred_identity: String = 
 	var previous := preferred_identity if not preferred_identity.is_empty() else _selected_identity
 	_sounds = (result.get("items", []) as Array).duplicate(true)
 	_revision = revision
-	_count.text = "%d SOUND RESOURCE%s" % [_sounds.size(), "" if _sounds.size() == 1 else "S"]
 	_render_list(previous)
 
 
@@ -135,11 +142,7 @@ func set_document(result: Dictionary) -> void:
 	_resource_id.min_value = minf(_resource_id.min_value, imported_id)
 	_resource_id.max_value = maxf(_resource_id.max_value, imported_id)
 	_resource_id.value = imported_id
-	_format.text = "%s Hz  ·  %d source channel%s  →  Classic mono 8-bit" % [
-		_format_number(int(_selected_sound.get("sampleRate", 0))),
-		int(_selected_sound.get("channels", 0)),
-		"" if int(_selected_sound.get("channels", 0)) == 1 else "s",
-	]
+	_format.text = "%s Hz · %s" % [_format_number(int(_selected_sound.get("sampleRate", 0))), "mono" if int(_selected_sound.get("channels", 0)) == 1 else "stereo, played as mono"]
 	_duration.text = _format_duration(int(_selected_sound.get("durationMs", 0)))
 	_source.text = "Source blob  %s" % _short_hash(str(result.get("sourceBlob", "")))
 	_payload.text = "%s bytes  ·  %s" % [
@@ -147,10 +150,12 @@ func set_document(result: Dictionary) -> void:
 		_short_hash(str(result.get("classicPayloadBlob", ""))),
 	]
 	_scope.text = "Scenario.rsrc  ·  snd %d" % int(_selected_sound.get("resourceId", 0))
-	_status.text = "Ready for Classic compile"
+	_status.text = "Ready for export"
 	_status.add_theme_color_override("font_color", Color("77d6a1"))
-	_apply.disabled = false
 	_remove.disabled = false
+	_frame.present_selection(true)
+	_frame.present_uses(result.get("useTargets", []), int(result.get("usedByTotal", 0)))
+	_update_draft()
 	selection_changed.emit(_selected_sound.duplicate(true))
 
 
@@ -172,7 +177,7 @@ func set_preview_stream(stream: AudioStreamWAV) -> void:
 
 func set_compile_available(available: bool, reason: String = "") -> void:
 	_compile.disabled = not available
-	_compile.tooltip_text = reason if not available else "Validate and compile Scenario.rsrc deterministically."
+	_compile.tooltip_text = reason if not available else "Check every scenario resource and build the scenario's resource file."
 
 
 func play_preview() -> bool:
@@ -196,6 +201,11 @@ func discard_draft() -> void:
 	if not _selected_sound.is_empty():
 		_name_field.text = str(_selected_sound.get("label", ""))
 		_resource_id.value = int(_selected_sound.get("resourceId", MIN_SOUND_ID))
+	_update_draft()
+
+
+func _update_draft() -> void:
+	_frame.present_draft(has_unapplied_changes())
 
 
 func commit_selected() -> void:
@@ -247,15 +257,14 @@ func _bind_surface() -> void:
 	_compile.pressed.connect(func(): compile_requested.emit())
 	_surface.get_node("%ImportSound").pressed.connect(_show_import_file_dialog)
 	_play.pressed.connect(_toggle_playback)
-	_connect_route_actions()
-
-
-func _connect_route_actions() -> void:
-	_surface.get_node("%ScenarioAssets").pressed.connect(func(): library_scope_requested.emit("scenario"))
-	_surface.get_node("%CustomLibrary").pressed.connect(func(): library_scope_requested.emit("personal"))
-	_surface.get_node("%ReferenceAssets").pressed.connect(func(): library_scope_requested.emit("stock"))
-	_surface.get_node("%PicturesRoute").pressed.connect(func(): picture_route_requested.emit())
-	_surface.get_node("%IconsRoute").pressed.connect(func(): icon_route_requested.emit())
+	_frame.bind(_surface, _surface.get_node("%ScenarioSoundFilters"), _surface.get_node("%SoundLibraryAndInspector"), _apply, {
+		"singular": "sound", "plural": "sounds", "record": "sound", "emptyTitle": "No scenario sounds yet",
+		"emptyBody": "Sounds play during scripts and encounters. Import a WAV to add one (numbers 200–500).",
+		"emptyAction": "Import sound…"}, selected_identity, _show_import_file_dialog)
+	_frame.filter_changed.connect(func(): _render_list(_selected_identity))
+	_surface.get_node("%Revert").pressed.connect(discard_draft)
+	_name_field.text_changed.connect(func(_text: String): _update_draft())
+	_resource_id.value_changed.connect(func(_value: float): _update_draft())
 
 
 func _build_import_dialogs() -> void:
@@ -288,20 +297,15 @@ func _render_list(preferred_identity: String) -> void:
 	for value in _sounds:
 		var sound := value as Dictionary
 		var haystack := "%s %s" % [str(sound.get("label", "")), str(sound.get("resourceId", ""))]
-		if not query.is_empty() and not haystack.to_lower().contains(query):
+		if not query.is_empty() and not haystack.to_lower().contains(query) or not _frame.matches(sound):
 			continue
-		var text := "snd %03d    %-52s    %8s    %s Hz  ·  %d ch" % [
-			int(sound.get("resourceId", 0)),
-			str(sound.get("label", "Untitled sound")),
-			_format_duration(int(sound.get("durationMs", 0))),
-			_format_number(int(sound.get("sampleRate", 0))),
-			int(sound.get("channels", 0)),
-		]
-		var index := _list.add_item(text)
+		var text := "%d · %s\n%s" % [int(sound.get("resourceId", 0)), str(sound.get("label", "Untitled sound")), _format_duration(int(sound.get("durationMs", 0)))]
+		var index := _list.add_item(text, preload("res://src/asset_sound.svg"))
 		_list.set_item_metadata(index, sound.duplicate(true))
-		_list.set_item_tooltip(index, "%s\nClassic output: mono 8-bit format-1 snd" % str(sound.get("label", "")))
+		_list.set_item_tooltip(index, "%s\nSound %d" % [str(sound.get("label", "")), int(sound.get("resourceId", 0))])
 		if str(sound.get("identity", "")) == preferred_identity:
 			selection = index
+	_frame.present_catalog(_sounds, _list.item_count)
 	if _list.item_count == 0:
 		_clear_selection()
 		return
@@ -384,11 +388,11 @@ func _clear_selection() -> void:
 	_payload.text = "—"
 	_source.text = "—"
 	_scope.text = "Scenario.rsrc"
-	_status.text = "No sound selected"
+	_status.text = "—"
 	_status.add_theme_color_override("font_color", Color("9eb1c2"))
-	_clear_preview("No sound selected")
-	_apply.disabled = true
+	_clear_preview("No preview")
 	_remove.disabled = true
+	_frame.present_selection(false)
 	present_selection()
 
 

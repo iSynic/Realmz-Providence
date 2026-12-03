@@ -3,12 +3,16 @@ use crate::rebuilt::project_rebuilt_v3_reachable_runtime;
 #[path = "tests/extra_code_tail.rs"]
 mod extra_code_tail;
 mod fixtures;
+#[path = "tests/monster_sides.rs"]
+mod monster_sides;
 #[path = "tests/native_tile_values.rs"]
 mod native_tile_values;
 #[path = "tests/option_captions.rs"]
 mod option_captions;
 #[path = "tests/rule_selection.rs"]
 mod rule_selection;
+#[path = "tests/safe_actions_roundtrip.rs"]
+mod safe_actions_roundtrip;
 use crate::model::{BlobId, LevelType, StableId};
 use fixtures::*;
 
@@ -179,14 +183,14 @@ fn document_set_is_deterministic_and_feeds_the_exact_manifest_inputs() {
 
 #[test]
 fn retained_battles_declare_the_application_battle_atlas_dependency() {
-    let capabilities = package_capabilities_for_assets(&[], true, false);
+    let capabilities = package_capabilities_for_assets(&[], true, false, false, Default::default());
     assert!(
         capabilities
             .iter()
             .any(|capability| capability == "realmz.presentation.battle-atlas-v1")
     );
     assert!(
-        package_capabilities_for_assets(&[], false, false)
+        package_capabilities_for_assets(&[], false, false, false, Default::default())
             .iter()
             .all(|capability| capability != "realmz.presentation.battle-atlas-v1")
     );
@@ -194,7 +198,7 @@ fn retained_battles_declare_the_application_battle_atlas_dependency() {
 
 #[test]
 fn deferred_legacy_references_declare_the_runtime_capability() {
-    let capabilities = package_capabilities_for_assets(&[], false, true);
+    let capabilities = package_capabilities_for_assets(&[], false, true, false, Default::default());
     assert!(
         capabilities
             .iter()

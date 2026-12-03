@@ -82,12 +82,15 @@ pub(super) fn write(path: &Path, record: &Record) -> Result<(), String> {
     let parent = path.parent().ok_or("Missing job directory")?;
     fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     let mut temporary =
-        tempfile::NamedTempFile::new_in(parent).map_err(|error| error.to_string())?;
+        tempfile::NamedTempFile::new_in(providence_storage::extended_length_path(parent))
+            .map_err(|error| error.to_string())?;
     temporary
         .write_all(&bytes)
         .and_then(|_| temporary.as_file().sync_all())
         .map_err(|error| error.to_string())?;
-    temporary.persist(path).map_err(|error| error.to_string())?;
+    temporary
+        .persist(providence_storage::extended_length_path(path))
+        .map_err(|error| error.to_string())?;
     #[cfg(unix)]
     fs::File::open(parent)
         .and_then(|directory| directory.sync_all())

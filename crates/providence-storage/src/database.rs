@@ -103,7 +103,9 @@ impl ProjectStore {
     pub(super) fn open_database(&self) -> Result<Connection, StoreError> {
         let directory = self.root.join(LOCAL_DIRECTORY);
         fs::create_dir_all(directory)?;
-        Ok(Connection::open(self.local_database_path())?)
+        Ok(Connection::open(crate::extended_length_path(
+            &self.local_database_path(),
+        ))?)
     }
 }
 

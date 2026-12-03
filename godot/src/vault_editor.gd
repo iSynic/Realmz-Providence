@@ -392,11 +392,7 @@ func _on_search(_text: String) -> void:
 
 
 func _wait_for_idle() -> bool:
-	while _operations.busy:
-		await _operations.completed
-		# Let the completing command publish its projection before a coalesced
-		# read acquires the next lease. Completion signals precede its return.
-		await get_tree().process_frame
+	await _operations.wait_until_idle()
 	return not _operations.requires_reopen
 
 

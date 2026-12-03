@@ -68,9 +68,13 @@ func render_catalog() -> void:
 	var items: Array = page.get("items", [])
 	var start := int(page.get("offset", 0))
 	var total := int(page.get("total", 0))
-	_status.text = "%d monsters · %d–%d shown" % [total, start + 1, start + items.size()] if not items.is_empty() else "No matching scenario monsters."
+	_status.text = "%d–%d of %d" % [start + 1, start + items.size(), total] if not items.is_empty() else ("No matching scenario monsters." if not str(_state.query).is_empty() else "")
 	_previous.disabled = start == 0
 	_next.disabled = start + items.size() >= total or items.is_empty()
+	$Header/Title.text = "MONSTERS (%d)" % total
+	# Paging and its range line appear only when the list spans pages.
+	$Paging.visible = not (_previous.disabled and _next.disabled)
+	_status.visible = $Paging.visible or items.is_empty()
 	for item: Dictionary in items:
 		var row := RowScene.instantiate() as Button
 		_rows.add_child(row)
@@ -80,7 +84,7 @@ func render_catalog() -> void:
 			row.set_meta("icon_id", int(item.iconId))
 		var name_label := row.get_node("Contents/Facts/Name") as Label
 		name_label.text = str(item.get("displayName", ""))
-		var facts := "ID %d, HD %d, armor %d, agility %d, icon %d" % [item.nativeId, item.get("hitDice", 0), item.get("armor", 0), item.get("agility", 0), item.get("iconId", 0)]
+		var facts := "#%d · HD %d · armor %d · agility %d" % [item.nativeId, item.get("hitDice", 0), item.get("armor", 0), item.get("agility", 0)]
 		(row.get_node("Contents/Facts/Summary") as Label).text = facts
 		var names: PackedStringArray = []
 		for available in item.get("availableSets", []):

@@ -2,6 +2,8 @@ extends ProvidenceScenarioSectionEditor
 
 const FIELDS := {"ContactTitle": "title", "ContactVersion": "version", "ContactDate": "date",
 	"ContactAuthor": "author", "ContactEmail": "email", "ContactWeb": "web", "ContactFee": "fee"}
+# Classic stores each contact field in a 255-byte string, one byte per character it can show.
+const LIMIT := 255
 
 
 func editing_nodes() -> Array:
@@ -9,6 +11,12 @@ func editing_nodes() -> Array:
 	for name in FIELDS: fields.append(text_field(name))
 	fields.append(text_editor("ContactDescription"))
 	return fields
+
+
+func text_limits() -> Dictionary:
+	var limits := {"ContactDescription": LIMIT}
+	for name in FIELDS: limits[name] = LIMIT
+	return limits
 
 
 func render_projection(result: Dictionary) -> void:

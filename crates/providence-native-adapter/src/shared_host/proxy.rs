@@ -4,9 +4,9 @@ use std::io;
 pub(super) fn run(project: &str, options: &[String], kind: &str) -> Result<(), String> {
     let (access, options) =
         providence_session_client::file_access::FileAccess::proxy_options(options, kind)?;
-    let (owner, options, binding) = native_options(&options, kind)?;
+    let (owner, history, options, binding) = native_options(&options, kind)?;
     let descriptor = endpoint::descriptor_path(Path::new(project))?;
-    let handshake = json!({"kind":kind, "owner":owner, "nativeControl":binding,"fileAccess":access,"build":providence_core::build_identity::current("providence-native-adapter"), "authority":providence_session_client::authority_identity(), "supportInputs":support::identities(&options)?});
+    let handshake = json!({"kind":kind, "owner":owner, "historyOwner":history, "nativeControl":binding,"fileAccess":access,"build":providence_core::build_identity::current("providence-native-adapter"), "authority":providence_session_client::authority_identity(), "supportInputs":support::identities(&options)?});
     let input = io::stdin();
     let output = io::stdout();
     let mut reader = input.lock();
@@ -173,11 +173,15 @@ fn attach(
     Err(format!("host-attach-failed: {last_error}"))
 }
 
+/// A native editor names each connection by `--native-client-id`, which a
+/// reopen replaces while the old connection is still open, and its history
+/// by `--native-history-id`, which lasts for the editor process.
 fn native_options(
     options: &[String],
     kind: &str,
-) -> Result<(String, Vec<String>, serde_json::Value), String> {
+) -> Result<(String, String, Vec<String>, serde_json::Value), String> {
     let mut owner = String::new();
+    let mut history = String::new();
     let mut filtered = Vec::new();
     let mut binding = json!({});
     let mut arguments = options.iter();
@@ -186,6 +190,11 @@ fn native_options(
             owner = arguments
                 .next()
                 .ok_or("--native-client-id requires a stable editor identity")?
+                .clone();
+        } else if kind == "native" && option == "--native-history-id" {
+            history = arguments
+                .next()
+                .ok_or("--native-history-id requires the editor's history identity")?
                 .clone();
         } else if kind == "native-control"
             && matches!(
@@ -212,5 +221,8 @@ fn native_options(
     if kind == "native" && (owner.is_empty() || owner.len() > 128) {
         return Err("native client identity must be 1 through 128 bytes".into());
     }
-    Ok((owner, filtered, binding))
+    if history.len() > 128 {
+        return Err("native history identity must be at most 128 bytes".into());
+    }
+    Ok((owner, history, filtered, binding))
 }

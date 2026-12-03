@@ -33,7 +33,9 @@ var _code_helper
 var _discovery
 var _offline_help
 var _connections
+var _record_sync: ProvidenceRecordSync
 var _display
+var _preferences: ProvidencePreferencesDialog
 var project_guard: Callable
 
 
@@ -122,6 +124,13 @@ func configure_collaboration(session, drafts, read_bridge: Callable, read_contex
 	_connections.initialize(session, drafts, read_bridge, read_context, _go_to_shared_draft)
 	_connections.bind_status(status_button)
 	_connections.status_changed.connect(status_changed.emit)
+	_record_sync = session.record_sync
+	_record_sync.changed.connect(refresh)
+
+
+## A draft whose record another client changed applies only after Reopen.
+func _record_stale() -> bool:
+	return _record_sync != null and _record_sync.current_is_stale()
 
 
 func _go_to_shared_draft(editor: Control) -> void:
@@ -176,11 +185,12 @@ func refresh() -> void:
 	var editor: Control = _tabs.get_current_tab_control()
 	_refresh_history()
 	if editor.has_method("can_apply_draft"):
-		_bar.commit_button.disabled = not editor.can_apply_draft() or _operations.busy or _operations.requires_reopen
+		_bar.commit_button.disabled = not editor.can_apply_draft() or _operations.busy or _operations.requires_reopen or _bar.viewing or _record_stale()
 	_menu.update_command_state({
 		"busy": _operations.busy, "sessionConnected": _session.connected, "recoveryRequired": _operations.requires_reopen,
-		"projectBacked": _read_bridge.call().is_project_backed(),
+		"projectBacked": _read_bridge.call().is_project_backed(), "viewing": _bar.viewing,
 		"canUndo": not _bar.undo_button.disabled, "canRedo": not _bar.redo_button.disabled,
+		"undoHint": _bar.undo_button.tooltip_text, "redoHint": _bar.redo_button.tooltip_text,
 		"documentTab": _tabs.current_tab, "selectedMap": _maps.document.identity,
 		"explorerVisible": _explorer.visible, "inspectorVisible": _inspector_visible(),
 		"centeredWorkspace": _layout.centered_workspace(),
@@ -215,6 +225,7 @@ func dispatch(command: StringName) -> void:
 func _workspace_command(command: StringName) -> void:
 	match command:
 		&"tools.mcp-connections": _connections.open()
+		&"edit.preferences": _open_preferences()
 		&"edit.cut", &"edit.copy", &"edit.paste", &"edit.delete": preload("res://src/text_edit_commands.gd").execute(command, _focused_control())
 		&"file.preview-rebuilt": await _preview.start()
 		&"edit.undo": await _request_history("undo")
@@ -248,6 +259,27 @@ func _open_diagnostic_surface(index: int) -> void:
 	await _navigation.select_route("linter.issues")
 	if not _issues.is_selected(): return
 	_dock.open_surface(index)
+
+
+func _open_preferences() -> void:
+	if _preferences == null:
+		_preferences = ProvidencePreferencesDialog.new()
+		add_child(_preferences)
+		_preferences.preferences_saved.connect(_on_preferences_saved)
+	var library_root := ""
+	if _read_bridge.is_valid():
+		var bridge = _read_bridge.call()
+		if bridge != null:
+			library_root = str(bridge.current_application_library_root())
+			if library_root.is_empty():
+				library_root = str(bridge.configured_application_library_root())
+	var resolution: Callable = _preview.describe_resolution if _preview != null else Callable()
+	_preferences.popup_preferences(resolution, library_root)
+
+
+func _on_preferences_saved() -> void:
+	refresh()
+	status_changed.emit("Saved Rebuilt Preview preferences.")
 
 
 func _focus_search() -> void:
@@ -303,8 +335,14 @@ func _refresh_history() -> void:
 	var state: Dictionary = _maps.smart_terrain.history_state() if local else {"canUndo":_can_undo,"canRedo":_can_redo}
 	_bar.undo_button.disabled = not state.canUndo or _operations.busy or _operations.requires_reopen
 	_bar.redo_button.disabled = not state.canRedo or _operations.busy or _operations.requires_reopen
-	_bar.undo_button.tooltip_text = "Undo Smart Terrain stroke" if local else "Undo document change"
-	_bar.redo_button.tooltip_text = "Redo Smart Terrain stroke" if local else "Redo document change"
+	_bar.undo_button.tooltip_text = "Undo Smart Terrain stroke" if local else history_hint("undo")
+	_bar.redo_button.tooltip_text = "Redo Smart Terrain stroke" if local else history_hint("redo")
+
+
+## Names the project step Undo or Redo would apply next.
+func history_hint(direction: String) -> String:
+	var step: Dictionary = _session.undo_step if direction == "undo" else _session.redo_step
+	return preload("res://src/history_step_text.gd").hint(direction, step, "%s document change" % direction.capitalize())
 
 
 func _request_history(direction: String) -> void:

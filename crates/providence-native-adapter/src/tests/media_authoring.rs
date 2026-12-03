@@ -1,3 +1,4 @@
+use crate::history_steps::confirmed;
 use crate::{catalogs::CatalogViews, transport::serve_io_with_libraries};
 use providence_core::{
     codecs::encode_runtime_rgba_png,
@@ -122,15 +123,9 @@ fn reviewed_import_rejects_changed_source_and_persists_exact_output_and_history(
     assert_eq!(reopened.snapshot().assets, f.session.snapshot().assets);
     let status = f.request("media.operation.status",json!({"domain":"project","operationId":"a".repeat(64),"expectedIntent":{"method":"media.import.commit","params":params}}));
     assert_eq!(status["result"]["outcome"], "committed");
-    assert_eq!(
-        f.request("history.undo", json!({"expectedRevision":1}))["ok"],
-        true
-    );
+    assert_eq!(f.request("history.undo", confirmed(1))["ok"], true);
     assert!(f.session.snapshot().assets.is_empty());
-    assert_eq!(
-        f.request("history.redo", json!({"expectedRevision":2}))["ok"],
-        true
-    );
+    assert_eq!(f.request("history.redo", confirmed(2))["ok"], true);
     assert_eq!(f.session.snapshot().assets.len(), 1);
 }
 
@@ -236,14 +231,8 @@ fn text_and_formatting_transfer_copy_and_rejection_are_atomic() {
     );
     assert_eq!(f.session.snapshot(), &before);
     assert_eq!(f.session.revision(), Revision(3));
-    assert_eq!(
-        f.request("history.undo", json!({"expectedRevision":3}))["ok"],
-        true
-    );
+    assert_eq!(f.request("history.undo", confirmed(3))["ok"], true);
     assert_eq!(f.session.snapshot().assets.len(), 2);
-    assert_eq!(
-        f.request("history.redo", json!({"expectedRevision":4}))["ok"],
-        true
-    );
+    assert_eq!(f.request("history.redo", confirmed(4))["ok"], true);
     assert_eq!(f.session.snapshot().assets.len(), 4);
 }

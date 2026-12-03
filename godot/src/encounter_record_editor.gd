@@ -1,7 +1,11 @@
 class_name ProvidenceEncounterRecordEditor
-extends HBoxContainer
+extends HSplitContainer
+## Shared authoring surface for Rogue and Timed Encounters: record sidebar,
+## document header, sections and a fixed Apply footer. While no record is open
+## the empty state replaces the document body.
 
 signal discovery_requested(direction: String)
+signal scenario_actions_requested
 
 signal selection_changed(encounter: Dictionary, references: Array)
 signal reference_open_requested(kind: String, native_id: int, identity: String, context: Dictionary)
@@ -44,6 +48,7 @@ var _source_field := ""
 var _failure_origin: Window
 var _failure_control: Control
 var comparison_pending := false
+var authoring_target := "classic-compatible"
 
 
 func _ready() -> void:
@@ -54,6 +59,8 @@ func _ready() -> void:
 	%NewEncounter.pressed.connect(func(): if create_handler.is_valid(): await create_handler.call(""))
 	%CopyEncounter.pressed.connect(func(): if create_handler.is_valid(): await create_handler.call(str(draft.get("identity", ""))))
 	%CopyFrom.pressed.connect(_open_copy)
+	%PreviousEncounter.pressed.connect(_step.bind(-1)); %NextEncounter.pressed.connect(_step.bind(1))
+	%GoToIssue.pressed.connect(func(): focus_problem(_footer_problem()))
 	%ApplyEncounter.pressed.connect(commit_selected)
 	%RevertEncounter.pressed.connect(discard_draft)
 	%CopySource.item_selected.connect(_load_copy)
@@ -83,6 +90,12 @@ func _ready() -> void:
 
 
 func route_identity() -> String: return "encounters." + kind
+func owns_apply_action() -> bool: return true
+func set_authoring_target(target: String) -> void:
+	authoring_target = target
+	%EmptyState.enhanced = is_enhanced()
+	_update_summary()
+func is_enhanced() -> bool: return authoring_target == "rebuilt-enhanced"
 func current_encounter() -> Dictionary: return baseline.duplicate(true)
 func current_applied_native_id() -> int: return int(baseline.get("nativeId", -1))
 func open_native_id(native_id: int) -> Dictionary:
@@ -187,6 +200,25 @@ func draft_error() -> Dictionary:
 	return {}
 
 
+## A draft error, else the stored references the project lacks. Those warn but
+## never block Apply: imported Classic scenarios ship with them.
+func _footer_problem() -> Dictionary:
+	var problem := draft_error()
+	if not problem.is_empty() or draft.is_empty(): return problem
+	var missing := find_children("*", "HBoxContainer", true, false).filter(func(node):
+		return node is ProvidenceEncounterReferenceField and node.is_visible_in_tree() and node.missing())
+	if missing.is_empty(): return {}
+	var first: ProvidenceEncounterReferenceField = missing[0]
+	return {"error": ProvidenceEncounterChrome.issue_count_text(missing.size(), first.missing_text() + " · choose another or clear it"), "control": first.get_node("Choose"), "warning": true}
+
+
+func _present_status() -> void:
+	var problem := _footer_problem()
+	%EncounterStatus.text = str(problem.get("error", ""))
+	%EncounterStatus.add_theme_color_override("font_color", Color("e7b964") if problem.get("warning", false) else Color("f09a82"))
+	%GoToIssue.visible = not problem.is_empty()
+
+
 func change(key: String, value: Variant) -> void:
 	if updating or draft.is_empty(): return
 	draft[key] = value
@@ -212,12 +244,15 @@ func bind_reference(field: ProvidenceEncounterReferenceField) -> void:
 func set_target(field_key: String, target: Dictionary) -> void:
 	targets[field_key] = target.duplicate(true)
 	updating = true; _present_form(); updating = false
+	_present_status()
 
 
 func show_failure(response: Dictionary) -> void:
 	focus_problem(failure_problem(response))
 	uncertain = bool(response.get("outcomeUnknown", false))
-	conflicting = str(response.get("error", "")).to_lower().contains("revision")
+	# A stale revision, or a record another change wrote after this draft's base.
+	var detail: Variant = response.get("errorDetail")
+	conflicting = str(response.get("error", "")).to_lower().contains("revision") or detail is Dictionary and str(detail.get("code", "")) == ProvidenceRecordSync.CODE
 	%FailureText.text = str(response.get("error", "The encounter could not be applied.")) + "\nYour draft is retained."
 	if uncertain: %FailureText.text += "\nThe command may have applied. Check Current reads the project session before any retry."
 	%CheckCurrent.visible = uncertain or conflicting
@@ -252,13 +287,49 @@ func _render_list() -> void:
 	%EncounterCollection.clear()
 	for item: Dictionary in summaries:
 		var label := str(item.get("label", ""))
-		if kind == "rogue": label = "%d · %d actions%s" % [int(item.nativeId), int(item.get("enabledActions", 0)), " · trapped" if item.get("trapSet", false) else ""]
-		else: label = "%d · day %d · %d%%" % [int(item.nativeId), int(item.get("day", 0)), int(item.get("percent", 0))]
+		if kind == "rogue": label = _rogue_row(item)
+		else: label = _timed_row(item)
 		%EncounterCollection.add_item(label)
+		%EncounterCollection.set_item_tooltip(%EncounterCollection.item_count - 1, label)
 		%EncounterCollection.set_item_metadata(%EncounterCollection.item_count - 1, str(item.identity))
 		if str(item.identity) == selected_identity(): %EncounterCollection.select(%EncounterCollection.item_count - 1)
-	%CollectionCount.text = "%d matches" % total if summaries.is_empty() else "%d matches · %d–%d" % [total, mini(offset + 1, total), mini(offset + summaries.size(), total)]
+	var noun := "encounter" if total == 1 else "encounters"
+	%CollectionCount.text = "%d %s" % [total, noun] if total <= summaries.size() else "%d %s · showing %d–%d" % [total, noun, mini(offset + 1, total), mini(offset + summaries.size(), total)]
+	if not %EncounterSearch.text.strip_edges().is_empty(): %CollectionCount.text = "%d matching" % total
+	%Pages.visible = total > 128
+	var listed: bool = total > 0 or not %EncounterSearch.text.strip_edges().is_empty()
+	%EncounterSearch.visible = listed; %EncounterCollection.visible = listed
 	%PreviousPage.disabled = offset == 0; %NextPage.disabled = offset + summaries.size() >= total
+	%EncounterCollection.ensure_current_is_visible.call_deferred()
+	_present_document_chrome()
+
+
+## "4 · Complex 3, 12 · trapped · returns Results 1, 4": callers lead, since action counts
+## alone leave most rows looking the same.
+func _rogue_row(item: Dictionary) -> String:
+	var callers: Array = item.get("callers", [])
+	var total := int(item.get("callerTotal", callers.size()))
+	var lead := "no caller" if callers.is_empty() else "Complex " + ", ".join(callers.slice(0, 3).map(func(id): return str(int(id))))
+	if total > mini(callers.size(), 3): lead += " +%d" % (total - mini(callers.size(), 3))
+	var returned: Array = item.get("returnedResults", [])
+	var results := "no results set" if returned.is_empty() else "returns Result%s %s" % ["" if returned.size() == 1 else "s", ", ".join(returned.map(func(value): return str(int(value))))]
+	return "%d · %s%s · %s" % [int(item.nativeId), lead, " · trapped" if item.get("trapSet", false) else "", results]
+
+
+## A row that would run Extra Action Point 0 with no chance is an unused
+## Classic placeholder, whatever its day, so it says so instead of listing
+## those zeros; its stored values are kept.
+func _timed_row(item: Dictionary) -> String:
+	var day := int(item.get("day", 0)); var percent := int(item.get("percent", 0)); var door := int(item.get("door", 0))
+	if percent <= 0 and door == 0: return "%d · unused" % int(item.nativeId)
+	return "%d · EAP %d · %s · %d%%" % [int(item.nativeId), door, "dormant" if day < 0 else "day %d" % day, percent]
+
+
+func _step(delta: int) -> void:
+	var selected: PackedInt32Array = %EncounterCollection.get_selected_items()
+	var target := (selected[0] if not selected.is_empty() else -1) + delta
+	if target < 0 or target >= %EncounterCollection.item_count: return
+	%EncounterCollection.select(target); %EncounterCollection.ensure_current_is_visible(); _selected(target)
 
 
 func _selected(index: int) -> void:
@@ -267,12 +338,19 @@ func _selected(index: int) -> void:
 
 func _update_state() -> void:
 	%EncounterIdentity.text = ("Rogue" if kind == "rogue" else "Timed") + " Encounter " + (str(int(draft.nativeId)) if not draft.is_empty() else "—")
-	%DraftState.text = "Select or create an encounter." if draft.is_empty() else ("Unapplied changes" if has_unapplied_changes() else "No unapplied changes")
+	%DraftState.text = "Select or create an encounter." if draft.is_empty() else ("● Unapplied changes" if has_unapplied_changes() else "No unapplied changes")
+	%DraftState.add_theme_color_override("font_color", Color("e7b964") if has_unapplied_changes() else Color("9eb6ce"))
+	_present_document_chrome()
 	_update_commands()
-	var problem := draft_error()
-	%EncounterStatus.text = str(problem.get("error", ""))
+	_present_status()
 	_update_summary()
 	selection_changed.emit(draft.duplicate(true), references.duplicate(true))
+
+
+func _present_document_chrome() -> void:
+	if not draft.is_empty(): %EmptyState.dismiss(); return
+	%EmptyState.present(total, %EncounterSearch.text, session_available)
+	%EncounterBadge.visible = false
 
 
 func _update_commands() -> void:
@@ -281,6 +359,8 @@ func _update_commands() -> void:
 	%RevertEncounter.disabled = operation_busy or draft.is_empty() or not has_unapplied_changes() or uncertain
 	%CopyEncounter.disabled = operation_busy or draft.is_empty() or uncertain
 	%CopyFrom.disabled = operation_busy or draft.is_empty() or uncertain
+	%PreviousEncounter.disabled = operation_busy or draft.is_empty(); %NextEncounter.disabled = operation_busy or draft.is_empty()
+	%GoToIssue.visible = not draft.is_empty() and not _footer_problem().is_empty()
 	%NewEncounter.disabled = operation_busy or not session_available or uncertain
 
 

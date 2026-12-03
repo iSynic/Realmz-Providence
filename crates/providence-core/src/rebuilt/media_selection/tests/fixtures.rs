@@ -17,8 +17,8 @@ pub(in super::super) fn scenario() -> RebuiltV3ScenarioDocument {
             temple: None,
         },
         programs: Vec::new(),
-        scenario_actions: [],
-        state_definitions: [],
+        scenario_actions: Vec::new(),
+        state_definitions: Vec::new(),
         migrations: [],
         extra_code_tail: None,
     }
@@ -170,6 +170,7 @@ pub(super) fn moon_blade() -> RebuiltV3ItemDefinition {
         special: [0; 5],
         weight_per_charge: 0,
         drop_on_empty: false,
+        script_hooks: None,
     }
 }
 
@@ -214,6 +215,7 @@ pub(super) fn player_map_context() -> (ProjectSnapshot, RebuiltV3ScenarioDocumen
                 gosub: false,
                 extra_code: None,
             }],
+            enhanced_instructions: None,
         });
     (snapshot, runtime_scenario)
 }

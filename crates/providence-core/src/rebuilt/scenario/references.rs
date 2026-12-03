@@ -75,7 +75,7 @@ impl ProgramReferences {
         programs: &[RebuiltV3ScenarioProgram],
     ) -> Result<(), RebuiltV3ScenarioError> {
         for program in programs {
-            for instruction in &program.instructions {
+            for instruction in program.active_classic_instructions() {
                 self.validate_instruction(program, instruction)?;
             }
         }

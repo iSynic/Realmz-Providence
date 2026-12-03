@@ -23,8 +23,13 @@ pub(super) fn action_point_identity(
     ))
 }
 
-pub(super) fn action_point_is_reusable(row: &ActionPoint) -> bool {
-    row.classic_door_id <= 0 && row.coordinate.is_none() && row.actions.is_empty()
+/// A slot is free only when its Classic fields are blank and no Rebuilt
+/// Enhanced timeline is authored for it, so a new point never inherits steps.
+pub(super) fn action_point_is_reusable(snapshot: &ProjectSnapshot, row: &ActionPoint) -> bool {
+    row.classic_door_id <= 0
+        && row.coordinate.is_none()
+        && row.actions.is_empty()
+        && !crate::session::script_owner_records::holds_authored_script(snapshot, &row.identity)
 }
 
 pub(super) fn reusable_action_point_slot(
@@ -38,7 +43,7 @@ pub(super) fn reusable_action_point_slot(
                 && row.level_index == level_index
                 && usize::from(row.record_index) == record_index
         });
-        (existing.is_none() || existing.is_some_and(action_point_is_reusable))
+        (existing.is_none() || existing.is_some_and(|row| action_point_is_reusable(snapshot, row)))
             .then_some(record_index as u8)
     })
 }

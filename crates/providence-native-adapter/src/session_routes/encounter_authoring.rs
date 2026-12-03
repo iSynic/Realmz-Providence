@@ -196,19 +196,20 @@ fn rogue_callers(session: &EditorSession, params: Value) -> Result<Value, String
         .iter()
         .find(|row| row.identity.0 == identity)
         .ok_or("Rogue encounter not found")?;
-    let items = session
-        .snapshot()
-        .complex_encounters
-        .iter()
-        .filter(|row| row.thief && i32::from(row.thief_success) == rogue.native_id.0 as i32)
-        .collect::<Vec<_>>();
+    let items = super::encounter_catalog::rogue_caller_rows(session.snapshot(), rogue.native_id.0);
     let offset = params.get("offset").and_then(Value::as_u64).unwrap_or(0) as usize;
     let total = items.len();
     let page = items
         .into_iter()
         .skip(offset)
         .take(128)
-        .map(|row| json!({"identity": row.identity, "nativeId": row.native_id}))
+        .map(|row| {
+            json!({
+                "identity": row.identity,
+                "nativeId": row.native_id,
+                "label": super::encounter_catalog::complex_label(row),
+            })
+        })
         .collect::<Vec<_>>();
     Ok(json!({"revision": session.revision(), "items": page, "offset": offset, "total": total}))
 }

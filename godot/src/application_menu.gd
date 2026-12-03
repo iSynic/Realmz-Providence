@@ -94,7 +94,8 @@ func update_command_state(context: Dictionary) -> void:
 	var document_tab := int(context.get("documentTab", -1))
 	var has_map := not str(context.get("selectedMap", "")).is_empty()
 	_set_enabled(&"file.import-scenario", session_connected and project_backed, "Open a portable project before importing a scenario.")
-	_set_enabled(&"file.save", session_connected, "No project session is open.")
+	var viewing := bool(context.get("viewing", false))
+	_set_enabled(&"file.save", session_connected and not viewing, "A viewed scenario is read-only. Import it into a project to edit and save." if viewing else "No project session is open.")
 	_set_enabled(&"file.save-as", session_connected and project_backed, "Save As requires an open portable project.")
 	_set_enabled(&"file.close-project", session_connected, "No project session is open.")
 	_set_enabled(&"file.compile-targets", session_connected and project_backed, "Compilation requires an open portable project.")
@@ -103,10 +104,11 @@ func update_command_state(context: Dictionary) -> void:
 		session_connected and project_backed and bool(context.get("previewTargetAvailable", false)) and bool(context.get("previewAvailable", false)) and not bool(context.get("hasUnappliedDraft", false)),
 		str(context.get("previewUnavailableReason", "Select an applied map cell, Action Point, Simple Encounter, or scrolling TEXT resource."))
 	)
-	_set_enabled(&"edit.undo", session_connected and bool(context.get("canUndo", false)), "Nothing is available to undo.")
-	_set_enabled(&"edit.redo", session_connected and bool(context.get("canRedo", false)), "Nothing is available to redo.")
+	_set_history_enabled(&"edit.undo", session_connected and bool(context.get("canUndo", false)), str(context.get("undoHint", "")), "Nothing is available to undo.")
+	_set_history_enabled(&"edit.redo", session_connected and bool(context.get("canRedo", false)), str(context.get("redoHint", "")), "Nothing is available to redo.")
 	_set_enabled(&"edit.duplicate", session_connected and project_backed and document_tab == 1 and has_map, "Duplicate is currently available only for the selected persistent map.")
 	_set_enabled(&"edit.find-document", document_tab in [0, 1, 33], "This document has no bounded search projection yet.")
+	_set_enabled(&"edit.preferences", true, "")
 	for command in [&"edit.cut", &"edit.copy", &"edit.paste", &"edit.delete"]:
 		_set_enabled(command, context.get("textCommands", {}).get(String(command), false), "Focus an editable text field or select text to use this command.")
 	_set_enabled(&"navigate.back", bool(context.get("canNavigateBack", false)), "No earlier authoring location is available.")
@@ -182,7 +184,7 @@ func _build_edit_menu() -> void:
 	popup.add_separator()
 	_add(popup, &"Edit", "Find in Document…", &"edit.find-document", CommandId.EDIT_FIND, KEY_F, true)
 	_add(popup, &"Edit", "Search Scenario…", &"edit.find-global", CommandId.EDIT_GLOBAL_SEARCH, KEY_F, true, true)
-	_add_disabled(popup, &"Edit", "Preferences…", &"edit.preferences", CommandId.EDIT_PREFERENCES)
+	_add(popup, &"Edit", "Preferences…", &"edit.preferences", CommandId.EDIT_PREFERENCES)
 
 
 func _build_view_menu() -> void:
@@ -321,6 +323,14 @@ func _set_enabled(command: StringName, enabled: bool, reason: String) -> void:
 	var index := popup.get_item_index(int(entry.id))
 	popup.set_item_disabled(index, not enabled)
 	popup.set_item_tooltip(index, "" if enabled else reason)
+
+## An available Undo or Redo names its next step instead of a reason.
+func _set_history_enabled(command: StringName, enabled: bool, hint: String, reason: String) -> void:
+	_set_enabled(command, enabled, reason)
+	var entry := _commands.get(command, {}) as Dictionary
+	if enabled and not entry.is_empty():
+		(entry.popup as PopupMenu).set_item_tooltip((entry.popup as PopupMenu).get_item_index(int(entry.id)), hint)
+
 
 func set_flow_available(available: bool) -> void:
 	_set_enabled(&"navigate.view-flow", available, "Select an applied record before opening View Flow.")

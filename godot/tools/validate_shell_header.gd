@@ -7,7 +7,12 @@ func _initialize() -> void: call_deferred("_run")
 
 func _run() -> void:
 	_output = OS.get_environment("PROVIDENCE_SHELL_CAPTURE_ROOT")
-	root.content_scale_size = DisplayServer.window_get_size()
+	# Godot consumes --resolution and a headless root shrinks to 64x64, so the size
+	# comes from the user argument `--size WxH` and is held with a minimum size.
+	# Input goes to the root viewport directly rather than through the OS window.
+	root.min_size = _requested_size()
+	root.size = root.min_size
+	root.content_scale_size = root.size
 	root.gui_embed_subwindows = true
 	_shell = load("res://src/editor_shell.tscn").instantiate()
 	root.add_child(_shell); await _shell.startup_completed
@@ -61,18 +66,27 @@ func _click(control: Control) -> void:
 		event.position = control.get_global_rect().get_center()
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.pressed = pressed
-		Input.parse_input_event(event)
+		root.push_input(event, true)
 		await process_frame
+
+func _requested_size() -> Vector2i:
+	var args := OS.get_cmdline_user_args()
+	var at := args.find("--size")
+	if at >= 0 and at + 1 < args.size():
+		var parts := args[at + 1].split("x")
+		if parts.size() == 2: return Vector2i(int(parts[0]), int(parts[1]))
+	var window := DisplayServer.window_get_size()
+	return window if window.x >= 1600 else Vector2i(1600, 900)
 
 func _route_locations() -> void:
 	var bar: ProvidenceCommandBar = _shell._command_bar
 	await _shell._assets.open_library("scenario")
 	await _settle()
-	assert(bar.command_title.text.strip_edges() == "MEDIA  /  ASSETS")
+	assert(bar.command_title.text.strip_edges() == "ASSETS  /  SCENARIO ASSETS")
 	assert(bar.command_title.tooltip_text == bar.command_title.text.strip_edges())
 	await _shell._navigation.open_first_map("land")
 	await _settle()
-	assert(bar.command_title.text.contains("WORLD"), bar.command_title.text)
+	assert(bar.command_title.text.contains("MAPS  /  LAND EDITOR"), bar.command_title.text)
 	assert(bar.command_title.tooltip_text == bar.command_title.text.strip_edges())
 	_shell._issues.request_show()
 	await _settle()
@@ -105,7 +119,7 @@ func _search_input() -> void:
 	event.ctrl_pressed = true
 	event.shift_pressed = true
 	event.pressed = true
-	Input.parse_input_event(event)
+	root.push_input(event, true)
 	await _settle()
 	assert(view.visible)
 	view.close_view()
@@ -127,7 +141,9 @@ func _draft_navigation() -> void:
 	label.text += " — draft retained"
 	label.text_changed.emit(label.text)
 	await _settle()
-	assert(quest.has_unapplied_changes() and not _shell._command_bar.commit_button.disabled)
+	# The Quests footer owns Apply, so the shell hides its own.
+	var apply := quest.find_child("ApplyLabel", true, false) as Button
+	assert(quest.has_unapplied_changes() and quest.can_apply_draft() and not _shell._command_bar.commit_button.visible)
 	await _capture("dirty-apply")
 	await _click(_shell._command_bar.search_button)
 	await _settle()
@@ -141,9 +157,15 @@ func _draft_navigation() -> void:
 	dialog.get_cancel_button().pressed.emit()
 	await _settle()
 	assert(quest.has_unapplied_changes() and label.text.ends_with("draft retained"))
-	await _click(_shell._command_bar.commit_button)
+	# At 1600x900 the Quest detail is taller than the document viewport; an author
+	# scrolls to its footer before pressing Apply.
+	var scroll := apply.get_parent()
+	while scroll != null and not scroll is ScrollContainer: scroll = scroll.get_parent()
+	if scroll != null: (scroll as ScrollContainer).ensure_control_visible(apply)
 	await _settle()
-	assert(not quest.has_unapplied_changes() and _shell._command_bar.commit_button.disabled)
+	await _click(apply)
+	await _settle()
+	assert(not quest.has_unapplied_changes() and not quest.can_apply_draft())
 	await _click(_shell._command_bar.undo_button)
 	await _settle()
 	assert(label.text == baseline)
@@ -179,7 +201,7 @@ func _states() -> void:
 	for pressed in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.position = point; event.button_index = MOUSE_BUTTON_LEFT; event.pressed = pressed
-		Input.parse_input_event(event)
+		root.push_input(event, true)
 		await process_frame
 	assert(popup.visible)
 	await _capture("menu-open")
@@ -238,7 +260,7 @@ func _key(code: Key) -> void:
 		event.keycode = code; event.pressed = pressed
 		var view: Window = _shell._commands._discovery._view
 		if view.visible: view.push_input(event)
-		else: Input.parse_input_event(event)
+		else: root.push_input(event, true)
 		await process_frame
 
 func _capture(state: String) -> void:

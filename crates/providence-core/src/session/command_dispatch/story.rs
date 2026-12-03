@@ -33,6 +33,58 @@ impl EditorSession {
             }
             EditorCommand::UpsertQuestLabel { label } => self.upsert_quest_label(label)?,
             EditorCommand::DeleteQuestLabel { id } => self.delete_quest_label(id)?,
+            EditorCommand::SetAuthoringTarget { target } => self.set_authoring_target(target)?,
+            command => return self.dispatch_enhanced_authoring(command),
+        };
+        Ok(changed)
+    }
+
+    /// Rebuilt Enhanced authoring: Scenario Actions, state, timelines, status
+    /// effects and record hooks.
+    fn dispatch_enhanced_authoring(
+        &mut self,
+        command: EditorCommand,
+    ) -> Result<Vec<StableId>, SessionError> {
+        let changed = match command {
+            EditorCommand::UpsertScenarioAction { action, create } => {
+                self.upsert_scenario_action(*action, create)?
+            }
+            EditorCommand::DeleteScenarioAction { id } => self.delete_scenario_action(id)?,
+            EditorCommand::UpsertStateVariable { variable } => {
+                self.upsert_state_variable(variable)?
+            }
+            EditorCommand::DeleteStateVariable { scope, name } => {
+                self.delete_state_variable(scope, name)?
+            }
+            EditorCommand::UpsertEnhancedTimeline { timeline } => {
+                self.upsert_enhanced_timeline(*timeline)?
+            }
+            EditorCommand::ClearEnhancedTimeline { owner_id } => {
+                self.clear_enhanced_timeline(owner_id)?
+            }
+            EditorCommand::ApplyEncounterDraftCopyingResults {
+                record,
+                copy_results_from,
+                timeline,
+            } => self.apply_encounter_draft_copying_results(
+                *record,
+                &copy_results_from,
+                timeline.map(|timeline| *timeline),
+            )?,
+            EditorCommand::ApplyRecordWithEnhancedTimeline { record, timeline } => {
+                self.apply_record_with_enhanced_timeline(*record, *timeline)?
+            }
+            EditorCommand::UpsertStatusEffect {
+                effect,
+                create,
+                new_actions,
+            } => self.upsert_status_effect(*effect, create, new_actions)?,
+            EditorCommand::DeleteStatusEffect { id } => self.delete_status_effect(id)?,
+            EditorCommand::SetRecordScriptHooks {
+                owner_kind,
+                owner_id,
+                hooks,
+            } => self.set_record_script_hooks(owner_kind, owner_id, hooks)?,
             command => return self.dispatch_scenario(command),
         };
         Ok(changed)
@@ -195,7 +247,10 @@ impl EditorSession {
             }
             EditorCommand::CreateSimpleEncounter => self.create_simple_encounter(None)?,
             EditorCommand::CopySimpleEncounter { source } => {
-                self.create_simple_encounter(Some(source))?
+                let mut changed = self.create_simple_encounter(Some(source.clone()))?;
+                let copy = changed[0].clone();
+                changed.extend(self.copy_result_timelines(&source, &copy));
+                changed
             }
             EditorCommand::ImportClassicComplexEncounterSlice {
                 annex_blob,
@@ -214,7 +269,10 @@ impl EditorSession {
             }
             EditorCommand::CreateComplexEncounter => self.create_complex_encounter(None)?,
             EditorCommand::CopyComplexEncounter { source } => {
-                self.create_complex_encounter(Some(source))?
+                let mut changed = self.create_complex_encounter(Some(source.clone()))?;
+                let copy = changed[0].clone();
+                changed.extend(self.copy_result_timelines(&source, &copy));
+                changed
             }
             EditorCommand::RetargetComplexEncounterReference {
                 source,

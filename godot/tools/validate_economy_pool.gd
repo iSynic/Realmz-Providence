@@ -63,9 +63,9 @@ func _run() -> void:
 
 func settle() -> void:
 	for _frame in 12: await process_frame
-	while operations.busy: await operations.completed
+	await operations.wait_until_idle()
 	for _frame in 6: await process_frame
-	while operations.busy: await operations.completed
+	await operations.wait_until_idle()
 
 
 func profile_refresh() -> void:

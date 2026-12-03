@@ -271,6 +271,11 @@ pub(super) const READS: &[(&str, &str, &str)] = &[
         "identity",
     ),
     (
+        "record.changes-since",
+        "List records changed after a revision, at most 128. complete=false means the session cannot tell, so treat every record read before it as changed.",
+        "sinceRevision:integer",
+    ),
+    (
         "discovery.search",
         "Search scenario, stock or documentation catalogs.",
         "query? kind? scope? offset:integer? limit:integer?",

@@ -6,6 +6,11 @@ signal visible_items_changed
 
 const TileScene = preload("res://src/battle_palette_tile.tscn")
 const Presentation = preload("res://src/battle_monster_presentation.gd")
+# The brush details and actions sit above the gallery, which is last and takes the rest of
+# the column. It asks for at most one tile row, so window size never feeds back into it.
+const MIN_GALLERY_HEIGHT := 112.0
+const TILE_WIDTH := 96.0
+const TILE_GAP := 6.0
 var _rows: Array = []
 var _cards: Array[Button] = []
 var _selected := -1
@@ -28,8 +33,14 @@ func _ready() -> void:
 func _layout_tiles() -> void:
 	if not is_node_ready(): return
 	var available: float = %TileScroll.size.x - get_v_scroll_bar().size.x
-	%Tiles.columns = maxi(1, floori((available + 6.0) / 70.0))
+	%Tiles.columns = maxi(1, floori((available + TILE_GAP) / (TILE_WIDTH + TILE_GAP)))
+	_fit_height.call_deferred()
 	visible_items_changed.emit()
+
+
+func _fit_height() -> void:
+	if not is_instance_valid(%Tiles): return
+	%TileScroll.custom_minimum_size.y = minf(%Tiles.get_combined_minimum_size().y, MIN_GALLERY_HEIGHT)
 
 
 func clear() -> void:
@@ -51,12 +62,15 @@ func render_page(rows: Array, current_id: int, set_name: String) -> void:
 	for index in _rows.size():
 		var card: Button = TileScene.instantiate()
 		%Tiles.add_child(card); _cards.append(card)
-		card.get_node("Identity").text = str(int(_rows[index].nativeId))
+		# Tiles carry the monster's name; its number stays in the tooltip.
+		card.get_node("Identity").text = str(_rows[index].get("label", int(_rows[index].nativeId)))
 		card.pressed.connect(_choose.bind(index, _generation))
 		card.gui_input.connect(_tile_input.bind(index, _generation))
 		_update_card(index)
 		if int(_rows[index].nativeId) == current_id: select(index)
 	get_v_scroll_bar().set_deferred("value", scroll)
+	_render_selection()
+	_fit_height.call_deferred()
 
 
 func receive_art(icon_id: int, texture: Texture2D, reason := "") -> void:
@@ -113,10 +127,13 @@ func _render_selection() -> void:
 	%SelectionName.visible = not _rows.is_empty()
 	%SelectionDetails.visible = not _rows.is_empty()
 	%SelectionName.text = "No brush selected."
-	%SelectionDetails.text = "Hover for details · Arrows browse\nEnter or double-click opens Monster"
+	%SelectionName.tooltip_text = ""
+	%SelectionDetails.text = "Arrows browse · double-click opens the monster"
 	if _selected < 0 or _selected >= _rows.size(): return
 	var row: Dictionary = _rows[_selected]
+	# One line that ends in an ellipsis, so a long name never pushes the gallery down.
 	%SelectionName.text = "%s · Monster %d · %s" % [row.label, int(row.nativeId), _set_name]
+	%SelectionName.tooltip_text = %SelectionName.text
 	%SelectionDetails.text = Presentation.details(row)
 	var reason := str(_cards[_selected].get_meta("artReason", ""))
 	if not reason.is_empty(): %SelectionDetails.text += "\n" + reason

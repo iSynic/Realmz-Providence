@@ -36,6 +36,22 @@ fn classic_option_label_import_open_update_compile_and_reopen_is_bounded() {
     let listed = dispatch_result(&mut session, "option-label.list", json!({"limit": 1})).unwrap();
     assert_eq!(listed["items"].as_array().unwrap().len(), 1);
     assert_eq!(listed["truncated"], true);
+    let near = |minimum: u64, session: &mut EditorSession| {
+        dispatch_result(
+            session,
+            "option-label.list",
+            json!({"limit": 128, "minimumCharacters": minimum}),
+        )
+        .unwrap()["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["text"].as_str().unwrap().chars().count())
+            .collect::<Vec<_>>()
+    };
+    let near_four = near(4, &mut session);
+    assert!(!near_four.is_empty() && near_four.iter().all(|length| *length >= 4));
+    assert!(near(25, &mut session).is_empty());
     let opened =
         dispatch_result(&mut session, "option-label.open", json!({"nativeId": 1})).unwrap();
     assert_eq!(opened["optionLabel"]["text"], "Stay");
@@ -179,4 +195,53 @@ fn quest_source_snapshot() -> ProjectSnapshot {
         }],
     });
     snapshot
+}
+
+#[test]
+fn quest_uses_include_scenario_action_reads_and_writes() {
+    let quest =
+        json!({"kind": "content-ref", "reference": {"kind": "quest", "target": "quest:12"}});
+    let mut snapshot = ProjectSnapshot::new_authored(StableId("enhanced-quests".into()));
+    snapshot.scenario_actions.push(
+        serde_json::from_value(json!({
+            "id": "wyrm_door",
+            "name": "Wyrm Door",
+            "body": [
+                {"kind": "operation", "operation": "quest_value", "arguments": {"questId": quest}, "result": "stage"},
+                {"kind": "operation", "operation": "set_quest",
+                 "arguments": {"questId": quest, "value": {"kind": "literal", "value": {"kind": "int", "value": 2}}}}
+            ]
+        }))
+        .expect("scenario action"),
+    );
+    let mut session = EditorSession::new(snapshot);
+
+    let listed = dispatch_result(
+        &mut session,
+        "quest.list",
+        json!({"offset": 11, "limit": 1}),
+    )
+    .expect("list quest uses");
+    let row = &listed["items"][0];
+    assert_eq!(row["id"], 12);
+    assert_eq!(row["usedBy"], 2);
+    assert_eq!(row["checks"], 1);
+    assert_eq!(row["changes"], 1);
+
+    let opened =
+        dispatch_result(&mut session, "quest.open", json!({"id": 12})).expect("open quest uses");
+    assert_eq!(opened["usedByTotal"], 2);
+    assert_eq!(opened["usedBy"][0]["source"], "scenario-action:wyrm_door");
+    assert_eq!(opened["checks"]["total"], 1);
+    assert_eq!(opened["changes"]["items"][0]["effect"], "Set to 2");
+
+    let revision = session.revision();
+    let flow = dispatch_result(
+        &mut session,
+        "quest.flow",
+        json!({"id": 12, "role": "changes", "projectId": "enhanced-quests",
+            "expectedRevision": revision}),
+    )
+    .expect("quest flow");
+    assert_eq!(flow["items"][0]["sourceLabel"], "Scenario Action Wyrm Door");
 }

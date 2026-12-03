@@ -37,8 +37,8 @@ func present(finding: Dictionary) -> void:
 	var identity:=str(finding.get("entity",""))
 	if identity.is_empty(): return
 	_view.get_node("%DiagnosticReason").text="Reading diagnostic availability…"
-	while reader.operations!=null and reader.operations.busy:
-		await reader.operations.completed
+	if reader.operations!=null and reader.operations.busy:
+		await reader.operations.wait_until_idle()
 		if generation!=_generation: return
 
 	if identity.begins_with("classic-source:"):

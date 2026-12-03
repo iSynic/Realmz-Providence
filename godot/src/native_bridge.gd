@@ -38,8 +38,12 @@ var _repair_intent: Dictionary = {}
 var _repair_recovery_method := ""
 var _repair_reconnected := false
 var _native_client_id := Crypto.new().generate_random_bytes(16).hex_encode()
+## Names this editor process's shared history steps. Each connection has its own
+## client id, because a reopen attaches the new one before the old one leaves.
+static var _native_history_id := Crypto.new().generate_random_bytes(16).hex_encode()
 var _project_support_options := PackedStringArray()
 var _shared_session := false
+var _view: Dictionary = {}
 
 
 func _init(settings_path_override: String = "") -> void:
@@ -128,6 +132,23 @@ func begin_project_start(project_path: String, options: Dictionary = {}) -> Dict
 	return _begin_connection(prepared, _connect_prepared.bind(executable, prepared.arguments))
 
 
+## Opens a Classic scenario folder for reading only. No project is created.
+func begin_scenario_view(directory: String) -> Dictionary:
+	if operation_busy() or _stdio != null:
+		return {"ok": false, "error": "A scenario view needs an unused connection."}
+	var executable := _adapter_path()
+	if executable.is_empty():
+		return {"ok": false, "error": "Providence native adapter was not found. Build the Rust workspace first."}
+	var prepared := preload("res://src/scenario_view_scratch.gd").prepare(directory, _prepare_auxiliary_start("serve-scenario-view"), bundled_classic_application_data_root())
+	if not prepared.get("ok", false): return prepared
+	return _begin_connection(prepared, _connect_prepared.bind(executable, prepared.arguments))
+
+
+## The folder being viewed read-only, or empty for a project or example session.
+func viewed_scenario() -> String:
+	return str(_view.get("directory", ""))
+
+
 func begin_status_observer(source: ProvidenceNativeBridge) -> Dictionary:
 	if operation_busy() or _stdio != null or not source.shared_session_enabled():
 		return {"ok": false, "error": "Status observation needs an unused connection and an open shared project."}
@@ -179,7 +200,7 @@ func _prepare_project_start(project_path: String, application_library_root: Stri
 	return preload("res://src/native_project_options.gd").prepare(project_path, require_snapshot, {
 		"application": configured_application_library_root(application_library_root), "reference": configured_reference_catalog_root(reference_catalog_root),
 		"monster": monster_library_root, "personal": configured_personal_library_root(), "rules": bundled_classic_application_data_root(),
-		"settingsPath": _settings_path, "owner": _native_client_id, "shared": OS.get_environment("PROVIDENCE_SHARED_SESSION") != "0"})
+		"settingsPath": _settings_path, "owner": _native_client_id, "history": _native_history_id, "shared": OS.get_environment("PROVIDENCE_SHARED_SESSION") != "0"})
 
 
 func shared_session_enabled() -> bool:
@@ -207,13 +228,14 @@ func mcp_setup_context() -> Dictionary:
 func _apply_connection_options(prepared: Dictionary) -> void:
 	_shared_session = not prepared.arguments.is_empty() and prepared.arguments[0] == "serve-native-project"
 	_project_backed = prepared.get("projectBacked", true)
+	_view = prepared.get("view", {})
 	_library_only = prepared.get("libraryOnly", false)
 	_project_path = prepared.projectPath
 	_application_library_root = prepared.applicationLibrary
 	_reference_catalog_root = prepared.referenceCatalog
 	_monster_library_root = prepared.monsterLibrary
 	_project_support_options = prepared.arguments.slice(2) if _project_backed else PackedStringArray()
-	if _project_support_options.size() >= 2 and _project_support_options[0] == "--native-client-id": _project_support_options = _project_support_options.slice(2)
+	while _project_support_options.size() >= 2 and _project_support_options[0] in ["--native-client-id", "--native-history-id"]: _project_support_options = _project_support_options.slice(2)
 	if _project_support_options.size() >= 4 and _project_support_options[0] == "--native-parent-id": _project_support_options = _project_support_options.slice(4)
 
 
@@ -596,7 +618,7 @@ func _resume_project_connection() -> Dictionary:
 	# An existing personal-library option is not interchangeable with opening
 	# an explicit library; replay the captured profile rather than infer it again.
 	var arguments := PackedStringArray(["serve-native-project" if _shared_session else "serve-project", _project_path])
-	if _shared_session: arguments.append_array(["--native-client-id", _native_client_id])
+	if _shared_session: arguments.append_array(["--native-client-id", _native_client_id, "--native-history-id", _native_history_id])
 	arguments.append_array(_project_support_options)
 	return {"ok":true,"arguments":arguments,"projectPath":_project_path,"applicationLibrary":_application_library_root,
 		"referenceCatalog":_reference_catalog_root,"monsterLibrary":_monster_library_root}
@@ -677,6 +699,8 @@ func stop(drafts_resolved := false) -> void:
 	_stdio = null
 	_line_reader = preload("res://src/native_json_line_reader.gd").new()
 	_process.clear()
+	preload("res://src/scenario_view_scratch.gd").release(_view)
+	_view = {}
 	_project_backed = false
 	_library_only = false
 	_project_path = ""

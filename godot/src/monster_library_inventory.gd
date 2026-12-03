@@ -38,6 +38,10 @@ var _entry: Dictionary = {}
 var revision := -1
 var _selection_generation := 0
 var _range_status := ""
+# Rows shown at once. Full adapter pages are joined so an ordinary library scrolls as one list;
+# the pager remains only beyond max_rows.
+var _span := 128
+var max_rows := 512
 var last_selection_metrics: Dictionary = {}
 var _history_state: Dictionary = {}
 var _history_locked := false
@@ -50,8 +54,8 @@ func _ready() -> void:
 		_delay.start())
 	_search.text_submitted.connect(func(_text: String): _search_all())
 	_delay.timeout.connect(_search_all)
-	_previous.pressed.connect(func(): await load_page(maxi(0, _offset - 128), true))
-	_next.pressed.connect(func(): await load_page(_offset + 128, true))
+	_previous.pressed.connect(func(): await load_page(maxi(0, _offset - _span), true))
+	_next.pressed.connect(func(): await load_page(_offset + _span, true))
 	for node_name in SCOPES:
 		var button := get_node("OwnershipFilters/" + str(node_name)) as Button
 		button.button_group = _filters
@@ -85,7 +89,11 @@ func _attach(operation: ProvidenceEditorOperation) -> Dictionary:
 			if generation != _selection_generation: return _changed()
 			if bool(response.get("ok", false)):
 				count = str(int((response.get("result", {}) as Dictionary).get("total", 0)))
-		(get_node("OwnershipFilters/" + str(node_name)) as Button).text = "%s %s" % [LABELS[scope], count]
+		var chip := get_node("OwnershipFilters/" + str(node_name)) as Button
+		chip.text = "%s %s" % [LABELS[scope], count]
+		chip.visible = count != "0" or scope == "all"
+	# One source needs no filter: the chips appear once Built-in and Custom both have entries.
+	$OwnershipFilters.visible = $OwnershipFilters/BuiltIn.visible and $OwnershipFilters/Custom.visible
 	var page := await _load_page(operation, 0, false)
 	set_history_state({})
 	if page.get("ok", false):
@@ -124,7 +132,7 @@ func _load_page(operation: ProvidenceEditorOperation, start: int, preserve_selec
 	if generation != _selection_generation: return _changed()
 	if not bool(response.get("ok", false)):
 		_clear_selection()
-		_status.text = str(response.get("error", "Monster Library unavailable."))
+		_say(str(response.get("error", "Monster Library unavailable.")))
 		return response
 	var result: Dictionary = response.get("result", {})
 	var items: Array = result.get("items", [])
@@ -132,6 +140,9 @@ func _load_page(operation: ProvidenceEditorOperation, start: int, preserve_selec
 		_clear_selection()
 		return _fail("Monster Library returned an unexpected page.")
 	var total := int(result.get("total", 0))
+	items = await _continue_page(operation, items.duplicate(), total, int(result.get("revision", -1)), generation)
+	if generation != _selection_generation: return _changed()
+	_span = maxi(128, items.size())
 	if preserve_selection and revision >= 0 and revision != int(result.get("revision", -1)):
 		_clear_selection()
 	revision = int(result.get("revision", -1))
@@ -142,9 +153,12 @@ func _load_page(operation: ProvidenceEditorOperation, start: int, preserve_selec
 	_loaded_scope = _scope
 	_loaded_query = _search.text.strip_edges()
 	_page_items = items.duplicate(true)
-	_status.text = "%d monsters · %d–%d shown" % [total, _offset + 1, _offset + items.size()] if not items.is_empty() else "No matching library entries."
+	_status.text = "%d–%d of %d" % [_offset + 1, _offset + items.size(), total] if not items.is_empty() else "No matching library entries."
 	_previous.disabled = _offset == 0
 	_next.disabled = _offset + items.size() >= total or items.is_empty()
+	$Header/Title.text = "LIBRARY (%d)" % total
+	$Paging.visible = not (_previous.disabled and _next.disabled)
+	_status.visible = $Paging.visible or items.is_empty()
 	for item: Dictionary in items:
 		var row := RowScene.instantiate() as Button
 		_rows.add_child(row)
@@ -152,10 +166,10 @@ func _load_page(operation: ProvidenceEditorOperation, start: int, preserve_selec
 		if item.has("iconId"):
 			row.set_meta("icon_id", int(item.iconId))
 		(row.get_node("Contents/Facts/Name") as Label).text = str(item.label)
-		var ownership := "Protected Built-in Reference" if str(item.ownership) == "built-in" else "Custom Library Entry"
-		var facts := "ID %d, HD %d, armor %d, agility %d, icon %d" % [item.preferredScenarioMonsterId, item.hitDice, item.armor, item.agility, item.iconId]
-		(row.get_node("Contents/Facts/Summary") as Label).text = ownership + " | " + facts
-		row.tooltip_text = "%s\n%s\n%s" % [item.label, ownership, facts]
+		var ownership := "Built-in" if str(item.ownership) == "built-in" else "Custom"
+		var facts := "HD %d · armor %d · agility %d" % [item.hitDice, item.armor, item.agility]
+		(row.get_node("Contents/Facts/Summary") as Label).text = ownership + " · " + facts
+		row.tooltip_text = "%s\n%s · scenario number %d when copied\n%s" % [item.label, ownership, item.preferredScenarioMonsterId, facts]
 		row.gui_input.connect(_remember_modifiers)
 		row.pressed.connect(func(): await select_entry(str(item.identity), _modifiers.x != 0, _modifiers.y != 0))
 		row.set_drag_forwarding(drag_provider.bind(str(item.identity), row), Callable(), Callable())
@@ -180,6 +194,21 @@ func select_entry(identity: String, additive := false, range_selection := false)
 	return await _run("Select Library monsters", _select_entry.bind(identity, additive, range_selection))
 
 
+func _continue_page(operation: ProvidenceEditorOperation, items: Array, total: int, page_revision: int, generation: int) -> Array:
+	var last := items.size()
+	while last == 128 and items.size() < mini(total, max_rows):
+		var response := await _request(operation, "monster-library.list", {
+			"ownership": _scope, "query": _search.text.strip_edges(), "offset": _offset + items.size(), "limit": 128,
+		})
+		if generation != _selection_generation or not bool(response.get("ok", false)): break
+		var result: Dictionary = response.get("result", {})
+		if int(result.get("revision", -2)) != page_revision or int(result.get("offset", -1)) != _offset + items.size(): break
+		var rows: Array = result.get("items", [])
+		last = rows.size()
+		items.append_array(rows)
+	return items
+
+
 func _select_entry(operation: ProvidenceEditorOperation, identity: String, additive: bool, range_selection: bool) -> Dictionary:
 	cancel_pending_selection()
 	var generation := _selection_generation
@@ -196,7 +225,7 @@ func _select_entry(operation: ProvidenceEditorOperation, identity: String, addit
 		var previous_status := _status.text
 		_range_status = previous_status
 		entry_requested.emit()
-		_status.text = "Loading selected Library range…"
+		_say("Loading selected Library range…")
 		var obsolete := func(): return not is_instance_valid(self) or generation != _selection_generation or revision != source_revision
 		var range_result := await RangeSelection.load_range(_bridge if operation == null else operation, _scope, _search.text.strip_edges(), revision, first, maxi(_anchor_index, index), obsolete, metrics)
 		if range_result.get("outcomeUnknown", false): return range_result
@@ -206,7 +235,7 @@ func _select_entry(operation: ProvidenceEditorOperation, identity: String, addit
 		_range_status = ""
 		if not bool(range_result.get("ok", false)):
 			_clear_selection()
-			_status.text = str(range_result.get("error", "Library range unavailable."))
+			_say(str(range_result.get("error", "Library range unavailable.")))
 			return range_result
 		var items: Array = range_result.items
 		if str(items[0].identity) != (_anchor if _anchor_index <= index else identity) or str(items[-1].identity) != (identity if _anchor_index <= index else _anchor):
@@ -247,7 +276,7 @@ func _open_selected(operation: ProvidenceEditorOperation, identity: String, pres
 	if generation != _selection_generation: return _changed()
 	last_selection_metrics["detailRequestUsec"] = Time.get_ticks_usec() - detail_started
 	if not bool(response.get("ok", false)):
-		_status.text = str(response.get("error", "Library entry unavailable."))
+		_say(str(response.get("error", "Library entry unavailable.")))
 		return response
 	var result: Dictionary = response.get("result", {})
 	if str((result.get("entry", {}) as Dictionary).get("identity", "")) != identity:
@@ -368,6 +397,8 @@ func set_history_locked(locked: bool) -> void:
 func _refresh_history() -> void:
 	$History/UndoLibrary.disabled = _history_locked or not _history_state.get("canUndo", false)
 	$History/RedoLibrary.disabled = _history_locked or not _history_state.get("canRedo", false)
+	# The row exists only while there is Library history to step through.
+	$History.visible = _history_state.get("canUndo", false) or _history_state.get("canRedo", false)
 
 
 func cancel_pending_selection() -> void:
@@ -405,8 +436,13 @@ func _clear_selection() -> void:
 	selection_cleared.emit()
 
 
-func _fail(message: String) -> Dictionary:
+func _say(message: String) -> void:
 	_status.text = message
+	_status.show()
+
+
+func _fail(message: String) -> Dictionary:
+	_say(message)
 	return {"ok": false, "error": message}
 
 
@@ -423,3 +459,7 @@ func _request(operation: ProvidenceEditorOperation, method: String, params: Dict
 
 func _changed() -> Dictionary:
 	return {"ok": false, "stale": true, "error": "The Library search or selection changed while loading."}
+
+
+func first_identity() -> String:
+	return "" if _page_items.is_empty() else str(_page_items[0].get("identity", ""))

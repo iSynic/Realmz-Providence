@@ -5,7 +5,7 @@ static func configure(inset: MarginContainer, browser := false) -> void:
 	inset.add_theme_constant_override("margin_top", 7)
 	inset.add_theme_constant_override("margin_right", 12)
 	var selection: VBoxContainer = inset.get_node("Selection")
-	var names := {"Caption": "Heading", "PreviewLabel": "PreviewScaleLabel", "ArtworkDimensions": "Dimensions", "Matte": "PreviewHost", "Zoom": "PreviewScale", "CopyToScenario": "Copy", "UseInItem": "UseStock"} if browser else {}
+	var names := {"Caption": "Heading", "PreviewLabel": "PreviewScaleLabel", "ArtworkDimensions": "Dimensions", "Matte": "PreviewHost", "Zoom": "PreviewScale", "CopyToScenario": "SelectionActions/Copy", "UseInItem": "SelectionActions/UseStock"} if browser else {}
 	var node := func(path: String) -> Node: return selection.get_node(names.get(path, path))
 	selection.custom_minimum_size.x = 236
 	selection.add_theme_constant_override("separation", 8 if browser else 12)
@@ -13,7 +13,8 @@ static func configure(inset: MarginContainer, browser := false) -> void:
 	var body := preload("res://theme/control_fonts.gd").get_font(PackedStringArray(["Source Sans 3", "Segoe UI"]))
 	var bold := preload("res://theme/control_fonts.gd").get_font(body.font_names, 700)
 	var local_theme := Theme.new()
-	local_theme.default_font = ui
+	# The unified browser shares the media pages' sans type; the item picker keeps mono.
+	local_theme.default_font = body if browser else ui
 	local_theme.default_font_size = 12
 	selection.theme = local_theme
 	for path: String in ["Caption", "PreviewLabel"]:
@@ -37,10 +38,8 @@ static func configure(inset: MarginContainer, browser := false) -> void:
 	if browser:
 		selection.get_node("Heading").hide()
 		var name: Label = inset.get_node("%Name")
-		var title := preload("res://theme/control_fonts.gd").get_font(ui.font_names, 700)
-		name.add_theme_font_override("font", title)
+		name.add_theme_font_override("font", preload("res://theme/control_fonts.gd").get_font(body.font_names, 600))
 		name.add_theme_font_size_override("font_size", 18)
-		caption.add_theme_font_override("font", ui)
-		caption.add_theme_font_size_override("font_size", 11)
+		caption.label_settings = preload("res://src/section_heading_label.tres")
 	if not browser:
 		selection.get_node("Ownership").text = "Supplied artwork stays unchanged. Your scenario receives its own copy."

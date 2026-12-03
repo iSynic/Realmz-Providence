@@ -1,0 +1,127 @@
+[gd_resource type="Theme" load_steps=8 format=3]
+
+[sub_resource type="SystemFont" id="Semibold"]
+font_names = PackedStringArray("Source Sans 3", "Segoe UI Variable Text", "Segoe UI", "Arial")
+font_weight = 600
+
+[sub_resource type="StyleBoxFlat" id="Pane"]
+bg_color = Color(0.071, 0.086, 0.106, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.153, 0.192, 0.235, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+content_margin_left = 12.0
+content_margin_top = 12.0
+content_margin_right = 12.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="Footer"]
+bg_color = Color(0.039, 0.071, 0.098, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.153, 0.192, 0.235, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxFlat" id="PrimaryNormal"]
+bg_color = Color(0.078, 0.196, 0.302, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.31, 0.612, 0.902, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+content_margin_left = 12.0
+content_margin_top = 4.0
+content_margin_right = 12.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="PrimaryHover"]
+bg_color = Color(0.102, 0.243, 0.373, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.49, 0.729, 0.957, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+content_margin_left = 12.0
+content_margin_top = 4.0
+content_margin_right = 12.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="ListSelected"]
+bg_color = Color(0.31, 0.612, 0.902, 0.22)
+border_width_left = 2
+border_color = Color(0.31, 0.612, 0.902, 1)
+
+[sub_resource type="StyleBoxFlat" id="FieldInvalid"]
+bg_color = Color(0.949, 0.42, 0.36, 0.08)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.949, 0.42, 0.36, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+
+[resource]
+GrammarTitle/base_type = &"Label"
+GrammarTitle/colors/font_color = Color(0.929, 0.957, 0.984, 1)
+GrammarTitle/font_sizes/font_size = 18
+GrammarTitle/fonts/font = SubResource("Semibold")
+GrammarSection/base_type = &"Label"
+GrammarSection/colors/font_color = Color(0.31, 0.612, 0.902, 1)
+GrammarSection/font_sizes/font_size = 12
+GrammarSection/fonts/font = SubResource("Semibold")
+GrammarFieldLabel/base_type = &"Label"
+GrammarFieldLabel/colors/font_color = Color(0.62, 0.694, 0.761, 1)
+GrammarFieldLabel/font_sizes/font_size = 12
+GrammarFieldLabel/fonts/font = SubResource("Semibold")
+GrammarMuted/base_type = &"Label"
+GrammarMuted/colors/font_color = Color(0.62, 0.694, 0.761, 1)
+GrammarMuted/font_sizes/font_size = 12
+GrammarHint/base_type = &"Label"
+GrammarHint/colors/font_color = Color(0.416, 0.471, 0.525, 1)
+GrammarHint/font_sizes/font_size = 12
+GrammarPane/base_type = &"PanelContainer"
+GrammarPane/styles/panel = SubResource("Pane")
+GrammarFooter/base_type = &"PanelContainer"
+GrammarFooter/styles/panel = SubResource("Footer")
+GrammarPrimary/base_type = &"Button"
+GrammarPrimary/fonts/font = SubResource("Semibold")
+GrammarPrimary/styles/normal = SubResource("PrimaryNormal")
+GrammarPrimary/styles/hover = SubResource("PrimaryHover")
+GrammarPrimary/styles/pressed = SubResource("PrimaryHover")
+FieldError/base_type = &"Label"
+FieldError/colors/font_color = Color(0.949, 0.42, 0.36, 1)
+FieldError/font_sizes/font_size = 12
+InvalidField/base_type = &"LineEdit"
+InvalidField/styles/normal = SubResource("FieldInvalid")
+InvalidField/styles/focus = SubResource("FieldInvalid")
+ItemList/styles/selected = SubResource("ListSelected")
+ItemList/styles/selected_focus = SubResource("ListSelected")

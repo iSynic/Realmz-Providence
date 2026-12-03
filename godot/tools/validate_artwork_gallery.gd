@@ -35,7 +35,24 @@ func _run() -> void:
 			push_error("Gallery selection was lost when focus moved")
 			quit(1)
 			return
+	for _frame in 4: await process_frame
+	# The view ends on a whole row: cards bend slightly instead of leaving a half-clipped row.
+	var pitch := gallery.get_item_rect(5).position.y - gallery.get_item_rect(0).position.y
+	var spare := fmod(gallery.size.y - gallery.get_theme_stylebox("panel").get_minimum_size().y, pitch)
+	if spare > 8 or absi(gallery.fixed_icon_size.y - 96) > 48:
+		push_error("Gallery rows must fill the view without a half-clipped row (%.1f px spare of %.1f)" % [spare, pitch])
+		quit(1)
+		return
 	await _check_music_rows(gallery)
+	for index in 25:
+		gallery.add_item("Artwork %d" % (9100 + index))
+	gallery.size = Vector2(1900, 590)
+	await process_frame
+	await process_frame
+	if gallery.get_item_rect(6).position.y != gallery.get_item_rect(0).position.y:
+		push_error("A wide gallery must add columns instead of stretching five cards")
+		quit(1)
+		return
 	gallery.queue_free()
 	var column := VBoxContainer.new()
 	root.add_child(column)

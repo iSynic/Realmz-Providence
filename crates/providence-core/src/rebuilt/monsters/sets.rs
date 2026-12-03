@@ -1,3 +1,4 @@
+use super::definition::retain_classic_sides;
 use super::{
     RebuiltV3MonsterCatalog, RebuiltV3MonsterDefinition, RebuiltV3MonsterDescription,
     RebuiltV3MonsterError, RebuiltV3MonsterSetDefinition,
@@ -49,9 +50,19 @@ impl ProjectedSets {
     }
 
     pub(super) fn finish(
-        self,
+        mut self,
         monster_descriptions: Vec<RebuiltV3MonsterDescription>,
     ) -> RebuiltV3MonsterCatalog {
+        retain_classic_sides(
+            self.monsters
+                .iter_mut()
+                .chain(
+                    self.monster_sets
+                        .iter_mut()
+                        .flat_map(|set| &mut set.monsters),
+                )
+                .collect(),
+        );
         RebuiltV3MonsterCatalog {
             monsters: self.monsters,
             monster_sets: self.monster_sets,

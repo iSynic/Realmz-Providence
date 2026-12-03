@@ -6,6 +6,7 @@ use crate::codecs::{
 };
 use crate::model::{SpellDefinition, StableId};
 use crate::references::TargetKind;
+use crate::validation::{DraftFieldIssue, FieldSegment};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -120,19 +121,35 @@ impl EditorSession {
     }
 
     pub fn spell_draft_issues(&self, draft: &SpellRecordDraft) -> Vec<String> {
+        self.spell_draft_field_issues(draft)
+            .into_iter()
+            .map(|issue| issue.message)
+            .collect()
+    }
+
+    /// Draft problems keyed by the spell field to fix. Slot and identity problems belong
+    /// to no field and carry an empty path.
+    pub fn spell_draft_field_issues(&self, draft: &SpellRecordDraft) -> Vec<DraftFieldIssue> {
+        let field = |name: &str| vec![FieldSegment::from("definition"), FieldSegment::from(name)];
         let Ok(mut row) = new_scenario_spell(draft.record_index) else {
-            return vec!["Choose a valid Custom spell slot.".into()];
+            return vec![DraftFieldIssue::new(
+                Vec::new(),
+                "Choose a valid Custom spell slot.",
+            )];
         };
         if row.id != draft.definition.id
             || row.classic_id != draft.definition.classic_id
             || draft.record_index != draft.definition.record_index
         {
-            return vec!["Packed spell identity is immutable.".into()];
+            return vec![DraftFieldIssue::new(
+                Vec::new(),
+                "Packed spell identity is immutable.",
+            )];
         }
         row = draft.definition.clone();
         let mut issues = validate_scenario_spell_name(&row)
             .err()
-            .map(|error| vec![error.to_string()])
+            .map(|error| vec![DraftFieldIssue::new(field("name"), error.to_string())])
             .unwrap_or_default();
         let prior = self
             .snapshot
@@ -144,28 +161,35 @@ impl EditorSession {
         if row.queue_icon > 200
             && (!imported || prior.is_none_or(|old| old.queue_icon != row.queue_icon))
         {
-            issues.push("Queue icons support stored values 0–200.".into());
+            issues.push(DraftFieldIssue::new(
+                field("queueIcon"),
+                "Queue icons support stored values 0–200.",
+            ));
         }
-        for (label, low, high, old) in [
+        for (name, label, low, high, old) in [
             (
+                "damageMin",
                 "Fixed damage",
                 row.damage_min,
                 row.damage_max,
                 prior.map(|s| (s.damage_min, s.damage_max)),
             ),
             (
+                "powerDamageMin",
                 "Power damage",
                 row.power_damage_min,
                 row.power_damage_max,
                 prior.map(|s| (s.power_damage_min, s.power_damage_max)),
             ),
             (
+                "durationMin",
                 "Fixed duration",
                 row.duration_min,
                 row.duration_max,
                 prior.map(|s| (s.duration_min, s.duration_max)),
             ),
             (
+                "powerDurationMin",
                 "Power duration",
                 row.power_duration_min,
                 row.power_duration_max,
@@ -173,7 +197,10 @@ impl EditorSession {
             ),
         ] {
             if low > high && (!imported || old != Some((low, high))) {
-                issues.push(format!("{label}: Low must not exceed High."));
+                issues.push(DraftFieldIssue::new(
+                    field(name),
+                    format!("{label}: low ({low}) is above high ({high})."),
+                ));
             }
         }
         issues

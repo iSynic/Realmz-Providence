@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource path="res://src/scenario_workbench_frame.tscn" type="PackedScene" id="1"]
 [ext_resource path="res://src/scenario_startup_editor.gd" type="Script" id="2"]
+[ext_resource path="res://src/scenario_start_locator.gd" type="Script" id="3"]
 
 [node name="scenario_startup_editor" instance=ExtResource("1")]
 script = ExtResource("2")
@@ -9,173 +10,433 @@ stable_route_id = "scenario.startup"
 projection_method = "scenario-startup.open"
 write_method = "scenario-startup.update"
 section_title = "Startup"
+route_title = "Startup Info"
 
-[node name="Title" parent="Header" index="0"]
-text = "STARTUP"
+[node name="Title" parent="Header"]
+text = "Startup Info"
 
-[node name="SectionHeading" parent="Body/FormPanel/Form" index="0"]
-text = "STARTUP · SCENARIO DRAFT"
+[node name="Subtitle" parent="Header"]
+text = "What players see when they choose this scenario, and where the party begins."
 
-[node name="ApplySection" parent="Body/FormPanel/Form/Footer" index="0"]
+[node name="ApplySection" parent="Body/FormPanel/Form/Footer"]
 text = "Apply Startup"
 
-[node name="StartupFields" type="GridContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
-tooltip_text = "Land coordinates range from 0 to 89. The marker filename may differ from the display name."
+[node name="Columns" type="HBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
 layout_mode = 2
+size_flags_vertical = 0
+theme_override_constants/separation = 12
+
+[node name="Form" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_constants/separation = 12
+
+[node name="ScenarioCard" type="PanelContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SectionCard"
+
+[node name="Content" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/ScenarioCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/ScenarioCard/Content"]
+layout_mode = 2
+text = "SCENARIO"
+theme_type_variation = &"SectionHeading"
+
+[node name="StartupFields" type="GridContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/ScenarioCard/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
 columns = 2
-theme_override_constants/h_separation = 16
-theme_override_constants/v_separation = 22
-size_flags_horizontal = 3
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 10
 
-[node name="ScenarioNameField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields"]
+[node name="ScenarioNameField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/ScenarioCard/Content/StartupFields"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
+custom_minimum_size = Vector2(400, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/ScenarioNameField"]
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/ScenarioCard/Content/StartupFields/ScenarioNameField"]
 layout_mode = 2
 text = "SCENARIO NAME"
 theme_type_variation = &"ScenarioField"
 
-[node name="ScenarioName" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/ScenarioNameField"]
+[node name="ScenarioName" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/ScenarioCard/Content/StartupFields/ScenarioNameField"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
+custom_minimum_size = Vector2(400, 30)
+size_flags_horizontal = 0
 
-[node name="MarkerFileField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields"]
+[node name="Help" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/ScenarioCard/Content/StartupFields/ScenarioNameField"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
+text = "Shown in the scenario list when players start a game."
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/MarkerFileField"]
+[node name="Count" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/ScenarioCard/Content/StartupFields/ScenarioNameField"]
+layout_mode = 2
+text = "0 / 255 characters"
+theme_type_variation = &"HelpText"
+
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/ScenarioCard/Content/StartupFields/ScenarioNameField"]
+layout_mode = 2
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="MarkerFileField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/ScenarioCard/Content/StartupFields"]
+layout_mode = 2
+custom_minimum_size = Vector2(240, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/ScenarioCard/Content/StartupFields/MarkerFileField"]
 layout_mode = 2
 text = "MARKER FILENAME"
 theme_type_variation = &"ScenarioField"
 
-[node name="MarkerFile" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/MarkerFileField"]
+[node name="MarkerFile" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/ScenarioCard/Content/StartupFields/MarkerFileField"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
+custom_minimum_size = Vector2(240, 30)
+size_flags_horizontal = 0
 
-[node name="RecommendedLevelField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields"]
+[node name="Help" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/ScenarioCard/Content/StartupFields/MarkerFileField"]
+layout_mode = 2
+text = "File name of the scenario marker. Usually the same as the name."
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
+
+[node name="Count" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/ScenarioCard/Content/StartupFields/MarkerFileField"]
+layout_mode = 2
+text = "0 / 255 characters"
+theme_type_variation = &"HelpText"
+
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/ScenarioCard/Content/StartupFields/MarkerFileField"]
+layout_mode = 2
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="LevelsCard" type="PanelContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
+theme_type_variation = &"SectionCard"
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/RecommendedLevelField"]
+[node name="Content" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LevelsCard"]
 layout_mode = 2
-text = "RECOMMENDED PARTY LEVEL"
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LevelsCard/Content"]
+layout_mode = 2
+text = "PARTY LEVEL TOTALS"
+theme_type_variation = &"SectionHeading"
+
+[node name="LevelFields" type="GridContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LevelsCard/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 10
+
+[node name="RecommendedLevelField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LevelsCard/Content/LevelFields"]
+layout_mode = 2
+custom_minimum_size = Vector2(320, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LevelsCard/Content/LevelFields/RecommendedLevelField"]
+layout_mode = 2
+text = "RECOMMENDED PARTY TOTAL"
 theme_type_variation = &"ScenarioField"
 
-[node name="RecommendedLevel" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/RecommendedLevelField"]
+[node name="RecommendedLevel" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LevelsCard/Content/LevelFields/RecommendedLevelField"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
+custom_minimum_size = Vector2(160, 30)
+size_flags_horizontal = 0
 
-[node name="MaximumLevelField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields"]
+[node name="Help" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LevelsCard/Content/LevelFields/RecommendedLevelField"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
+text = "Sum of all characters' levels this scenario is built for."
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/MaximumLevelField"]
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LevelsCard/Content/LevelFields/RecommendedLevelField"]
 layout_mode = 2
-text = "MAXIMUM PARTY LEVEL"
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="MaximumLevelField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LevelsCard/Content/LevelFields"]
+layout_mode = 2
+custom_minimum_size = Vector2(320, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LevelsCard/Content/LevelFields/MaximumLevelField"]
+layout_mode = 2
+text = "MAXIMUM PARTY TOTAL"
 theme_type_variation = &"ScenarioField"
 
-[node name="MaximumLevel" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/MaximumLevelField"]
+[node name="MaximumLevel" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LevelsCard/Content/LevelFields/MaximumLevelField"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
+custom_minimum_size = Vector2(160, 30)
+size_flags_horizontal = 0
 
-[node name="StartupLandField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields"]
+[node name="Help" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LevelsCard/Content/LevelFields/MaximumLevelField"]
+layout_mode = 2
+text = "The party's combined levels may not exceed this. 0 means no limit."
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
+
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LevelsCard/Content/LevelFields/MaximumLevelField"]
+layout_mode = 2
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="OpenRestrictions" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LevelsCard/Content"]
+layout_mode = 2
+text = "Single-character level limits are in Restrictions"
+size_flags_horizontal = 0
+theme_type_variation = &"LinkAction"
+
+[node name="LocationCard" type="PanelContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
+theme_type_variation = &"SectionCard"
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/StartupLandField"]
+[node name="Content" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard/Content"]
+layout_mode = 2
+text = "START LOCATION"
+theme_type_variation = &"SectionHeading"
+
+[node name="LocationFields" type="GridContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 3
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 10
+
+[node name="StartupLandField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard/Content/LocationFields"]
+layout_mode = 2
+custom_minimum_size = Vector2(320, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard/Content/LocationFields/StartupLandField"]
 layout_mode = 2
 text = "STARTUP LAND"
 theme_type_variation = &"ScenarioField"
 
-[node name="ChooseStartupLand" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/StartupLandField"]
+[node name="ChooseStartupLand" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard/Content/LocationFields/StartupLandField"]
 layout_mode = 2
 text = "Choose land map…"
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 30)
 alignment = 0
 
-[node name="CreatorUserCheckField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields"]
+[node name="StartupXField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard/Content/LocationFields"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
+custom_minimum_size = Vector2(160, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/CreatorUserCheckField"]
-layout_mode = 2
-text = "CREATOR / USER CHECK"
-theme_type_variation = &"ScenarioField"
-
-[node name="CreatorUserCheck" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/CreatorUserCheckField"]
-layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
-
-[node name="StartupXField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
-
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/StartupXField"]
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard/Content/LocationFields/StartupXField"]
 layout_mode = 2
 text = "STARTUP X"
 theme_type_variation = &"ScenarioField"
 
-[node name="StartupX" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/StartupXField"]
+[node name="StartupX" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard/Content/LocationFields/StartupXField"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
+custom_minimum_size = Vector2(160, 30)
+size_flags_horizontal = 0
 
-[node name="StartupYField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields"]
+[node name="Help" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard/Content/LocationFields/StartupXField"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
+text = "0–89, west to east."
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/StartupYField"]
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard/Content/LocationFields/StartupXField"]
+layout_mode = 2
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="StartupYField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard/Content/LocationFields"]
+layout_mode = 2
+custom_minimum_size = Vector2(160, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard/Content/LocationFields/StartupYField"]
 layout_mode = 2
 text = "STARTUP Y"
 theme_type_variation = &"ScenarioField"
 
-[node name="StartupY" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/StartupFields/StartupYField"]
+[node name="StartupY" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard/Content/LocationFields/StartupYField"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
-
-[node name="MakeStartupMapCurrent" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
-layout_mode = 2
-text = "Open Startup Map"
+custom_minimum_size = Vector2(160, 30)
 size_flags_horizontal = 0
-disabled = true
 
-[node name="Guidance" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
-visible = false
+[node name="Help" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard/Content/LocationFields/StartupYField"]
 layout_mode = 2
-text = ""
-autowrap_mode = 2
-theme_type_variation = &"ItemContext"
+text = "0–89, north to south."
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
 
-[node name="EvidenceDisclosure" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
-layout_mode = 2
-text = "Retained source and compatibility details"
-toggle_mode = true
-alignment = 0
-
-[node name="EvidenceDetails" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/LocationCard/Content/LocationFields/StartupYField"]
 layout_mode = 2
 visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
 
-[node name="SourceEvidence" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/EvidenceDetails"]
+[node name="AdvancedCard" type="PanelContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form"]
 layout_mode = 2
-autowrap_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SectionCard"
 
-[node name="ClassicRuleSource" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
+[node name="Content" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/AdvancedCard"]
 layout_mode = 2
-custom_minimum_size = Vector2(260, 34)
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/AdvancedCard/Content"]
+layout_mode = 2
+text = "ADVANCED"
+theme_type_variation = &"SectionHeading"
+
+[node name="AdvancedFields" type="GridContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/AdvancedCard/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 10
+
+[node name="CreatorUserCheckField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/AdvancedCard/Content/AdvancedFields"]
+layout_mode = 2
+custom_minimum_size = Vector2(320, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/AdvancedCard/Content/AdvancedFields/CreatorUserCheckField"]
+layout_mode = 2
+text = "CREATOR / USER CHECK"
+theme_type_variation = &"ScenarioField"
+
+[node name="CreatorUserCheck" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/AdvancedCard/Content/AdvancedFields/CreatorUserCheckField"]
+layout_mode = 2
+custom_minimum_size = Vector2(240, 30)
+size_flags_horizontal = 0
+
+[node name="Help" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/AdvancedCard/Content/AdvancedFields/CreatorUserCheckField"]
+layout_mode = 2
+text = "Leave empty unless the scenario checks a creator name."
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
+
+[node name="Count" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/AdvancedCard/Content/AdvancedFields/CreatorUserCheckField"]
+layout_mode = 2
+text = "0 / 255 characters"
+theme_type_variation = &"HelpText"
+
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/AdvancedCard/Content/AdvancedFields/CreatorUserCheckField"]
+layout_mode = 2
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="RulesField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/AdvancedCard/Content/AdvancedFields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/AdvancedCard/Content/AdvancedFields/RulesField"]
+layout_mode = 2
+text = "CLASSIC RULE SOURCE"
+theme_type_variation = &"ScenarioField"
+
+[node name="ClassicRuleSource" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/AdvancedCard/Content/AdvancedFields/RulesField"]
+layout_mode = 2
+custom_minimum_size = Vector2(220, 30)
 size_flags_horizontal = 0
 text = "Classic rule source…"
 disabled = true
 
-[node name="ClassicRuleReason" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
+[node name="ClassicRuleReason" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/AdvancedCard/Content/AdvancedFields/RulesField"]
 layout_mode = 2
-autowrap_mode = 2
-theme_type_variation = &"ItemContext"
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
+
+[node name="Guidance" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form"]
+layout_mode = 2
+visible = false
+text = ""
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
+
+[node name="EvidenceDisclosure" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form"]
+layout_mode = 2
+text = "Show developer details · retained startup source"
+toggle_mode = true
+alignment = 0
+size_flags_horizontal = 0
+theme_type_variation = &"DisclosureAction"
+
+[node name="EvidenceDetails" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form"]
+layout_mode = 2
+visible = false
+
+[node name="SourceEvidence" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/Form/EvidenceDetails"]
+layout_mode = 2
+autowrap_mode = 3
+theme_type_variation = &"CodeText"
+
+[node name="LocatorCard" type="PanelContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+custom_minimum_size = Vector2(320, 0)
+theme_type_variation = &"SectionCard"
+
+[node name="Content" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LocatorCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LocatorCard/Content"]
+layout_mode = 2
+text = "START POSITION"
+theme_type_variation = &"SectionHeading"
+
+[node name="StartLocator" type="Control" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LocatorCard/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(288, 288)
+tooltip_text = "Click or drag to move the party's start. Arrow keys nudge it one tile."
+script = ExtResource("3")
+
+[node name="LocatorCaption" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LocatorCard/Content"]
+layout_mode = 2
+text = "No start location"
+theme_type_variation = &"ItemName"
+
+[node name="LocatorHelp" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LocatorCard/Content"]
+layout_mode = 2
+text = "Click the grid to move the party's start. Coordinates run 0–89 on each axis."
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
+
+[node name="MakeStartupMapCurrent" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LocatorCard/Content"]
+layout_mode = 2
+text = "Open Startup Map"
+size_flags_horizontal = 0
+theme_type_variation = &"LinkAction"
+disabled = true
+
+[node name="ColumnSpacer" type="Control" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.001
+mouse_filter = 2

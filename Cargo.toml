@@ -29,7 +29,7 @@ sha2 = "0.10"
 crc32fast = "1.5"
 adler2 = "2.0"
 base64 = "0.23"
-rusqlite = { version = "0.40.2", features = ["bundled"] }
+rusqlite = { version = "0.41.1", features = ["bundled"] }
 tempfile = "3.27"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }

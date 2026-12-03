@@ -5,7 +5,6 @@ signal icon_import_requested(payload: Dictionary)
 signal icon_open_requested(identity: String)
 signal icon_update_requested(identity: String, label: String, resource_id: int)
 signal icon_remove_requested(identity: String)
-signal picture_route_requested
 
 const DEFAULT_ICON_ID := 30126
 
@@ -26,14 +25,13 @@ func _ready() -> void:
 
 func set_icons(result: Dictionary, revision: int, preferred_identity: String = "") -> void:
 	set_pictures(result, revision, preferred_identity)
-	_count.text = "%d CICN RESOURCE%s" % [_pictures.size(), "" if _pictures.size() == 1 else "S"]
 
 
 func set_document(result: Dictionary) -> void:
 	var translated := result.duplicate(true)
 	translated["picture"] = (result.get("icon", {}) as Dictionary).duplicate(true)
 	super(translated)
-	_dimensions.text = "32 × 32 Classic output"
+	_dimensions.text = "32 × 32"
 	_scope.text = "Scenario.rsrc  ·  cicn %d" % int(_selected_picture.get("resourceId", 0))
 
 
@@ -41,14 +39,8 @@ func _content_scene() -> PackedScene:
 	return preload("res://src/scenario_icon_content.tscn")
 
 
-func _connect_route_actions() -> void:
-	super()
-	_surface.get_node("%PicturesRoute").pressed.connect(func(): picture_route_requested.emit())
-
-
 func _configure_icon_surface() -> void:
 	_resource_id.value = DEFAULT_ICON_ID
-	_empty_preview.text = "No icon selected"
 	_configure_import()
 
 
@@ -68,26 +60,15 @@ func _configure_import() -> void:
 	_import_dialog.get_ok_button().tooltip_text = "Classic icons use opaque or transparent pixels. Partial transparency becomes a 1-bit mask."
 
 
-func _render_gallery(preferred_identity: String) -> void:
-	var query := _search.text.strip_edges().to_lower()
-	_gallery.clear()
-	var selection := -1
-	for value in _pictures:
-		var icon := value as Dictionary
-		var haystack := "%s %s" % [str(icon.get("label", "")), str(icon.get("resourceId", ""))]
-		if not query.is_empty() and not haystack.to_lower().contains(query):
-			continue
-		var index := _gallery.add_item("cicn %d\n%s" % [int(icon.get("resourceId", 0)), str(icon.get("label", "Untitled icon"))], _placeholder_texture(icon))
-		_gallery.set_item_metadata(index, icon.duplicate(true))
-		if str(icon.get("identity", "")) == preferred_identity:
-			selection = index
-	if _gallery.item_count == 0:
-		_clear_selection()
-		return
-	if selection < 0:
-		selection = 0
-	_gallery.select(selection)
-	_select_gallery_item(selection)
+func _copy() -> Dictionary:
+	return {"singular": "icon", "plural": "icons", "record": "icon",
+		"emptyTitle": "No scenario icons yet",
+		"emptyBody": "Icons mark items, monsters and map features. Import a 32 × 32 image to add one.",
+		"emptyAction": "Import icon…"}
+
+
+func _tooltip(row: Dictionary) -> String:
+	return "%s\nIcon %d" % [str(row.get("label", "")), int(row.get("resourceId", 0))]
 
 
 func _next_picture_id() -> int:

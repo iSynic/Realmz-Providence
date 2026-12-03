@@ -19,11 +19,10 @@ def setup(author, map_kinds=('land', 'dungeon')):
         'startLocation': {'map': identity, 'coordinate': {'x': 1, 'y': 1}}}}}], 'export-startup')
     findings = author.call('providence_validation_list', {'showAll': True, 'limit': 128})['items']
     assert {row['entity'] for row in findings if row['severity'] == 'error'} == {'classic.item.662', 'classic.spell.4112'}
-    for tool, arguments in [
-        ('providence_project_compile_classic_slice', {'directory': 'Crossroads'}),
-        ('providence_project_compile_rebuilt_package', {'path': 'Crossroads.realmz2', 'minimumEngineVersion': '0.1.0'}),
-    ]:
-        author.call(tool, dict(arguments, operationId='missing-dependencies-' + tool), expect_error=True)
+    # Classic export still needs the stock records' dependencies. Rebuilt roots a copied
+    # stock door item only when scenario content names it, so it does not block here.
+    author.call('providence_project_compile_classic_slice', {
+        'directory': 'Crossroads', 'operationId': 'missing-dependencies-classic'}, expect_error=True)
     stock_dependencies(author)
     author.call('providence_project_save', {'operationId': 'checkpoint-before-exports'})
 

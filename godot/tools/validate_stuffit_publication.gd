@@ -25,7 +25,7 @@ func _run() -> void:
 	view.target_selector.item_selected.emit(2)
 	await settle(operation)
 	assert(view.checked_revision() == context.revision and view._plan_ready, view.diagnostics.text)
-	assert(view.files.item_count > 0 and view.files.item_count <= view.PAGE_SIZE)
+	assert(view.files.item_count > 0 and view.files.item_count <= view.page_size)
 	assert(view.diagnostics.text.contains("StuffIt Expander"))
 	if args.size() == 4: await capture(view, args[3])
 	view.stuffit_archive_picker.canceled.emit()

@@ -173,9 +173,11 @@ fn apply(
             Ok(prepared)
         });
     if method == "rule.draft.prepare" {
+        let field_issues = rule_draft_field_issues(&draft, &sources.borrowed(), &stock.baseline());
         return Ok(
             json!({"revision":session.revision(),"valid":prepared.is_ok(),
-            "issues":prepared.err().into_iter().collect::<Vec<_>>(),"identity":draft.edit.identity()}),
+            "issues":prepared.err().into_iter().collect::<Vec<_>>(),"fieldIssues":field_issues,
+            "identity":draft.edit.identity()}),
         );
     }
     let prepared = prepared?;

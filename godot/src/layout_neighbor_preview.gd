@@ -9,7 +9,7 @@ var _activated := false
 
 
 func _ready() -> void:
-	texture_filter = TEXTURE_FILTER_NEAREST
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for kind in ["normal","hover","pressed","disabled"]: add_theme_stylebox_override(kind,StyleBoxEmpty.new())
 	pressed.connect(_accept_selection)
 	visibility_changed.connect(func(): if not is_visible_in_tree(): _gesture.clear())

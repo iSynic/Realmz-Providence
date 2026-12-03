@@ -11,8 +11,8 @@ def run(author):
     for kind in ['race', 'caste']:
         rows = author.call('providence_rule_catalog', {'kind': kind, 'scope': 'scenario'})['items']
         assert any(row['name'] == 'Café ' + kind for row in rows)
-    author.call('providence_history_undo', {'operationId': 'undo-reopened-rule-clear'})
-    author.call('providence_history_redo', {'operationId': 'redo-reopened-rule-clear'})
+    author.call('providence_history_undo', {'operationId': 'undo-reopened-rule-clear', 'confirmOtherClient': True})
+    author.call('providence_history_redo', {'operationId': 'redo-reopened-rule-clear', 'confirmOtherClient': True})
 
 
 def _family(author, kind):

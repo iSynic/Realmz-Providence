@@ -9,7 +9,7 @@ var _operations: ProvidenceEditorOperation
 var _navigation
 var _layout: ProvidenceLayoutCoordinator
 var _command_bar: ProvidenceCommandBar
-var _encounter_route_tabs: ProvidenceEncounterRouteTabs
+var _route_tabs: ProvidenceDomainRouteTabs
 var _inspector: Control
 var _map_inspector: ProvidenceMapInspector
 var _maps
@@ -18,6 +18,7 @@ var _inspector_host: Control
 var _read_context: Callable
 var _read_references: Callable
 var _viewport_width: Callable
+const FAMILY_INSET_DOMAINS := ["assets", "linter", "export", "records"]
 
 
 func initialize(tabs: TabContainer, registry, changes, operations: ProvidenceEditorOperation, navigation, layout: ProvidenceLayoutCoordinator, command_bar: ProvidenceCommandBar) -> void:
@@ -30,7 +31,7 @@ func initialize(tabs: TabContainer, registry, changes, operations: ProvidenceEdi
 	_command_bar = command_bar
 	tabs.tab_changed.connect(select_document)
 	# Method binders, not lambdas: a lambda would keep this controller alive from the registry.
-	for route in ["scripts.quests", "scripts.action-points", "scripts.macros"]:
+	for route in ["scripts.quests", "scripts.action-points", "scripts.macros", "scripts.scenario-actions"]:
 		_registry.on_realize(route, _bind_apply_state.bind(_script_apply_state.bind(route)))
 	_registry.on_realize("text.messages", _bind_apply_state.bind(_string_apply_state))
 	_registry.on_realize("scripts.global-macros", _bind_apply_state.bind(_global_apply_state))
@@ -48,7 +49,7 @@ func _string_apply_state() -> void:
 		_command_bar.present_document("text.messages",_registry.view("text.messages"),false)
 
 
-func configure_inspectors(inspector: Control, map_inspector: ProvidenceMapInspector, inspector_host: Control, maps, issues, read_context: Callable, read_references: Callable, viewport_width: Callable, encounter_route_tabs: ProvidenceEncounterRouteTabs, navigation) -> void:
+func configure_inspectors(inspector: Control, map_inspector: ProvidenceMapInspector, inspector_host: Control, maps, issues, read_context: Callable, read_references: Callable, viewport_width: Callable, route_tabs: ProvidenceDomainRouteTabs, navigation) -> void:
 	_inspector = inspector
 	_map_inspector = map_inspector
 	_inspector_host = inspector_host
@@ -57,8 +58,7 @@ func configure_inspectors(inspector: Control, map_inspector: ProvidenceMapInspec
 	_read_context = read_context
 	_read_references = read_references
 	_viewport_width = viewport_width
-	_encounter_route_tabs = encounter_route_tabs
-	_encounter_route_tabs.route_requested.connect(navigation.select_route)
+	_route_tabs = route_tabs
 	maps.chrome.width_changed.connect(func(width): if _registry.identity_for_tab(_tabs.current_tab) == "maps.land": _layout.set_inspector_width(width))
 	_layout.inspector_width_dragged.connect(maps.chrome.remember_width)
 
@@ -66,12 +66,12 @@ func configure_inspectors(inspector: Control, map_inspector: ProvidenceMapInspec
 func select_document(tab: int) -> void:
 	# Tab signals can arrive while the prior document still owns a read lease.
 	# Settle only the current destination instead of dropping its chrome update.
-	while _operations.busy:
-		await _operations.completed
-		if tab != _tabs.current_tab: return
+	await _operations.wait_until_idle()
 	if tab != _tabs.current_tab: return
 	var route: String = _registry.identity_for_tab(tab)
-	if _encounter_route_tabs != null: _encounter_route_tabs.present_route(route)
+	if _route_tabs != null: _route_tabs.present_route(route)
+	# Special Land Tiles is one document shared with Maps; only its Assets context takes the family inset.
+	_inset_page(route.get_slice(".", 0) in FAMILY_INSET_DOMAINS or route == "maps.special-land" and not _navigation.special_land_world_context)
 	if _issues.tab_changed(tab): return
 	# The tab may have been set with signals blocked; its slot can still be a placeholder.
 	_registry.realize_tab(tab)
@@ -84,7 +84,9 @@ func select_document(tab: int) -> void:
 		if tab != _tabs.current_tab: return
 		_navigation.activate_domain("assets", false)
 		apply_assets_layout()
-		_command_bar.set_location("  MEDIA  /  ASSETS")
+		_command_bar.set_location(view.breadcrumb())
+		if not view.location_changed.is_connected(_present_asset_location):
+			view.location_changed.connect(_present_asset_location.bind(view))
 		_command_bar.commit_button.disabled = true
 		_command_bar.set_route_has_commit(false)
 		selection_changed.emit()
@@ -93,7 +95,8 @@ func select_document(tab: int) -> void:
 	if route in ["maps.special-land","assets.special-land"]: view.set_world_context(world_special)
 	_command_bar.present_document(route, view, _navigation.special_land_world_context)
 	var publish_active := route in ["linter.readiness", "export.export-plan", "export.benchmark"]
-	var inspector_suppressed := route in ["records.decoded-records", "records.evidence","scenario.startup", "scenario.restrictions", "scenario.contact", "scenario.registration", "player-maps.map-records"] or world_special or publish_active or route in ["maps.dungeon", "maps.layout", "economy.items", "rules.spells", "combat.battles", "text.messages", "text.spell-check", "scripts.global-macros", "scripts.action-points", "scripts.macros", "scripts.quests", "encounters.simple", "encounters.complex", "encounters.rogue", "encounters.timed"]
+	var media_route := route in ["assets.pictures", "assets.sounds", "assets.icons"] or (route in ["maps.special-land", "assets.special-land"] and not world_special)
+	var inspector_suppressed := media_route or route in ["records.decoded-records", "records.evidence","scenario.startup", "scenario.restrictions", "scenario.contact", "scenario.registration", "player-maps.map-records"] or world_special or publish_active or route in ["maps.dungeon", "maps.layout", "economy.treasure", "economy.items", "economy.shops", "rules.spells", "rules.status-effects", "combat.battles", "text.messages", "text.text-resources", "text.spell-check", "scripts.global-macros", "scripts.action-points", "scripts.macros", "scripts.quests", "scripts.scenario-actions", "encounters.simple", "encounters.complex", "encounters.rogue", "encounters.timed"]
 	if route in ["maps.dungeon", "maps.layout"]: _inspector.clear_reference("Select a field in this World workbench")
 	set_inspector_visible(not inspector_suppressed)
 	var map_active := route == "maps.land"
@@ -150,13 +153,15 @@ func apply_layout(tab: int = -2) -> void:
 	if tab < 0: tab = _tabs.current_tab
 	var identity: String = _registry.identity_for_tab(tab)
 	var profile := "monsters" if identity in ["combat.monsters", "combat.scrapbook", "combat.battles"] else "standard"
-	if identity in ["economy.treasure", "economy.shops"]: profile = "economy-authoring"
-	if identity in ["economy.items", "rules.spells", "rules.races", "rules.castes"]: profile = "item-authoring"
+	if identity in ["economy.treasure", "economy.items", "economy.shops", "rules.spells", "rules.races", "rules.castes", "rules.status-effects"]: profile = "item-authoring"
 	if identity in ["scenario.startup", "scenario.restrictions", "scenario.contact", "scenario.registration", "player-maps.map-records"]: profile = "player-scenario"
 	if identity in ["encounters.simple", "encounters.complex", "encounters.rogue", "encounters.timed"]: profile = "encounter-authoring"
-	if identity in ["scripts.action-points", "scripts.macros", "scripts.global-macros", "text.messages", "text.spell-check"]: profile = "story-authoring"
-	if identity in ["scripts.action-points", "scripts.macros", "scripts.quests"]: profile = "script-steps"
-	if identity in ["records.decoded-records", "records.evidence"]: profile = "diagnostics"
+	# Story Scripts workbenches own their full width; the shell's record inspector
+	# would only repeat developer byte offsets beside them.
+	if identity.begins_with("scripts."): profile = "script-steps"
+	# Developer diagnostics use the full-width publish profile: no shell inspector
+	# and no output strip, which would repeat their own lists.
+	if identity in ["records.decoded-records", "records.evidence"]: profile = "publish"
 	if identity in ["linter.readiness", "export.export-plan", "export.benchmark"]: profile = "publish"
 	if identity == "maps.land" and not _maps.document.is_dungeon: profile = "land"
 	if identity in ["maps.dungeon", "maps.layout"]: profile = "world"
@@ -199,4 +204,24 @@ func _inspector_width_for_route(route: String, map_active: bool) -> int:
 
 func _script_apply_state(can_apply: bool, route: String) -> void:
 	if _registry.identity_for_tab(_tabs.current_tab) != route: return
-	_command_bar.commit_button.disabled = not can_apply or _operations.busy or _operations.requires_reopen
+	_command_bar.commit_button.disabled = not can_apply or _operations.busy or _operations.requires_reopen or _command_bar.viewing
+
+
+# The asset browser is one tab for several routes; its breadcrumb and route tab
+# follow its scope and Browse kind while it is the current document.
+func _present_asset_location(breadcrumb: String, view: Control) -> void:
+	if _tabs.get_current_tab_control() != view: return
+	_command_bar.set_location(breadcrumb)
+	_navigation.sync_selection()
+
+
+
+# Assets and Validate & Publish pages keep a 12 px margin from the rail, the
+# route strip and the window edge; other domains keep their own layouts. The
+# style is derived each time so a theme change is never left behind.
+func _inset_page(inset: bool) -> void:
+	_tabs.remove_theme_stylebox_override("panel")
+	if not inset: return
+	var style: StyleBox = _tabs.get_theme_stylebox("panel").duplicate()
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]: style.set_content_margin(side, 12)
+	_tabs.add_theme_stylebox_override("panel", style)

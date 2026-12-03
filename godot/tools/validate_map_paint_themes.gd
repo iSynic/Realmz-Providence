@@ -51,7 +51,7 @@ func _measure_routes(shell: Control) -> void:
 				for name in ["SpecialHeading","SpecialName"]:
 					var label: Label=view.get_node("%"+name)
 					_check(_contrast(label.get_theme_color("font_color"),background)>=4.5,"World catalog heading lost contrast in "+mode)
-				_check(view.get_node("%SpecialNext").get_global_rect().end.y<=viewport.y,"Catalog paging footer clipped")
+				_check(view.get_node("%SpecialGallery").get_global_rect().end.y<=viewport.y,"Catalog gallery clipped")
 
 
 func _luminance(color: Color) -> float:

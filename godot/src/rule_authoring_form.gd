@@ -27,6 +27,7 @@ func _ready() -> void:
 		elif control is LineEdit: control.text_changed.connect(func(value: String): _edit_control(control, value))
 		elif control is TextEdit: control.text_changed.connect(func(): _edit_control(control, control.text))
 		elif control is CheckBox: control.toggled.connect(func(value: bool): _edit_control(control, value))
+		elif control is OptionButton: control.item_selected.connect(func(index: int): _edit_control(control, control.get_item_id(index)))
 	var choose := get_node_or_null("%ChoosePortrait")
 	var open := get_node_or_null("%OpenPortrait")
 	if choose != null: choose.pressed.connect(func(): reference_requested.emit("defaultIconSet", -1))
@@ -56,8 +57,6 @@ func _edit_control(control: Control, value: Variant) -> void:
 		identities.sort()
 		value = identities
 
-	if control is CheckBox and not control.has_meta("bit") and not control.has_meta("reference_id"):
-		control.text = "Enabled" if control.button_pressed else "Off"
 	var node: Variant = _edit
 	for index in path.size() - 1: node = node[path[index]]
 	node[path[-1]] = value
@@ -76,8 +75,9 @@ func set_edit(edit: Dictionary, editable: bool) -> void:
 			if control.has_meta("bit"): value = value != null and (int(value) & (1 << int(control.get_meta("bit")))) != 0
 			elif control.has_meta("reference_id"): value = value is Array and value.has(str(control.get_meta("reference_id")))
 			control.set_pressed_no_signal(value != null and bool(value))
-			if not control.has_meta("bit") and not control.has_meta("reference_id"): control.text = "Enabled" if control.button_pressed else "Off"
+		elif control is OptionButton: _select_value(control, int(value) if value != null else 0)
 	_binding = false
+	_show_note(editable)
 	for slot in 20:
 		var button := find_child("ChooseItem" + str(slot), true, false)
 		if button == null: continue
@@ -90,14 +90,23 @@ func set_edit(edit: Dictionary, editable: bool) -> void:
 		if open_button != null: open_button.disabled = _locked or slot >= items.size() or items[slot] == null
 	set_locked(_locked)
 
+# Labelled choices keep any imported value outside the known list selectable as itself.
+static func _select_value(control: OptionButton, value: int) -> void:
+	if control.get_item_index(value) < 0:
+		control.add_item(str(control.get_meta("zero_label", "Not set")) if value == 0 else "%d · Imported value (preserved)" % value, value)
+	control.select(control.get_item_index(value))
+
 func set_locked(locked: bool) -> void:
 	_locked = locked
 	for control in _controls:
 		if control is SpinBox or control is LineEdit or control is TextEdit: control.editable = _editable and not locked
+		if control is SpinBox: control.theme_type_variation = &"" if _editable else &"RuleReadOnlySpin"
 		elif control is BaseButton: control.disabled = not _editable or locked or (control.get_meta("missing_reference", false) and not control.button_pressed)
 	var choose := get_node_or_null("%ChoosePortrait")
 	var open := get_node_or_null("%OpenPortrait")
-	if choose != null: choose.disabled = not _editable or locked
+	if choose != null:
+		choose.disabled = not _editable or locked
+		choose.visible = _editable
 	if open != null: open.disabled = locked or not _portrait_target
 	for control in find_children("ChooseItem*", "Button", true, false): control.disabled = not _editable or locked
 	var items: Array = _edit.get("nativeFields", {}).get("startingItems", [])
@@ -125,6 +134,16 @@ func show_portrait(choice: Dictionary, textures: Array) -> void:
 	%PortraitMeaning.text = str(choice.get("detail", "")) if choice.get("available", false) else str(choice.get("reason", "Portrait unavailable; the stored value is retained."))
 	_portrait_target = choice.get("targetIdentity") != null
 	%OpenPortrait.disabled = _locked or not _portrait_target
+
+# A stock record with no note shows one muted line instead of an empty box.
+func _show_note(editable: bool) -> void:
+	var note := control_for(["definition", "description"])
+	var caption := get_node_or_null("%NoteCaption") as Label
+	if note == null or caption == null: return
+	var empty := not editable and (note as TextEdit).text.is_empty()
+	note.get_parent().visible = not empty
+	caption.text = "No note. Duplicate to add one." if empty else "Only visible in Providence."
+
 
 func control_for(path: Array) -> Control:
 	for control in _controls:

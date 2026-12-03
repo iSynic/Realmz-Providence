@@ -160,6 +160,26 @@ fn imported_opcode_92_preserves_the_instruction_and_defers_only_its_missing_map(
 }
 
 #[test]
+fn imported_opcode_29_preserves_the_instruction_and_defers_an_unavailable_player_map() {
+    let mut snapshot = runtime_snapshot();
+    snapshot.origin = ProjectOrigin::Imported {
+        compatibility_annex: BlobId(format!("sha256:{}", "a".repeat(64))),
+    };
+    snapshot.timed_encounters[1].identity = StableId("timed-encounter:1".into());
+    snapshot.extra_action_points[0].actions = vec![action(0, 29, 20)];
+
+    let selection = project_rebuilt_v3_reachable_runtime(&snapshot)
+        .expect("an imported unavailable player map is deferred");
+
+    assert_eq!(selection.scenario.programs[0].instructions[0].opcode, 29);
+    assert!(selection.deferred_references.iter().any(|reference| {
+        reference.source == StableId("xap:1".into())
+            && reference.target_kind == "player-map"
+            && reference.target_id == "20"
+    }));
+}
+
+#[test]
 fn selection_refuses_opcode_44_outside_an_encounter_result_context() {
     let mut snapshot = runtime_snapshot();
     snapshot.extra_action_points[0].actions = vec![action(0, 44, 4)];

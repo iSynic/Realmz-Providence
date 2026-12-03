@@ -6,7 +6,8 @@ use providence_core::rebuilt::{
 };
 use providence_rebuilt_package::{inspect_rebuilt_v3_archive, write_rebuilt_v3_archive};
 
-pub(super) fn complete_import(root: &Path) -> (ProjectStore, EditorSession, std::path::PathBuf) {
+/// A minimal complete Classic scenario folder: every required file, zero-filled.
+pub(crate) fn write_inventory_source(root: &Path) -> std::path::PathBuf {
     let source = root.join("Inventory Fixture");
     fs::create_dir(&source).unwrap();
     for (path, _, bytes) in CLASSIC_SCENARIO_BASELINE_FILES {
@@ -39,6 +40,11 @@ pub(super) fn complete_import(root: &Path) -> (ProjectStore, EditorSession, std:
     ] {
         fs::write(source.join(path), bytes).unwrap();
     }
+    source
+}
+
+pub(super) fn complete_import(root: &Path) -> (ProjectStore, EditorSession, std::path::PathBuf) {
+    let source = write_inventory_source(root);
     let snapshot = ProjectSnapshot::new_authored(StableId("inventory-refresh".into()));
     let store = ProjectStore::create(root.join("project"), &snapshot).unwrap();
     let mut session = EditorSession::new(snapshot);

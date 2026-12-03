@@ -322,6 +322,7 @@ pub(crate) fn digest(bytes: &[u8]) -> String {
 }
 
 pub use preparation::{PreparedRuleCommit, PreparedRuleWrite, prepare_rule_draft};
+pub use validation::rule_draft_field_issues;
 
 #[cfg(test)]
 mod tests;

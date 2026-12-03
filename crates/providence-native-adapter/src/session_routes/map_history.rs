@@ -2,7 +2,7 @@
 
 use providence_core::{
     model::{CLASSIC_MAP_SIZE, LevelType, MapLevel},
-    session::{EditorCommand, EditorSession},
+    session::{EditorSession, HistoryDirection},
 };
 use serde_json::{Value, json};
 
@@ -14,15 +14,12 @@ pub(super) fn execute(
     redo: bool,
 ) -> Result<Value, String> {
     let before = candidate(session, redo);
-    let mut result = crate::execute(
-        session,
-        params,
-        if redo {
-            EditorCommand::Redo
-        } else {
-            EditorCommand::Undo
-        },
-    )?;
+    let direction = if redo {
+        HistoryDirection::Redo
+    } else {
+        HistoryDirection::Undo
+    };
+    let mut result = crate::history_steps::navigate(session, params, direction)?;
     if let Some(before) = before
         && let Some(after) = session
             .snapshot()
@@ -32,33 +29,14 @@ pub(super) fn execute(
             .find(|m| m.identity == before.identity)
         && let Some(mut delta) = terrain_delta(&before, after)
     {
-        attach_display_hints(&mut delta, session, after);
+        crate::map_display_hints::attach(
+            delta["cells"].as_array_mut().expect("terrain delta cells"),
+            session,
+            after,
+        );
         result["mapTerrainDelta"] = delta;
     }
     Ok(result)
-}
-
-fn attach_display_hints(delta: &mut Value, session: &EditorSession, map: &MapLevel) {
-    use std::collections::BTreeSet;
-    let coordinates = |cells: Vec<providence_core::model::MapCoordinate>| -> BTreeSet<_> {
-        cells.into_iter().map(|cell| (cell.x, cell.y)).collect()
-    };
-    let blockers = coordinates(providence_core::map_editor_preview::blocking_cells(
-        session.snapshot(),
-        map,
-    ));
-    let overlays = providence_core::map_view_overlays::project(session.snapshot(), map);
-    let hidden_paths = coordinates(overlays.hidden_path_cells);
-    let clearings = coordinates(overlays.combat_clearing_cells);
-    for cell in delta["cells"].as_array_mut().expect("terrain delta cells") {
-        let key = (
-            cell["x"].as_u64().unwrap() as u8,
-            cell["y"].as_u64().unwrap() as u8,
-        );
-        cell["blocksLos"] = json!(blockers.contains(&key));
-        cell["hiddenPath"] = json!(hidden_paths.contains(&key));
-        cell["combatClearing"] = json!(clearings.contains(&key));
-    }
 }
 
 fn candidate(session: &EditorSession, redo: bool) -> Option<MapLevel> {

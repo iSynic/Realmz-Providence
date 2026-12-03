@@ -9,7 +9,7 @@ use crate::record_catalog::record_open;
 use crate::session_summary::session_projection;
 use crate::text_export::validation_list_projection;
 use providence_core::compatibility::classify_targets;
-use providence_core::session::EditorSession;
+use providence_core::session::{EditorSession, Revision};
 use serde_json::Value;
 
 pub(super) fn dispatch(
@@ -25,6 +25,7 @@ pub(super) fn dispatch(
         "source-evidence.open" => source_evidence_open(session, &params),
         "record.list" => record_list(session, &params),
         "record.open" => record_open(session, &params),
+        "record.changes-since" => record_changes_since(session, &params),
         "validation.run" => {
             serde_json::to_value(session.diagnostics()).map_err(|error| error.to_string())
         }
@@ -35,4 +36,13 @@ pub(super) fn dispatch(
         "history.redo" => super::map_history::execute(session, &params, true),
         _ => Err(format!("unknown method {method}")),
     }
+}
+
+/// Records another client changed after `sinceRevision`, so a client showing
+/// one can refresh it or warn before its draft is applied. Bounded like every
+/// change projection; `complete: false` means every open record may have changed.
+fn record_changes_since(session: &EditorSession, params: &Value) -> Result<Value, String> {
+    let since = crate::request_params::required_u64(params, "sinceRevision")?;
+    serde_json::to_value(session.record_changes_since(Revision(since)))
+        .map_err(|error| error.to_string())
 }

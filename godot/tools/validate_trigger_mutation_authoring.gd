@@ -27,10 +27,10 @@ func _run() -> void:
 	await _choose_action("realmz.action.13")
 
 	assert(_choice_labels("singleTarget") == ["Do not change", "Change"])
-	assert(_choice_labels("landRange") == ["Do not change", "Change"])
+	assert(_choice_labels("actionPointRange") == ["Do not change", "Land Action Points", "Dungeon Action Points"])
 	assert(_choice_labels("activationState") == ["Set activation chance", "Disable"])
 	await _select_choice("singleTarget", 0)
-	await _select_choice("landRange", 1)
+	await _select_choice("actionPointRange", 1)
 	_workbench._field_renderer.accept_target("rangeStartWithSign", 13)
 	await _settle()
 	_workbench._field_renderer.accept_target("rangeEnd", 18)
@@ -45,7 +45,7 @@ func _run() -> void:
 	_workbench.focus_slot(SLOT)
 	await _settle()
 	assert(_selected_value("singleTarget") == 0)
-	assert(_selected_value("landRange") == 1)
+	assert(_selected_value("actionPointRange") == 1)
 	assert(_selected_value("activationState") == 0)
 	var values: Dictionary = _workbench.draft_steps().filter(func(step): return int(step.slot) == SLOT)[0].settings.values
 	assert(int(values.singleTrigger) == 0)
@@ -53,10 +53,22 @@ func _run() -> void:
 	assert(int(values.rangeEnd) == 18)
 	assert(int(values.percent) == -1)
 
+	await _select_choice("actionPointRange", 3)
+	await _view.commit_selected()
+	await _settle()
+	assert(await _shell._scripts.open_extra_action_point(XAP_ID))
+	await _settle()
+	_workbench.focus_slot(SLOT)
+	await _settle()
+	assert(_selected_value("actionPointRange") == 3)
+	values = _workbench.draft_steps().filter(func(step): return int(step.slot) == SLOT)[0].settings.values
+	assert(int(values.rangeStartWithSign) == -13)
+	assert(int(values.rangeEnd) == -18)
+
 	_shell._bridge.stop()
 	_shell.queue_free()
 	await process_frame
-	print("PROVIDENCE_TRIGGER_MUTATION_AUTHORING_OK single=off land-range=13..18 state=disabled apply-reopen=exact")
+	print("PROVIDENCE_TRIGGER_MUTATION_AUTHORING_OK single=off land-range=13..18 dungeon-range=-13..-18 state=disabled apply-reopen=exact")
 	quit()
 
 

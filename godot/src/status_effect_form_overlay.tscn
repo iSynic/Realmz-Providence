@@ -1,0 +1,440 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/status_effect_form_overlay.gd" id="1"]
+[ext_resource type="Script" path="res://src/status_effect_icon_field.gd" id="2"]
+
+[node name="FormOverlay" type="PanelContainer"]
+size_flags_horizontal = 3
+theme_type_variation = &"ItemEquipmentPanel"
+script = ExtResource("1")
+
+[node name="Root" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Inactive" type="VBoxContainer" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Heading" type="Label" parent="Root/Inactive"]
+layout_mode = 2
+theme_type_variation = &"ItemEquipmentHeading"
+text = "FORM APPEARANCE & RULES"
+
+[node name="InactiveText" type="Label" parent="Root/Inactive"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"RuleMuted"
+autowrap_mode = 3
+
+[node name="Active" type="VBoxContainer" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+
+[node name="Heading" type="Label" parent="Root/Active"]
+layout_mode = 2
+tooltip_text = "When several forms are active, the highest form priority wins."
+mouse_filter = 1
+theme_type_variation = &"ItemEquipmentHeading"
+text = "FORM APPEARANCE & RULES"
+
+[node name="Columns" type="HBoxContainer" parent="Root/Active"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Appearance" type="VBoxContainer" parent="Root/Active/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PortraitCaption" type="Label" parent="Root/Active/Columns/Appearance"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Portrait while shifted"
+
+[node name="Portrait" type="HBoxContainer" parent="Root/Active/Columns/Appearance"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("2")
+
+[node name="TokenCaption" type="Label" parent="Root/Active/Columns/Appearance"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Battle token"
+
+[node name="Token" type="HBoxContainer" parent="Root/Active/Columns/Appearance"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("2")
+
+[node name="SuppressGear" type="CheckBox" parent="Root/Active/Columns/Appearance"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Suppress equipped gear bonuses while shifted"
+
+[node name="SlotsCaption" type="Label" parent="Root/Active/Columns/Appearance"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Locked equipment slots"
+
+[node name="SlotFlow" type="HFlowContainer" parent="Root/Active/Columns/Appearance"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="Weapon" type="Button" parent="Root/Active/Columns/Appearance/SlotFlow"]
+layout_mode = 2
+toggle_mode = true
+text = "Weapon"
+metadata/slug = "weapon"
+
+[node name="Shield" type="Button" parent="Root/Active/Columns/Appearance/SlotFlow"]
+layout_mode = 2
+toggle_mode = true
+text = "Shield"
+metadata/slug = "shield"
+
+[node name="Armor" type="Button" parent="Root/Active/Columns/Appearance/SlotFlow"]
+layout_mode = 2
+toggle_mode = true
+text = "Armor"
+metadata/slug = "armor"
+
+[node name="Helm" type="Button" parent="Root/Active/Columns/Appearance/SlotFlow"]
+layout_mode = 2
+toggle_mode = true
+text = "Helm"
+metadata/slug = "helm"
+
+[node name="Ring" type="Button" parent="Root/Active/Columns/Appearance/SlotFlow"]
+layout_mode = 2
+toggle_mode = true
+text = "Ring"
+metadata/slug = "ring"
+
+[node name="Necklace" type="Button" parent="Root/Active/Columns/Appearance/SlotFlow"]
+layout_mode = 2
+toggle_mode = true
+text = "Necklace"
+metadata/slug = "necklace"
+
+[node name="Boots" type="Button" parent="Root/Active/Columns/Appearance/SlotFlow"]
+layout_mode = 2
+toggle_mode = true
+text = "Boots"
+metadata/slug = "boots"
+
+[node name="Cloak" type="Button" parent="Root/Active/Columns/Appearance/SlotFlow"]
+layout_mode = 2
+toggle_mode = true
+text = "Cloak"
+metadata/slug = "cloak"
+
+[node name="CustomSlots" type="HFlowContainer" parent="Root/Active/Columns/Appearance"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+theme_override_constants/h_separation = 6
+
+[node name="SlotRow" type="HBoxContainer" parent="Root/Active/Columns/Appearance"]
+layout_mode = 2
+
+[node name="CustomSlotInput" type="LineEdit" parent="Root/Active/Columns/Appearance/SlotRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Another slot, such as gloves"
+
+[node name="AddSlot" type="Button" parent="Root/Active/Columns/Appearance/SlotRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Slot"
+
+[node name="SchoolsCaption" type="Label" parent="Root/Active/Columns/Appearance"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Suppressed spell schools"
+
+[node name="SchoolFlow" type="HFlowContainer" parent="Root/Active/Columns/Appearance"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="Sorcerer" type="Button" parent="Root/Active/Columns/Appearance/SchoolFlow"]
+layout_mode = 2
+toggle_mode = true
+text = "Sorcerer"
+metadata/slug = "sorcerer"
+
+[node name="Priest" type="Button" parent="Root/Active/Columns/Appearance/SchoolFlow"]
+layout_mode = 2
+toggle_mode = true
+text = "Priest"
+metadata/slug = "priest"
+
+[node name="Enchanter" type="Button" parent="Root/Active/Columns/Appearance/SchoolFlow"]
+layout_mode = 2
+toggle_mode = true
+text = "Enchanter"
+metadata/slug = "enchanter"
+
+[node name="Special" type="Button" parent="Root/Active/Columns/Appearance/SchoolFlow"]
+layout_mode = 2
+toggle_mode = true
+text = "Special"
+metadata/slug = "special"
+
+[node name="Divider" type="VSeparator" parent="Root/Active/Columns"]
+layout_mode = 2
+
+[node name="Rules" type="VBoxContainer" parent="Root/Active/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.15
+
+[node name="OverridesCaption" type="Label" parent="Root/Active/Columns/Rules"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Stat and save overrides"
+
+[node name="Overrides" type="VBoxContainer" parent="Root/Active/Columns/Rules"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="OverrideRow" type="HBoxContainer" parent="Root/Active/Columns/Rules"]
+layout_mode = 2
+
+[node name="OverrideKind" type="OptionButton" parent="Root/Active/Columns/Rules/OverrideRow"]
+unique_name_in_owner = true
+layout_mode = 2
+item_count = 2
+popup/item_0/text = "Stat"
+popup/item_0/id = 0
+popup/item_1/text = "Save"
+popup/item_1/id = 1
+selected = 0
+
+[node name="OverrideKey" type="OptionButton" parent="Root/Active/Columns/Rules/OverrideRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(190, 0)
+layout_mode = 2
+clip_text = true
+fit_to_longest_item = false
+
+[node name="OverrideValue" type="SpinBox" parent="Root/Active/Columns/Rules/OverrideRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(84, 0)
+tooltip_text = "Value the stat or save is set to while shifted"
+min_value = -999.0
+max_value = 999.0
+value = 18.0
+
+[node name="AddOverride" type="Button" parent="Root/Active/Columns/Rules/OverrideRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Override"
+
+[node name="AttacksCaption" type="Label" parent="Root/Active/Columns/Rules"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Natural attacks"
+
+[node name="Attacks" type="VBoxContainer" parent="Root/Active/Columns/Rules"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="AttackNameRow" type="HFlowContainer" parent="Root/Active/Columns/Rules"]
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 6
+
+[node name="Name" type="VBoxContainer" parent="Root/Active/Columns/Rules/AttackNameRow"]
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Root/Active/Columns/Rules/AttackNameRow/Name"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Attack name"
+
+[node name="AttackName" type="LineEdit" parent="Root/Active/Columns/Rules/AttackNameRow/Name"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Bear claw"
+
+[node name="Type" type="VBoxContainer" parent="Root/Active/Columns/Rules/AttackNameRow"]
+custom_minimum_size = Vector2(250, 0)
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Root/Active/Columns/Rules/AttackNameRow/Type"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Damage type"
+
+[node name="TypeRow" type="HBoxContainer" parent="Root/Active/Columns/Rules/AttackNameRow/Type"]
+layout_mode = 2
+
+[node name="AttackType" type="LineEdit" parent="Root/Active/Columns/Rules/AttackNameRow/Type/TypeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Damage category, such as physical, fire, cold or mental"
+text = "physical"
+
+[node name="UsedTypes" type="MenuButton" parent="Root/Active/Columns/Rules/AttackNameRow/Type/TypeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Damage types other attacks in this scenario use"
+text = "Used types ▾"
+flat = false
+
+[node name="TypeNote" type="Label" parent="Root/Active/Columns/Rules"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+theme_type_variation = &"RuleMuted"
+autowrap_mode = 3
+
+[node name="DiceRow" type="HFlowContainer" parent="Root/Active/Columns/Rules"]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 6
+
+[node name="AttackCountField" type="VBoxContainer" parent="Root/Active/Columns/Rules/DiceRow"]
+custom_minimum_size = Vector2(106, 0)
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Root/Active/Columns/Rules/DiceRow/AttackCountField"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Attacks per round"
+
+[node name="AttackCount" type="SpinBox" parent="Root/Active/Columns/Rules/DiceRow/AttackCountField"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(56, 0)
+tooltip_text = "Strikes per round"
+min_value = 1.0
+max_value = 10.0
+value = 2.0
+
+[node name="DiceCountField" type="VBoxContainer" parent="Root/Active/Columns/Rules/DiceRow"]
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Root/Active/Columns/Rules/DiceRow/DiceCountField"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Dice"
+
+[node name="DiceCount" type="SpinBox" parent="Root/Active/Columns/Rules/DiceRow/DiceCountField"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(56, 0)
+tooltip_text = "Damage dice rolled per hit"
+min_value = 1.0
+max_value = 20.0
+value = 2.0
+
+[node name="DieSidesField" type="VBoxContainer" parent="Root/Active/Columns/Rules/DiceRow"]
+custom_minimum_size = Vector2(68, 0)
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Root/Active/Columns/Rules/DiceRow/DieSidesField"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Die sides"
+
+[node name="DieSides" type="SpinBox" parent="Root/Active/Columns/Rules/DiceRow/DieSidesField"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(56, 0)
+tooltip_text = "Sides on each damage die"
+min_value = 2.0
+max_value = 100.0
+value = 6.0
+
+[node name="DamageBonusField" type="VBoxContainer" parent="Root/Active/Columns/Rules/DiceRow"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Root/Active/Columns/Rules/DiceRow/DamageBonusField"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Damage bonus"
+
+[node name="DamageBonus" type="SpinBox" parent="Root/Active/Columns/Rules/DiceRow/DamageBonusField"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(56, 0)
+tooltip_text = "Flat damage added to each hit"
+min_value = -50.0
+max_value = 200.0
+value = 4.0
+
+[node name="AttackRangeField" type="VBoxContainer" parent="Root/Active/Columns/Rules/DiceRow"]
+custom_minimum_size = Vector2(88, 0)
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Caption" type="Label" parent="Root/Active/Columns/Rules/DiceRow/AttackRangeField"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Range (tiles)"
+
+[node name="AttackRange" type="SpinBox" parent="Root/Active/Columns/Rules/DiceRow/AttackRangeField"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(56, 0)
+tooltip_text = "1 is melee"
+min_value = 1.0
+max_value = 20.0
+value = 1.0
+
+[node name="AddAttack" type="Button" parent="Root/Active/Columns/Rules"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+text = "+ Add attack"
+
+[node name="SpellsCaption" type="Label" parent="Root/Active/Columns/Rules"]
+layout_mode = 2
+theme_type_variation = &"ItemFieldLabel"
+text = "Spells granted while shifted"
+
+[node name="Spells" type="HFlowContainer" parent="Root/Active/Columns/Rules"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 6
+
+[node name="GrantSpell" type="Button" parent="Root/Active/Columns/Rules"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+text = "+ Grant spell…"
+
+[node name="SpellPopup" type="PopupPanel" parent="."]
+unique_name_in_owner = true
+
+[node name="Column" type="VBoxContainer" parent="SpellPopup"]
+layout_mode = 2
+custom_minimum_size = Vector2(360, 360)
+
+[node name="SpellSearch" type="LineEdit" parent="SpellPopup/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Search spells by name or number"
+clear_button_enabled = true
+
+[node name="SpellList" type="ItemList" parent="SpellPopup/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3

@@ -85,8 +85,9 @@ func activate_domain(domain: String, navigate_to_default := true) -> void:
 
 
 func route_requested(identity: String, action: String, label: String) -> void:
-	if action in ["asset-scenario", "asset-stock"]:
-		await _guard.call(_assets.open_library.bind("scenario" if action == "asset-scenario" else "stock"), "opening Assets")
+	if action in ["asset-scenario", "asset-stock", "asset-text"]:
+		await _guard.call(_assets.open_library.bind("stock" if action == "asset-stock" else "scenario"), "opening Assets")
+		if action == "asset-text" and is_instance_valid(_assets.library_workbench): await _assets.library_workbench.show_kind("all-text")
 		return
 	var tab: int = _registry.tab_for_route(identity)
 	if tab < 0:
@@ -109,7 +110,7 @@ func select_route(identity: String) -> void:
 	var context_changed := special_route and special_land_world_context != (identity == "maps.special-land")
 	_issues.guard.prepare_pending_input()
 	if (_tabs.current_tab != tab or context_changed) and _has_draft.call():
-		await _guard.call(select_route.bind(identity), "opening " + _tabs.get_tab_title(tab))
+		await _guard.call(select_route.bind(identity), "opening " + _destination_title(tab, identity))
 		return
 	var origin := _capture_location()
 	var prior_tab := _tabs.current_tab
@@ -249,9 +250,11 @@ func _open_routed_script_target(kind: String, native_id: int, identity: String, 
 		"extra-action-point":
 			response = {"ok": await _scripts.open_source("extra-action-point", identity)}
 		"same-map-action-point":
+			if context.get("focusCallStep", false): view.focus_call_step_on_open(identity)
 			response = {"ok": await _scripts.open_source("action-point", identity)}
+			if context.get("focusCallStep", false) and not response.ok: view.cancel_call_focus()
 		"new-action-point":
-			response = {"ok":await _scripts.prepare_action_point_creation(str(context.mapIdentity),int(context.x),int(context.y))}
+			response = {"ok":await _scripts.prepare_action_point_creation(str(context.mapIdentity),int(context.x),int(context.y),bool(context.get("focusCallStep",false)))}
 		"complex-encounter":
 			response = await _open_complex_result(view, identity, context)
 		"rogue-encounter", "timed-encounter", "battle":
@@ -360,6 +363,16 @@ func _identity_last_integer(identity: String) -> int:
 	return int(tail) if tail.is_valid_int() else -1
 
 
+# The route's author-facing title ("Scenario Actions"), never the tab's node name.
+func _destination_title(tab: int, identity := "") -> String:
+	var routes: Array = ProvidenceRouteCatalog.VALIDATE_PUBLISH_ROUTES.duplicate()
+	for domain in ProvidenceRouteCatalog.ROUTES.values(): routes.append_array(domain.routes)
+	for route in routes:
+		if (str(route[3]) == identity) if not identity.is_empty() else (int(route[1]) == tab):
+			return str(route[0]).substr(2).strip_edges()
+	return _tabs.get_tab_title(tab)
+
+
 func select_tab(index: int) -> void:
 	if _operations.busy or index < 0 or index >= _tabs.get_tab_count(): return
 	if _registry.identity_for_tab(index) == "linter.issues":
@@ -369,7 +382,7 @@ func select_tab(index: int) -> void:
 	if _tabs.current_tab != index and _has_draft.call():
 		activate_domain(ProvidenceRouteCatalog.domain_for_tab(_tabs.current_tab, active_domain), false)
 		sync_selection()
-		await _guard.call(select_tab.bind(index), "opening " + _tabs.get_tab_title(index))
+		await _guard.call(select_tab.bind(index), "opening " + _destination_title(index))
 		return
 	var origin := _capture_location()
 	preload("res://src/readonly_editor_registry.gd").select_tab(_tabs, index)
@@ -482,7 +495,8 @@ func _emit_history() -> void:
 
 func sync_selection() -> void:
 	var library_selected: bool = is_instance_valid(_assets.library_workbench) and _tabs.get_current_tab_control() == _assets.library_workbench
-	_explorer.select_route(_registry.identity_for_tab(_tabs.current_tab), library_selected, _map.is_dungeon, special_land_world_context)
+	var library_scope: String = _assets.library_workbench.route_scope() if library_selected else ""
+	_explorer.select_route(_registry.identity_for_tab(_tabs.current_tab), library_scope, _map.is_dungeon, special_land_world_context)
 
 
 func open_first_map(level_type: String) -> void:
@@ -506,7 +520,7 @@ func open_map(identity: String) -> bool:
 	if not loaded.get("ok", false) or session_epoch()!=epoch or _map.identity!=identity: return false
 	await _scripts.reload_action_points_for_map(identity)
 	if session_epoch()!=epoch: return false
-	status_changed.emit("Opened %s" % identity)
+	status_changed.emit("Opened %s" % (_map.title if not _map.title.is_empty() else identity))
 	return true
 
 func session_epoch() -> int:

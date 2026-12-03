@@ -53,21 +53,21 @@ unique_name_in_owner = true
 glyph = "⌁"
 caption = "SCRIPTS"
 accent = Color(0.843137, 0.658824, 1, 1)
-tooltip_text = "Story · Action Points"
+tooltip_text = "Story Scripts"
 
 [node name="TextDomain" parent="Layout/DomainRail" instance=ExtResource("3")]
 unique_name_in_owner = true
 glyph = "T"
-caption = "TEXT"
+caption = "STRINGS"
 accent = Color(0.941176, 0.780392, 0.368627, 1)
-tooltip_text = "Story · Strings"
+tooltip_text = "Strings"
 
 [node name="EncountersDomain" parent="Layout/DomainRail" instance=ExtResource("3")]
 unique_name_in_owner = true
 glyph = "◆"
 caption = "ENCOUNTER"
 accent = Color(0.941176, 0.545098, 0.447059, 1)
-tooltip_text = "Story · Encounters"
+tooltip_text = "Encounters"
 
 [node name="SystemsGroup" type="Label" parent="Layout/DomainRail"]
 layout_mode = 2
@@ -81,7 +81,7 @@ unique_name_in_owner = true
 glyph = "⚑"
 caption = "SCENARIO"
 accent = Color(0.654902, 0.823529, 0.552941, 1)
-tooltip_text = "Actors & Systems · Scenario"
+tooltip_text = "Scenario"
 
 [node name="RulesDomain" parent="Layout/DomainRail" instance=ExtResource("3")]
 unique_name_in_owner = true
@@ -95,14 +95,14 @@ unique_name_in_owner = true
 glyph = "⚔"
 caption = "COMBAT"
 accent = Color(0.941176, 0.490196, 0.490196, 1)
-tooltip_text = "Actors & Systems · Combat"
+tooltip_text = "Combat"
 
 [node name="EconomyDomain" parent="Layout/DomainRail" instance=ExtResource("3")]
 unique_name_in_owner = true
 glyph = "¤"
 caption = "ECONOMY"
 accent = Color(0.890196, 0.764706, 0.407843, 1)
-tooltip_text = "Actors & Systems · Economy"
+tooltip_text = "Economy"
 
 [node name="MediaGroup" type="Label" parent="Layout/DomainRail"]
 layout_mode = 2
@@ -116,7 +116,7 @@ unique_name_in_owner = true
 glyph = "▧"
 caption = "ASSETS"
 accent = Color(0.384314, 0.780392, 0.85098, 1)
-tooltip_text = "Media & Library · Assets"
+tooltip_text = "Assets"
 
 [node name="ReleaseGroup" type="Label" parent="Layout/DomainRail"]
 layout_mode = 2

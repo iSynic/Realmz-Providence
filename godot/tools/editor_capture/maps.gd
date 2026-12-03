@@ -117,8 +117,7 @@ static func dungeon(editor: Control, tree: SceneTree) -> bool:
 	if map_identity.is_empty():
 		map_identity = "dungeon:0"
 	await editor._navigation.select_route("maps.dungeon")
-	while editor._operations.busy:
-		await editor._operations.completed
+	await editor._operations.wait_until_idle()
 	await editor._maps.document.load_map(map_identity)
 	for _frame in range(3):
 		await tree.process_frame

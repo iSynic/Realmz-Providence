@@ -92,7 +92,7 @@ fn monster_draft_transport_applies_three_owners_atomically_and_reopens_with_one_
             &mut reopened,
             &store,
             "history.undo",
-            json!({"expectedRevision": 1})
+            json!({"expectedRevision": 1,"confirmOtherClient":true})
         )["ok"],
         true
     );
@@ -102,7 +102,7 @@ fn monster_draft_transport_applies_three_owners_atomically_and_reopens_with_one_
             &mut reopened,
             &store,
             "history.redo",
-            json!({"expectedRevision": 2})
+            json!({"expectedRevision": 2,"confirmOtherClient":true})
         )["ok"],
         true
     );

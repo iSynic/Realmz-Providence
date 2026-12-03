@@ -109,7 +109,7 @@ func set_document(tiles: Array, action_points: Array) -> void:
 	_action_points = action_points
 	_markers.set_rows(action_points)
 	_selected = Vector2i(-1, -1)
-	zoom_working()
+	zoom_fit()
 	queue_redraw()
 
 
@@ -199,13 +199,13 @@ func render_atlas_identity() -> String:
 
 
 func terrain_texture(tile: int) -> Texture2D:
-	if _atlas_texture == null or tile < 1 or tile > _atlas_columns * _atlas_rows: return null
-	if not _terrain_textures.has(tile):
+	var index := preload("res://src/map_tile_identity.gd").normalize_atlas_tile(tile, _atlas_base_tile) - 1 if tile > 0 else -1
+	if _atlas_texture == null or index < 0 or index >= _atlas_columns * _atlas_rows: return null
+	if not _terrain_textures.has(index):
 		var texture := AtlasTexture.new()
-		texture.atlas = _atlas_texture
-		texture.region = Rect2(Vector2i((tile - 1) % _atlas_columns, (tile - 1) / _atlas_columns) * _atlas_tile_size, _atlas_tile_size)
-		_terrain_textures[tile] = texture
-	return _terrain_textures[tile]
+		texture.atlas = _atlas_texture; texture.region = Rect2(Vector2i(index % _atlas_columns, index / _atlas_columns) * _atlas_tile_size, _atlas_tile_size)
+		_terrain_textures[index] = texture
+	return _terrain_textures[index]
 
 
 func cell_artwork(cell: Vector2i) -> Dictionary:

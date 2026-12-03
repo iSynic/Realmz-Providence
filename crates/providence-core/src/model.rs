@@ -11,8 +11,11 @@ mod economy;
 mod encounters;
 mod media;
 mod rules;
+mod safe_actions;
 mod scenario;
 mod spells;
+mod status_effect_issues;
+mod status_effects;
 mod terrain;
 mod world;
 use action_scripts::normalize_editor_metadata;
@@ -26,8 +29,25 @@ pub use encounters::{
 };
 pub use media::{AssetDescriptor, ClassicResourceKey};
 pub use rules::*;
+pub use safe_actions::{
+    AuthoringTarget, EnhancedProgramTimeline, EnhancedTimelineStep, SafeActionContext,
+    SafeActionParameter, SafeActionVisibility, SafeAssignOp, SafeAssignScope, SafeBinaryOp,
+    SafeChoiceArm, SafeCollectionOp, SafeContentRef, SafeContentRefKind, SafeElifBranch, SafeExpr,
+    SafeLiteralValue, SafeStateScope, SafeStmt, SafeUnaryOp, SafeValueArm, SafeValueType,
+    SafeVarScope, ScenarioActionRecord, ScenarioStateVariable,
+};
 pub use scenario::*;
 pub use spells::{SourcedSpellDefinition, SpellDefinition};
+pub use status_effects::{
+    ITEM_HOOK_KEYS, KNOWN_ACTOR_STATS, MAX_FORM_ATTACK_OVERRIDES, MAX_FORM_LOCKED_SLOTS,
+    MAX_FORM_STAT_OVERRIDES, MAX_STATUS_EFFECT_MODIFIERS, MAX_STATUS_EFFECT_TAGS,
+    MAX_STATUS_EFFECTS, MONSTER_HOOK_KEYS, RecordHookOwnerKind, RecordScriptHooks, SPELL_HOOK_KEYS,
+    STATUS_EFFECT_HOOK_KEYS, STATUS_EFFECT_LOCKED_SLOTS, STATUS_EFFECT_SPELL_SCHOOLS,
+    STATUS_EFFECT_TRAITS, StatusEffectAttackOverride, StatusEffectDurationUnit,
+    StatusEffectFormOverlay, StatusEffectKind, StatusEffectModifierOp, StatusEffectRecord,
+    StatusEffectStackMode, StatusEffectStatModifier, qualified_status_effect_id,
+    record_hook_contract,
+};
 pub use terrain::*;
 pub use world::{
     LandLayout, LevelType, MapCoordinate, MapLevel, MapRuntimeMetadata, PlayerMapMarker,
@@ -35,7 +55,7 @@ pub use world::{
     SpecialLandSolidityCatalog, StartLocation, WorldModel,
 };
 
-pub const SNAPSHOT_FORMAT_VERSION: u32 = 38;
+pub const SNAPSHOT_FORMAT_VERSION: u32 = 40;
 pub const CLASSIC_MAP_SIZE: usize = 90;
 pub const CLASSIC_QUEST_FLAG_MIN: u8 = 1;
 pub const CLASSIC_QUEST_FLAG_MAX: u8 = 126;
@@ -197,6 +217,18 @@ pub struct ProjectSnapshot {
     pub treasures: Vec<TreasureRecord>,
     #[serde(default)]
     pub shops: Vec<ShopRecord>,
+    #[serde(default)]
+    pub authoring_target: AuthoringTarget,
+    #[serde(default)]
+    pub scenario_actions: Vec<ScenarioActionRecord>,
+    #[serde(default)]
+    pub state_definitions: Vec<ScenarioStateVariable>,
+    #[serde(default)]
+    pub enhanced_timelines: Vec<EnhancedProgramTimeline>,
+    #[serde(default)]
+    pub status_effects: Vec<StatusEffectRecord>,
+    #[serde(default)]
+    pub record_script_hooks: Vec<RecordScriptHooks>,
 }
 
 impl ProjectSnapshot {
@@ -242,6 +274,12 @@ impl ProjectSnapshot {
             battles: Vec::new(),
             treasures: Vec::new(),
             shops: Vec::new(),
+            authoring_target: AuthoringTarget::ClassicCompatible,
+            scenario_actions: Vec::new(),
+            state_definitions: Vec::new(),
+            enhanced_timelines: Vec::new(),
+            status_effects: Vec::new(),
+            record_script_hooks: Vec::new(),
         }
     }
 
@@ -285,6 +323,12 @@ impl ProjectSnapshot {
             &mut self.battles,
         );
         economy::normalize(&mut self.treasures, &mut self.shops);
+        safe_actions::normalize(
+            &mut self.scenario_actions,
+            &mut self.state_definitions,
+            &mut self.enhanced_timelines,
+        );
+        status_effects::normalize(&mut self.status_effects, &mut self.record_script_hooks);
     }
 }
 

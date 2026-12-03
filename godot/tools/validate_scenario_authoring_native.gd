@@ -104,8 +104,9 @@ func _contact_and_restrictions() -> void:
 	restrictions.text_editor("RestrictionMessage").text = "Choose an eligible party."
 	restrictions.draft_changed()
 	if not await _apply(restrictions, "Restrictions without imported Data RI"): return
-	restrictions.find_child("ClearRestrictions", true, false).pressed.emit()
-	if not _check(restrictions.has_unapplied_changes() and restrictions.draft_params().restrictions.maxPartySize == 6, "Clear resets only the local restriction draft"): return
+	restrictions.text_field("MaximumPartySize").text = "6"
+	restrictions.draft_changed()
+	if not _check(restrictions.has_unapplied_changes() and restrictions.draft_params().restrictions.maxPartySize == 6, "A limit edit changes only the local restriction draft"): return
 	restrictions.discard_draft()
 	if not _check(restrictions.text_field("MaximumPartySize").text == "5", "Discard restores applied restriction policy"): return
 

@@ -11,6 +11,7 @@ mod media;
 mod monsters;
 mod paint;
 mod player_maps;
+mod rebuilt_enhanced;
 mod reference_media;
 mod repairs;
 mod rules;
@@ -48,6 +49,7 @@ pub(super) fn apply(method: &str, schema: &mut Value) {
         .chain(gameplay::fields(method))
         .chain(items::fields(method))
         .chain(rules::fields(method))
+        .chain(rebuilt_enhanced::fields(method))
     {
         schema["properties"][field] = contract;
     }

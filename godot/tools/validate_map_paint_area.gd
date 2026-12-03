@@ -11,7 +11,7 @@ class AreaBridge extends PaintBridge:
 		var prepared: Dictionary = super._prepare_repair_reconnect()
 		if prepared.get("ok", false):
 			var resumed: PackedStringArray = prepared.arguments.slice(2)
-			if resumed[0] == "--native-client-id": resumed = resumed.slice(2)
+			while resumed[0] in ["--native-client-id", "--native-history-id"]: resumed = resumed.slice(2)
 			assert(resumed == captured, "Recovery changed the captured personal-library/Scrapbook support profile")
 		return prepared
 	func _request(method: String, params: Dictionary) -> Dictionary:

@@ -88,6 +88,10 @@ func validate() -> void:
 		_view.schedule_validation()
 		return
 	var token := _view.draft_token()
+	var problems: Array = _view.field_problems()
+	if not problems.is_empty():
+		_view.accept_validation(false, str(problems[0].message))
+		return
 	var params := _view.draft_params()
 	if params.has("localError"):
 		_view.accept_validation(false, str(params.localError))
@@ -95,7 +99,7 @@ func validate() -> void:
 	params["expectedRevision"] = _view.applied_revision()
 	var response := await query(_view.write_method.replace(".update", ".validate"), params)
 	if token != _view.draft_token(): return
-	if response.get("ok", false): _view.accept_validation(response.result.get("valid", false), str(response.result.get("error", "") if response.result.get("error") != null else ""))
+	if response.get("ok", false): _view.accept_validation(response.result.get("valid", false), str(response.result.get("error", "") if response.result.get("error") != null else ""), response.result)
 	elif not response.get("busy", false): _view.accept_validation(false, str(response.get("error", "Validation unavailable.")))
 
 

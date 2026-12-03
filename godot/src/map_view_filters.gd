@@ -79,7 +79,9 @@ func _render() -> void:
 	var visible_points: int = _action_points.filter(func(row): return preload("res://src/action_point_activation_presentation.gd").matches(row.get("activation", {}), state.activation_filters)).size() if state.flags.actionPoints else 0
 	%APVisibleCount.text = "%d of %d APs visible%s" % [visible_points, _action_points.size(), " · %d entry markers without APs" % _unmatched.size() if not _unmatched.is_empty() else ""]
 	%APVisibleCount.tooltip_text = "Markers without APs are preserved map content. Inspect their cells; they do not identify an executable AP."
-	%OverlayActiveCount.text="%d overlays · AP %d/%d%s" % [active, visible_points, _action_points.size(), " · filtered" if %APStatusFields.active_count() > 0 else ""]
+	var total: int = _action_points.size()
+	var points := ("%d Action Point%s" % [total, "" if total == 1 else "s"]) if visible_points == total else "%d of %d Action Points" % [visible_points, total]
+	%OverlayActiveCount.text = "%d overlays · %s%s" % [active, points, " · filtered" if %APStatusFields.active_count() > 0 else ""]
 	_render_group("randomRectangles",true)
 	_render_group("playerMaps",true)
 	var flags: Dictionary = state.flags.duplicate()

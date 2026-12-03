@@ -1,4 +1,4 @@
-use crate::model::{LevelType, ProjectSnapshot, StableId};
+use crate::model::{AuthoringTarget, LevelType, ProjectSnapshot, StableId};
 use crate::rebuilt::ApplicationMediaCatalog;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -109,7 +109,14 @@ pub fn list_targets_with_application(
     let mut items = targets(snapshot, application, query.kind, &query.context);
     items.sort_by(|left, right| (left.value, &left.label).cmp(&(right.value, &right.label)));
     items.dedup_by(|left, right| left.identity == right.identity && left.value == right.value);
-    if !needle.is_empty() {
+    // "=25" finds exactly record 25, so a name lookup is never crowded out of
+    // the page by records whose numbers merely contain the digits.
+    if let Some(exact) = needle
+        .strip_prefix('=')
+        .and_then(|value| value.trim().parse::<i32>().ok())
+    {
+        items.retain(|item| item.value == exact);
+    } else if !needle.is_empty() {
         items.retain(|item| {
             format!(
                 "{} {} {} {}",
@@ -380,11 +387,21 @@ fn extra_action_points(snapshot: &ProjectSnapshot) -> Vec<ActionTarget> {
         .extra_action_points
         .iter()
         .map(|row| {
+            // In Rebuilt Enhanced the point runs its timeline, so those steps count instead.
+            let timeline = (snapshot.authoring_target == AuthoringTarget::RebuiltEnhanced)
+                .then(|| {
+                    snapshot
+                        .enhanced_timelines
+                        .iter()
+                        .find(|timeline| timeline.owner_id == row.identity)
+                })
+                .flatten();
+            let steps = timeline.map_or(row.actions.len(), |timeline| timeline.steps.len());
             numeric(
                 &row.identity,
                 row.native_id.0,
                 "Extra Action Point",
-                format!("{} populated steps", row.actions.len()),
+                populated_steps(steps),
             )
         })
         .collect()
@@ -481,10 +498,10 @@ fn same_map_action_points(
                 row.coordinate
                     .map(|cell| {
                         format!(
-                            "{}, {} · {} populated steps",
+                            "{}, {} · {}",
                             cell.x,
                             cell.y,
-                            row.actions.len()
+                            populated_steps(row.actions.len())
                         )
                     })
                     .unwrap_or_else(|| "Unplaced preserved row".into()),
@@ -579,6 +596,13 @@ fn monsters(snapshot: &ProjectSnapshot) -> Vec<ActionTarget> {
             )
         })
         .collect()
+}
+
+fn populated_steps(count: usize) -> String {
+    format!(
+        "{count} populated step{}",
+        if count == 1 { "" } else { "s" }
+    )
 }
 
 fn numeric(identity: &StableId, value: u32, noun: &str, detail: String) -> ActionTarget {

@@ -6,7 +6,7 @@ func begin(destination: Dictionary, source_focus: Control = null) -> void:
 	%Ownership.hide()
 	%OpenReference.hide()
 	%None.text = "Unassigned"
-	%UseSelection.text = "Use XAP"
+	%UseSelection.text = "Use Extra Action Point"
 	popup_centered(Vector2i(1040, 620))
 
 func _preview(index: int) -> void:
@@ -18,7 +18,7 @@ func _preview(index: int) -> void:
 func receive_page(response: Dictionary, request_generation: int) -> void:
 	super.receive_page(response,request_generation)
 	if response.get("ok",false) and visible and request_generation == generation:
-		%Count.text = "%d–%d of %d matches · Current %d · Complete catalog" % [0 if _rows.is_empty() else _offset+1,_offset+_rows.size(),_total,context.currentValue]
+		%Count.text = "%d–%d of %d matches · Current %03d · Complete catalog" % [0 if _rows.is_empty() else _offset+1,_offset+_rows.size(),_total,context.currentValue]
 
 func receive_script(response: Dictionary, request_generation: int, identity: String) -> void:
 	if not visible or generation != request_generation or str(selected.get("identity", "")) != identity: return

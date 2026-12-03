@@ -223,6 +223,7 @@ func _reconciled(operation: ProvidenceEditorOperation, origin: Dictionary, commi
 	if not refreshed.get("ok", false): return refreshed
 	if committed or view.identity != origin.identity: return await _open(operation, origin)
 	view.rebase(int(described.result.revision))
+	if operation.record_sync != null: operation.record_sync.rebase_current(int(described.result.revision))
 	return refreshed
 
 

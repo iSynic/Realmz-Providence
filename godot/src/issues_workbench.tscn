@@ -1,7 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=6 format=3]
 
+[ext_resource type="PackedScene" path="res://src/page_title.tscn" id="page_title"]
 [ext_resource type="Script" path="res://src/issues_workbench.gd" id="1"]
 [ext_resource type="PackedScene" path="res://src/issues_filter_bar.tscn" id="2"]
+[ext_resource type="Script" path="res://src/publish_blocker_records.gd" id="3"]
 
 [sub_resource type="ButtonGroup" id="Severity"]
 
@@ -17,46 +19,18 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="DiagnosticRoutes" type="HBoxContainer" parent="Body"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="IssuesRoute" type="Button" parent="Body/DiagnosticRoutes"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Issues"
-custom_minimum_size = Vector2(0, 30)
-
-[node name="RecordsRoute" type="Button" parent="Body/DiagnosticRoutes"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Decoded Records"
-custom_minimum_size = Vector2(0, 30)
-
-[node name="EvidenceRoute" type="Button" parent="Body/DiagnosticRoutes"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Technical Details"
-custom_minimum_size = Vector2(0, 30)
-
-[node name="Purpose" type="Label" parent="Body"]
-visible = false
-unique_name_in_owner = true
-layout_mode = 2
-text = ""
-theme_type_variation = &"ItemContext"
-
-[node name="FindingsAndContext" type="HBoxContainer" parent="Body"]
+[node name="FindingsAndContext" type="HSplitContainer" parent="Body"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="Findings" type="PanelContainer" parent="Body/FindingsAndContext"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(440, 0)
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.0
+size_flags_stretch_ratio = 1.4
 theme_type_variation = &"IssuesPanel"
 
 [node name="Catalog" type="VBoxContainer" parent="Body/FindingsAndContext/Findings"]
@@ -68,18 +42,17 @@ theme_override_constants/separation = 10
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="Title" type="Label" parent="Body/FindingsAndContext/Findings/Catalog/Header"]
+[node name="Title" parent="Body/FindingsAndContext/Findings/Catalog/Header" instance=ExtResource("page_title")]
 unique_name_in_owner = true
 layout_mode = 2
-text = "SCENARIO PROBLEMS"
-theme_type_variation = &"StoryMacroHeading"
+text = "Issues"
 size_flags_horizontal = 3
 
 [node name="CheckAgain" type="Button" parent="Body/FindingsAndContext/Findings/Catalog/Header"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Check Again"
-custom_minimum_size = Vector2(0, 30)
+text = "Check again"
+custom_minimum_size = Vector2(110, 30)
 
 [node name="ReviewImport" type="Button" parent="Body/FindingsAndContext/Findings/Catalog/Header"]
 unique_name_in_owner = true
@@ -93,13 +66,6 @@ layout_mode = 2
 text = "Open a scenario to check for problems."
 theme_type_variation = &"ItemContext"
 
-[node name="ReadinessBoundary" type="Label" parent="Body/FindingsAndContext/Findings/Catalog"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Export readiness: Publish"
-theme_type_variation = &"ItemContext"
-autowrap_mode = 3
-
 [node name="SearchRow" type="HBoxContainer" parent="Body/FindingsAndContext/Findings/Catalog"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -108,7 +74,7 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "Search problems, owners and fields..."
+placeholder_text = "Search problems, records and fields…"
 
 [node name="ClearFilters" type="Button" parent="Body/FindingsAndContext/Findings/Catalog/SearchRow"]
 unique_name_in_owner = true
@@ -194,8 +160,9 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.0
-custom_minimum_size = Vector2(480,0)
+custom_minimum_size = Vector2(360,0)
 theme_type_variation = &"IssuesPanel"
+metadata/max_width = 560.0
 
 [node name="InspectorBody" type="VBoxContainer" parent="Body/FindingsAndContext/SelectedProblemInspector"]
 unique_name_in_owner = true
@@ -205,7 +172,7 @@ theme_override_constants/separation = 14
 [node name="InspectorHeading" type="Label" parent="Body/FindingsAndContext/SelectedProblemInspector/InspectorBody"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "FINDING DETAILS"
+text = "FINDING"
 theme_type_variation = &"ItemHeading"
 
 [node name="InspectorScroll" type="ScrollContainer" parent="Body/FindingsAndContext/SelectedProblemInspector/InspectorBody"]
@@ -259,7 +226,7 @@ theme_override_constants/separation = 14
 [node name="DestinationHeading" type="Label" parent="Body/FindingsAndContext/SelectedProblemInspector/InspectorBody/InspectorScroll/Context/DestinationPanel/Destination"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "DESTINATION"
+text = "WHERE TO FIX IT"
 theme_type_variation = &"ItemUsesHeading"
 
 [node name="FindingDestination" type="Label" parent="Body/FindingsAndContext/SelectedProblemInspector/InspectorBody/InspectorScroll/Context/DestinationPanel/Destination"]
@@ -282,14 +249,14 @@ layout_mode = 2
 [node name="FindUses" type="Button" parent="Body/FindingsAndContext/SelectedProblemInspector/InspectorBody/InspectorScroll/Context/DiagnosticActions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Find uses / Trace..."
+text = "Find uses…"
 custom_minimum_size = Vector2(0, 30)
 disabled = true
 
 [node name="OpenRecords" type="Button" parent="Body/FindingsAndContext/SelectedProblemInspector/InspectorBody/InspectorScroll/Context/DiagnosticActions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Decoded record..."
+text = "Decoded record…"
 custom_minimum_size = Vector2(0, 30)
 disabled = true
 
@@ -341,6 +308,115 @@ theme_type_variation = &"ItemContext"
 [node name="OpenEvidence" type="Button" parent="Body/FindingsAndContext/SelectedProblemInspector/InspectorBody"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Technical Details..."
+text = "Technical details…"
 custom_minimum_size = Vector2(0, 30)
 disabled = true
+
+[node name="CleanState" type="VBoxContainer" parent="Body"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="CleanHeader" type="HBoxContainer" parent="Body/CleanState"]
+layout_mode = 2
+
+[node name="CleanHeading" parent="Body/CleanState/CleanHeader" instance=ExtResource("page_title")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Issues"
+
+[node name="CleanCheckAgain" type="Button" parent="Body/CleanState/CleanHeader"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 30)
+layout_mode = 2
+text = "Check again"
+
+[node name="BlockedState" type="VBoxContainer" parent="Body/CleanState"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="BlockedBody" type="Label" parent="Body/CleanState/BlockedState"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="BlockerRows" type="VBoxContainer" parent="Body/CleanState/BlockedState"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 0
+script = ExtResource("3")
+rows_as_findings = true
+
+[node name="BlockedActions" type="HBoxContainer" parent="Body/CleanState/BlockedState"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="OpenReadiness" type="Button" parent="Body/CleanState/BlockedState/BlockedActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+text = "Open Readiness"
+
+[node name="BlockedShowAll" type="LinkButton" parent="Body/CleanState/BlockedState/BlockedActions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 13
+underline = 0
+
+[node name="CleanCenter" type="CenterContainer" parent="Body/CleanState"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Column" type="VBoxContainer" parent="Body/CleanState/CleanCenter"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="Badge" type="Label" parent="Body/CleanState/CleanCenter/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "✓"
+horizontal_alignment = 1
+
+[node name="CleanTitle" type="Label" parent="Body/CleanState/CleanCenter/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "This scenario has no problems"
+horizontal_alignment = 1
+
+[node name="CleanBody" type="Label" parent="Body/CleanState/CleanCenter/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Every map, script, battle, item and asset check passed. The next step is to publish the scenario."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="CleanActions" type="HBoxContainer" parent="Body/CleanState/CleanCenter/Column"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="GoToPublish" type="Button" parent="Body/CleanState/CleanCenter/Column/CleanActions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_type_variation = &"IssuesPrimary"
+text = "Go to Publish"
+
+[node name="CleanShowAll" type="LinkButton" parent="Body/CleanState/CleanCenter/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Show hidden findings (stock records no scenario script calls)"
+underline = 0

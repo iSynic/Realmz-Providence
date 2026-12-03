@@ -12,8 +12,10 @@ func has_changes() -> bool:
 	return super.has_changes() or preferred_id != null
 
 
+# An absent preference and 0 both mean "no preferred number".
 func edit_preferred_id(value: Variant) -> void:
-	preferred_id = null if values_match(value, document.get("preferredScenarioMonsterId")) else value
+	var stored: Variant = document.get("preferredScenarioMonsterId")
+	preferred_id = null if values_match(value, 0 if stored == null else stored) else value
 	changed.emit()
 
 

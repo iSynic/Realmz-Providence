@@ -1,4 +1,5 @@
 use super::*;
+use crate::history_steps::confirmed;
 
 pub(super) fn module(title: &str) -> Vec<u8> {
     let mut bytes = vec![0; 1084 + 1024];
@@ -45,15 +46,9 @@ fn music_import_preserves_module_and_rejects_unreviewed_source_changes() {
     assert_eq!(f.project.read_blob(&asset.blob).unwrap(), bytes);
     let (_, reopened) = ProjectStore::open_session(f.project.root()).unwrap();
     assert_eq!(reopened.snapshot().assets, f.session.snapshot().assets);
-    assert_eq!(
-        f.request("history.undo", json!({"expectedRevision":1}))["ok"],
-        true
-    );
+    assert_eq!(f.request("history.undo", confirmed(1))["ok"], true);
     assert!(f.session.snapshot().assets.is_empty());
-    assert_eq!(
-        f.request("history.redo", json!({"expectedRevision":2}))["ok"],
-        true
-    );
+    assert_eq!(f.request("history.redo", confirmed(2))["ok"], true);
     assert_music_export_after_unrelated_edit(&mut f, &bytes);
 }
 

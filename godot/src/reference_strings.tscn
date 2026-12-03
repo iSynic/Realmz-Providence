@@ -1,91 +1,252 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
-[ext_resource path="res://src/reference_strings.gd" type="Script" id="1"]
+[ext_resource type="Script" path="res://src/reference_strings.gd" id="1"]
+[ext_resource type="Theme" path="res://src/text_workbench_theme.tres" id="2"]
 
-[node name="Reference Strings" type="HSplitContainer"]
+[node name="Reference Strings" type="VBoxContainer"]
 custom_minimum_size = Vector2(900, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-split_offset = 320
+theme = ExtResource("2")
 script = ExtResource("1")
 
-[node name="ReferenceGroupBrowser" type="VBoxContainer" parent="."]
-custom_minimum_size = Vector2(320, 0)
-layout_mode = 2
-[node name="ReferenceStringsHeader" type="Label" parent="ReferenceGroupBrowser"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.839216, 0.721569, 0.458824, 1)
-text = "REFERENCE STRINGS"
-[node name="ReferenceSearch" type="LineEdit" parent="ReferenceGroupBrowser"]
-unique_name_in_owner = true
-layout_mode = 2
-placeholder_text = "Search type, signed ID, or text…"
-[node name="ResourceTypeFilter" type="HBoxContainer" parent="ReferenceGroupBrowser"]
-layout_mode = 2
-[node name="STR" type="Button" parent="ReferenceGroupBrowser/ResourceTypeFilter"]
-layout_mode = 2
-text = "STR#"
-[node name="TEXT" type="Button" parent="ReferenceGroupBrowser/ResourceTypeFilter"]
-layout_mode = 2
-text = "TEXT"
-[node name="Styl" type="Button" parent="ReferenceGroupBrowser/ResourceTypeFilter"]
-layout_mode = 2
-text = "styl"
-[node name="ReferenceGroupList" type="ItemList" parent="ReferenceGroupBrowser"]
-unique_name_in_owner = true
+[node name="Page" type="HBoxContainer" parent="."]
 layout_mode = 2
 size_flags_vertical = 3
-[node name="ReferenceGroupStatus" type="Label" parent="ReferenceGroupBrowser"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "No bounded resource projection available."
+theme_override_constants/separation = 0
 
-[node name="ReferenceDetailScroll" type="ScrollContainer" parent="."]
+[node name="Body" type="HSplitContainer" parent="Page"]
 layout_mode = 2
 size_flags_horizontal = 3
+split_offset = 40
+
+[node name="RightGutter" type="Control" parent="Page"]
+layout_mode = 2
+custom_minimum_size = Vector2(12, 0)
+
+[node name="SidebarPanel" type="PanelContainer" parent="Page/Body"]
+layout_mode = 2
+custom_minimum_size = Vector2(330, 0)
+metadata/max_width = 560.0
+theme_type_variation = &"DocumentPanel"
+
+[node name="ReferenceGroupBrowser" type="VBoxContainer" parent="Page/Body/SidebarPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderRow" type="HBoxContainer" parent="Page/Body/SidebarPanel/ReferenceGroupBrowser"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ReferenceStringsHeader" type="Label" parent="Page/Body/SidebarPanel/ReferenceGroupBrowser/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "REFERENCE TEXT"
+size_flags_horizontal = 3
+theme_type_variation = &"SectionHeading"
+
+[node name="ReferenceGroupStatus" type="Label" parent="Page/Body/SidebarPanel/ReferenceGroupBrowser/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0 lists"
+theme_type_variation = &"HelpText"
+
+[node name="ReferenceSearch" type="LineEdit" parent="Page/Body/SidebarPanel/ReferenceGroupBrowser"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Search names or text…"
+clear_button_enabled = true
+
+[node name="ResourceTypeFilter" type="HFlowContainer" parent="Page/Body/SidebarPanel/ReferenceGroupBrowser"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 6
+
+[node name="All" type="Button" parent="Page/Body/SidebarPanel/ReferenceGroupBrowser/ResourceTypeFilter"]
+layout_mode = 2
+text = "All"
+toggle_mode = true
+
+[node name="Characters" type="Button" parent="Page/Body/SidebarPanel/ReferenceGroupBrowser/ResourceTypeFilter"]
+layout_mode = 2
+text = "Characters"
+toggle_mode = true
+
+[node name="Items" type="Button" parent="Page/Body/SidebarPanel/ReferenceGroupBrowser/ResourceTypeFilter"]
+layout_mode = 2
+text = "Items"
+toggle_mode = true
+
+[node name="Spells" type="Button" parent="Page/Body/SidebarPanel/ReferenceGroupBrowser/ResourceTypeFilter"]
+layout_mode = 2
+text = "Spells"
+toggle_mode = true
+
+[node name="ScrollingText" type="Button" parent="Page/Body/SidebarPanel/ReferenceGroupBrowser/ResourceTypeFilter"]
+layout_mode = 2
+text = "Scrolling text"
+toggle_mode = true
+
+[node name="Other" type="Button" parent="Page/Body/SidebarPanel/ReferenceGroupBrowser/ResourceTypeFilter"]
+layout_mode = 2
+text = "Other"
+toggle_mode = true
+
+[node name="ReferenceGroupList" type="ItemList" parent="Page/Body/SidebarPanel/ReferenceGroupBrowser"]
+unique_name_in_owner = true
+layout_mode = 2
 size_flags_vertical = 3
-horizontal_scroll_mode = 0
-[node name="ReferenceDetail" type="VBoxContainer" parent="ReferenceDetailScroll"]
-custom_minimum_size = Vector2(560, 0)
+theme_type_variation = &"GroupList"
+
+[node name="EditorPanel" type="PanelContainer" parent="Page/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(520, 0)
+theme_type_variation = &"DocumentPanel"
+
+[node name="ReferenceDetail" type="VBoxContainer" parent="Page/Body/EditorPanel"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10
-[node name="ReferenceIdentity" type="Label" parent="ReferenceDetailScroll/ReferenceDetail"]
+
+[node name="DetailHeader" type="HBoxContainer" parent="Page/Body/EditorPanel/ReferenceDetail"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ReferenceIdentity" type="Label" parent="Page/Body/EditorPanel/ReferenceDetail/DetailHeader"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.839216, 0.721569, 0.458824, 1)
-text = "Select a reference resource"
-[node name="EntryTable" type="Tree" parent="ReferenceDetailScroll/ReferenceDetail"]
+text = "Select a list"
+theme_type_variation = &"DocumentTitle"
+
+[node name="ReadOnlyBadge" type="Label" parent="Page/Body/EditorPanel/ReferenceDetail/DetailHeader"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 330)
 layout_mode = 2
+text = "Read-only"
+size_flags_vertical = 4
+theme_type_variation = &"HelpText"
+
+[node name="ReasonRow" type="HBoxContainer" parent="Page/Body/EditorPanel/ReferenceDetail"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DisabledReason" type="Label" parent="Page/Body/EditorPanel/ReferenceDetail/ReasonRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Reference text is read-only here."
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
+
+[node name="EntryRow" type="HBoxContainer" parent="Page/Body/EditorPanel/ReferenceDetail"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.6
+theme_override_constants/separation = 0
+
+[node name="TableColumn" type="VBoxContainer" parent="Page/Body/EditorPanel/ReferenceDetail/EntryRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="TableTools" type="HBoxContainer" parent="Page/Body/EditorPanel/ReferenceDetail/EntryRow/TableColumn"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="EntrySummary" type="Label" parent="Page/Body/EditorPanel/ReferenceDetail/EntryRow/TableColumn/TableTools"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+size_flags_horizontal = 3
+clip_text = true
+theme_type_variation = &"HelpText"
+
+[node name="EntryFind" type="LineEdit" parent="Page/Body/EditorPanel/ReferenceDetail/EntryRow/TableColumn/TableTools"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(220, 0)
+placeholder_text = "Find in this list…"
+clear_button_enabled = true
+
+[node name="OpenOwnerEditor" type="Button" parent="Page/Body/EditorPanel/ReferenceDetail/EntryRow/TableColumn/TableTools"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+text = "Open Characters & Magic"
+theme_type_variation = &"LinkAction"
+
+[node name="EntryTable" type="Tree" parent="Page/Body/EditorPanel/ReferenceDetail/EntryRow/TableColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 120)
+size_flags_vertical = 3
 columns = 2
 column_titles_visible = true
-[node name="EditableText" type="TextEdit" parent="ReferenceDetailScroll/ReferenceDetail"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 160)
-layout_mode = 2
-editable = false
-placeholder_text = "TEXT resources become editable only when an exact source projection is present."
-[node name="SourceProvenance" type="Label" parent="ReferenceDetailScroll/ReferenceDetail"]
-unique_name_in_owner = true
-layout_mode = 2
-autowrap_mode = 2
-text = "SOURCE  ·  exact type + signed resource ID · same-ID styl companion remains preservation evidence"
-[node name="StyleEvidence" type="Label" parent="ReferenceDetailScroll/ReferenceDetail"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "STYLE EVIDENCE  ·  collapsed until a styl companion is selected"
-[node name="DisabledReason" type="Label" parent="ReferenceDetailScroll/ReferenceDetail"]
-unique_name_in_owner = true
-layout_mode = 2
-autowrap_mode = 2
-theme_override_colors/font_color = Color(0.94902, 0.788235, 0.298039, 1)
-text = "Reference text editing is visible-disabled until its typed update command is available."
+hide_root = true
+select_mode = 1
 
-[connection signal="text_changed" from="ReferenceGroupBrowser/ReferenceSearch" to="." method="_on_search_changed"]
-[connection signal="pressed" from="ReferenceGroupBrowser/ResourceTypeFilter/STR" to="." method="_on_type_filter_pressed" binds=["STR#"]]
-[connection signal="pressed" from="ReferenceGroupBrowser/ResourceTypeFilter/TEXT" to="." method="_on_type_filter_pressed" binds=["TEXT"]]
-[connection signal="pressed" from="ReferenceGroupBrowser/ResourceTypeFilter/Styl" to="." method="_on_type_filter_pressed" binds=["styl"]]
-[connection signal="item_selected" from="ReferenceGroupBrowser/ReferenceGroupList" to="." method="_on_group_selected"]
+[node name="TableFill" type="Control" parent="Page/Body/EditorPanel/ReferenceDetail/EntryRow/TableColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.001
+mouse_filter = 2
+
+[node name="EntrySpacer" type="Control" parent="Page/Body/EditorPanel/ReferenceDetail/EntryRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.001
+mouse_filter = 2
+
+[node name="EditableText" type="TextEdit" parent="Page/Body/EditorPanel/ReferenceDetail"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+custom_minimum_size = Vector2(0, 140)
+size_flags_vertical = 3
+editable = false
+wrap_mode = 1
+placeholder_text = "This scrolling text is empty."
+
+[node name="DeveloperDisclosure" type="Button" parent="Page/Body/EditorPanel/ReferenceDetail"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Show developer details · source file, resource type and ID"
+toggle_mode = true
+alignment = 0
+size_flags_horizontal = 0
+theme_type_variation = &"DisclosureAction"
+
+[node name="DeveloperDetails" type="VBoxContainer" parent="Page/Body/EditorPanel/ReferenceDetail"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+theme_override_constants/separation = 4
+
+[node name="SourceProvenance" type="Label" parent="Page/Body/EditorPanel/ReferenceDetail/DeveloperDetails"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+autowrap_mode = 3
+theme_type_variation = &"CodeText"
+
+[node name="StyleEvidence" type="Label" parent="Page/Body/EditorPanel/ReferenceDetail/DeveloperDetails"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+autowrap_mode = 3
+theme_type_variation = &"CodeText"
+
+[connection signal="text_changed" from="Page/Body/SidebarPanel/ReferenceGroupBrowser/ReferenceSearch" to="." method="_on_search_changed"]
+[connection signal="pressed" from="Page/Body/SidebarPanel/ReferenceGroupBrowser/ResourceTypeFilter/All" to="." method="_on_type_filter_pressed" binds=[""]]
+[connection signal="pressed" from="Page/Body/SidebarPanel/ReferenceGroupBrowser/ResourceTypeFilter/Characters" to="." method="_on_type_filter_pressed" binds=["Characters"]]
+[connection signal="pressed" from="Page/Body/SidebarPanel/ReferenceGroupBrowser/ResourceTypeFilter/Items" to="." method="_on_type_filter_pressed" binds=["Items"]]
+[connection signal="pressed" from="Page/Body/SidebarPanel/ReferenceGroupBrowser/ResourceTypeFilter/Spells" to="." method="_on_type_filter_pressed" binds=["Spells"]]
+[connection signal="pressed" from="Page/Body/SidebarPanel/ReferenceGroupBrowser/ResourceTypeFilter/ScrollingText" to="." method="_on_type_filter_pressed" binds=["Scrolling text"]]
+[connection signal="pressed" from="Page/Body/SidebarPanel/ReferenceGroupBrowser/ResourceTypeFilter/Other" to="." method="_on_type_filter_pressed" binds=["Other"]]
+[connection signal="item_selected" from="Page/Body/SidebarPanel/ReferenceGroupBrowser/ReferenceGroupList" to="." method="_on_group_selected"]

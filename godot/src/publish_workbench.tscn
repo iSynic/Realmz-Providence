@@ -1,6 +1,9 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=5 format=3]
 
+[ext_resource type="PackedScene" path="res://src/page_title.tscn" id="page_title"]
 [ext_resource path="res://src/publish_workbench.gd" type="Script" id="1"]
+[ext_resource path="res://src/publish_blocker_records.gd" type="Script" id="2"]
+[ext_resource path="res://src/section_heading_label.tres" type="LabelSettings" id="3"]
 
 [node name="PublishWorkbench" type="VBoxContainer"]
 custom_minimum_size = Vector2(1060, 0)
@@ -10,22 +13,35 @@ theme_override_constants/separation = 10
 script = ExtResource("1")
 
 [node name="Header" type="HBoxContainer" parent="."]
+custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
+theme_override_constants/separation = 10
 
-[node name="Title" type="Label" parent="Header"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 18
-text = "PUBLISH SCENARIO"
-
-[node name="ProjectContext" type="Label" parent="Header"]
+[node name="Title" parent="Header" instance=ExtResource("page_title")]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
-text = "No project open"
+text = "Publish"
+
+[node name="PublishSummary" type="Label" parent="Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(0.560784, 0.627451, 0.678431, 1)
+text = ""
+
+[node name="Recheck" type="Button" parent="Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 30)
+layout_mode = 2
+size_flags_vertical = 4
+disabled = true
+text = "Check again"
 
 [node name="PublishPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 0
 
 [node name="Margin" type="MarginContainer" parent="PublishPanel"]
 layout_mode = 2
@@ -56,11 +72,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(210, 36)
 layout_mode = 2
 disabled = true
-text = "Export Selected Target…"
-
-[node name="Spacer" type="Control" parent="PublishPanel/Margin/Layout/Controls"]
-layout_mode = 2
-size_flags_horizontal = 3
+text = "Publish Selected Target…"
 
 [node name="ApplicationLibraryStatus" type="Label" parent="PublishPanel/Margin/Layout/Controls"]
 unique_name_in_owner = true
@@ -68,42 +80,31 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
 text = "Application media library · not configured"
 
-[node name="PublishSummary" type="Label" parent="PublishPanel/Margin/Layout"]
+[node name="TargetNote" type="Label" parent="PublishPanel/Margin/Layout"]
+unique_name_in_owner = true
 visible = false
-unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.560784, 0.627451, 0.678431, 1)
-text = ""
-
-[node name="TrimExtraCodeTail" type="CheckBox" parent="PublishPanel/Margin/Layout"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Trim inaccessible Extra Code tail from export"
-tooltip_text = "Only unchanged imported Data EDCD bytes beyond Castle's row address range. Interior gaps and project source bytes stay intact."
-
-[node name="TrimNotice" type="Label" parent="PublishPanel/Margin/Layout"]
-unique_name_in_owner = true
-layout_mode = 2
+theme_override_colors/font_color = Color(0.901961, 0.705882, 0.313726, 1)
 autowrap_mode = 3
-visible = false
-theme_override_colors/font_color = Color(0.9, 0.71, 0.4, 1)
-
+text = ""
 [node name="TrimConfirmation" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true
 title = "Export without inaccessible Extra Code bytes?"
 ok_button_text = "Export trimmed copy"
 
-[node name="Columns" type="HBoxContainer" parent="."]
+[node name="Columns" type="HSplitContainer" parent="."]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
 [node name="Left" type="VBoxContainer" parent="Columns"]
+custom_minimum_size = Vector2(440, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10
 
 [node name="ReadinessPanel" type="PanelContainer" parent="Columns/Left"]
+unique_name_in_owner = true
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="Columns/Left/ReadinessPanel"]
@@ -117,9 +118,12 @@ theme_override_constants/margin_bottom = 10
 layout_mode = 2
 theme_override_constants/separation = 7
 
-[node name="Heading" type="Label" parent="Columns/Left/ReadinessPanel/Margin/Layout"]
+[node name="ReadinessHeading" type="Label" parent="Columns/Left/ReadinessPanel/Margin/Layout"]
+unique_name_in_owner = true
 layout_mode = 2
-text = "PACKAGE READINESS"
+label_settings = ExtResource("3")
+uppercase = true
+text = "Readiness"
 
 [node name="ReadinessStatus" type="Label" parent="Columns/Left/ReadinessPanel/Margin/Layout"]
 unique_name_in_owner = true
@@ -127,31 +131,42 @@ layout_mode = 2
 autowrap_mode = 3
 text = "No project open."
 
-[node name="ReadinessRevision" type="Label" parent="Columns/Left/ReadinessPanel/Margin/Layout"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
-text = "No current plan."
-
 [node name="BlockerGroups" type="RichTextLabel" parent="Columns/Left/ReadinessPanel/Margin/Layout"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 128)
 layout_mode = 2
 bbcode_enabled = true
-fit_content = false
+fit_content = true
 autowrap_mode = 3
 
-[node name="Recheck" type="Button" parent="Columns/Left/ReadinessPanel/Margin/Layout"]
+[node name="BlockerRecords" type="VBoxContainer" parent="Columns/Left/ReadinessPanel/Margin/Layout"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(110, 34)
+visible = false
 layout_mode = 2
-size_flags_horizontal = 0
-disabled = true
-text = "Recheck"
+theme_override_constants/separation = 4
+script = ExtResource("2")
+
+[node name="ReadinessActions" type="HBoxContainer" parent="Columns/Left/ReadinessPanel/Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="OpenReadiness" type="Button" parent="Columns/Left/ReadinessPanel/Margin/Layout/ReadinessActions"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+text = "Open Readiness"
+
+[node name="GoToPlan" type="Button" parent="Columns/Left/ReadinessPanel/Margin/Layout/ReadinessActions"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+text = "Go to Export Plan"
 
 [node name="DiagnosticsPanel" type="PanelContainer" parent="Columns/Left"]
+unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 3
 
 [node name="Margin" type="MarginContainer" parent="Columns/Left/DiagnosticsPanel"]
 layout_mode = 2
@@ -165,14 +180,16 @@ layout_mode = 2
 
 [node name="Heading" type="Label" parent="Columns/Left/DiagnosticsPanel/Margin/Layout"]
 layout_mode = 2
-text = "EXPORT DIAGNOSTICS"
+label_settings = ExtResource("3")
+uppercase = true
+text = "Publish result"
 
 [node name="ExportDiagnostics" type="RichTextLabel" parent="Columns/Left/DiagnosticsPanel/Margin/Layout"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-size_flags_vertical = 3
 bbcode_enabled = true
-fit_content = false
+fit_content = true
 text = "No export attempt yet."
 
 [node name="RepairIssue" type="Button" parent="Columns/Left/DiagnosticsPanel/Margin/Layout"]
@@ -199,14 +216,121 @@ size_flags_horizontal = 0
 disabled = true
 text = "Open Output"
 
+[node name="BenchmarkPanel" type="PanelContainer" parent="Columns/Left"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Columns/Left/BenchmarkPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="Layout" type="VBoxContainer" parent="Columns/Left/BenchmarkPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="BenchmarkHeader" type="HBoxContainer" parent="Columns/Left/BenchmarkPanel/Margin/Layout"]
+layout_mode = 2
+
+
+[node name="BenchmarkStatus" type="Label" parent="Columns/Left/BenchmarkPanel/Margin/Layout/BenchmarkHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Not run yet. Run benchmark measures how long the current checks take."
+
+[node name="RunBenchmark" type="Button" parent="Columns/Left/BenchmarkPanel/Margin/Layout/BenchmarkHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+disabled = true
+text = "Run benchmark"
+
+[node name="BenchmarkMetrics" type="Label" parent="Columns/Left/BenchmarkPanel/Margin/Layout"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
+autowrap_mode = 3
+
+[node name="DeveloperPanel" type="PanelContainer" parent="Columns/Left"]
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Columns/Left/DeveloperPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 6
+
+[node name="Layout" type="VBoxContainer" parent="Columns/Left/DeveloperPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="DeveloperToggle" type="Button" parent="Columns/Left/DeveloperPanel/Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+flat = true
+alignment = 0
+text = "▸  Developer details"
+tooltip_text = "Checked revision, raw readiness codes, Classic export options and the project benchmark."
+
+[node name="DeveloperBody" type="VBoxContainer" parent="Columns/Left/DeveloperPanel/Margin/Layout"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ProjectContext" type="Label" parent="Columns/Left/DeveloperPanel/Margin/Layout/DeveloperBody"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
+text = "No project open"
+
+
+[node name="ReadinessRevision" type="Label" parent="Columns/Left/DeveloperPanel/Margin/Layout/DeveloperBody"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
+text = "No current plan."
+
+
+[node name="BlockerCodes" type="Label" parent="Columns/Left/DeveloperPanel/Margin/Layout/DeveloperBody"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
+autowrap_mode = 3
+text = ""
+
+[node name="TrimExtraCodeTail" type="CheckBox" parent="Columns/Left/DeveloperPanel/Margin/Layout/DeveloperBody"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Trim inaccessible Extra Code tail from export"
+tooltip_text = "Only unchanged imported Data EDCD bytes beyond Castle's row address range. Interior gaps and project source bytes stay intact."
+
+
+[node name="TrimNotice" type="Label" parent="Columns/Left/DeveloperPanel/Margin/Layout/DeveloperBody"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+visible = false
+theme_override_colors/font_color = Color(0.9, 0.71, 0.4, 1)
+
+
 [node name="Right" type="VBoxContainer" parent="Columns"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 0)
+metadata/max_width = 560.0
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10
 
 [node name="FilesPanel" type="PanelContainer" parent="Columns/Right"]
+unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 3
 
 [node name="Margin" type="MarginContainer" parent="Columns/Right/FilesPanel"]
 layout_mode = 2
@@ -222,13 +346,16 @@ theme_override_constants/separation = 6
 [node name="FilesHeading" type="Label" parent="Columns/Right/FilesPanel/Margin/Layout"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "TARGET FILES"
+label_settings = ExtResource("3")
+uppercase = true
+text = "Files to publish"
 
 [node name="FilesNotice" type="Label" parent="Columns/Right/FilesPanel/Margin/Layout"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.898039, 0.709804, 0.403922, 1)
-text = "No current file plan."
+theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
+autowrap_mode = 3
+text = "Run the check to list the files this target publishes."
 
 [node name="FilesMeta" type="Label" parent="Columns/Right/FilesPanel/Margin/Layout"]
 unique_name_in_owner = true
@@ -250,6 +377,7 @@ editable = false
 placeholder_text = "Select a file to inspect its full path"
 
 [node name="Paging" type="HBoxContainer" parent="Columns/Right/FilesPanel/Margin/Layout"]
+unique_name_in_owner = true
 layout_mode = 2
 
 [node name="PreviousPage" type="Button" parent="Columns/Right/FilesPanel/Margin/Layout/Paging"]
@@ -289,45 +417,6 @@ unique_name_in_owner = true
 layout_mode = 2
 disabled = true
 text = "Next"
-
-[node name="BenchmarkPanel" type="PanelContainer" parent="Columns/Right"]
-layout_mode = 2
-
-[node name="Margin" type="MarginContainer" parent="Columns/Right/BenchmarkPanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 10
-
-[node name="Layout" type="VBoxContainer" parent="Columns/Right/BenchmarkPanel/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="Header" type="HBoxContainer" parent="Columns/Right/BenchmarkPanel/Margin/Layout"]
-layout_mode = 2
-
-[node name="Heading" type="Label" parent="Columns/Right/BenchmarkPanel/Margin/Layout/Header"]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "PROJECT BENCHMARK"
-
-[node name="RunBenchmark" type="Button" parent="Columns/Right/BenchmarkPanel/Margin/Layout/Header"]
-unique_name_in_owner = true
-layout_mode = 2
-disabled = true
-text = "Run Again"
-
-[node name="BenchmarkMetrics" type="Label" parent="Columns/Right/BenchmarkPanel/Margin/Layout"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "No measurement yet."
-
-[node name="BenchmarkStatus" type="Label" parent="Columns/Right/BenchmarkPanel/Margin/Layout"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
-text = "Measurement only; not an export or performance certification."
 
 [node name="ClassicParentPicker" type="FileDialog" parent="."]
 unique_name_in_owner = true

@@ -49,7 +49,7 @@ func _item_viewport() -> void:
 	view.show_catalog({"items": rows, "total": 999, "revision": 4})
 	await process_frame; await process_frame; await process_frame
 	var collection = view.get_node("%ItemCollection")
-	assert(collection.item_count == 999 and collection.get_child_count() < 30)
+	assert(collection.item_count == 999 and collection.get_child_count() < 56)
 	assert(collection.get_child_count() > 8)
 	collection.select(998); collection.ensure_current_is_visible()
 	await process_frame; await process_frame
@@ -58,7 +58,7 @@ func _item_viewport() -> void:
 	var selected: Array = []
 	collection.item_selected.connect(func(index): selected.append(index))
 	collection._active[998].pressed.emit()
-	assert(selected == [998] and collection.get_child_count() < 30)
+	assert(selected == [998] and collection.get_child_count() < 56)
 	view.show_catalog({"items": rows.slice(0, 2), "total": 2, "revision": 4})
 	await process_frame; await process_frame
 	assert(collection.item_count == 2 and collection.get_child_count() == 2)

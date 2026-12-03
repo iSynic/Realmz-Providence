@@ -20,7 +20,11 @@ pub(crate) fn opcode_92_random_rectangle_targets<'a>(
     Ok(targets)
 }
 
-pub(crate) fn projectable_opcode_92_random_rectangle_targets<'a>(
+/// Rectangle slots a projectable program mutates: opcode 92 through its Extra
+/// Code target, and opcode 23 (land) or -23 (dungeon) through words 0 and 1.
+/// Castle keeps all 20 native slots, so a referenced empty slot still needs a
+/// runtime identity even though the decoder omits empty rectangles.
+pub(crate) fn projectable_random_rectangle_mutation_targets<'a>(
     snapshot: &ProjectSnapshot,
     programs: impl IntoIterator<Item = &'a RebuiltV3ScenarioProgram>,
 ) -> BTreeMap<StableId, BTreeSet<usize>> {
@@ -29,16 +33,45 @@ pub(crate) fn projectable_opcode_92_random_rectangle_targets<'a>(
         for instruction in program
             .instructions
             .iter()
-            .filter(|instruction| instruction.opcode == 92)
+            .filter(|instruction| matches!(instruction.opcode, 23 | -23 | 92))
         {
-            if let Ok((map, slot)) =
-                opcode_92_random_rectangle_target(snapshot, program, instruction)
-            {
+            let target = if instruction.opcode == 92 {
+                opcode_92_random_rectangle_target(snapshot, program, instruction).ok()
+            } else {
+                random_region_write_target(snapshot, instruction)
+            };
+            if let Some((map, slot)) = target {
                 targets.entry(map).or_default().insert(slot);
             }
         }
     }
     targets
+}
+
+fn random_region_write_target(
+    snapshot: &ProjectSnapshot,
+    instruction: &RebuiltV3ClassicInstruction,
+) -> Option<(StableId, usize)> {
+    let values = instruction
+        .extra_code
+        .as_deref()
+        .filter(|values| values.len() >= 5)?;
+    let level_type = if instruction.opcode == -23 {
+        LevelType::Dungeon
+    } else {
+        LevelType::Land
+    };
+    let slot = usize::try_from(values[1]).ok().filter(|slot| *slot < 20)?;
+    snapshot
+        .world
+        .maps
+        .iter()
+        .find(|map| {
+            map.level_type == level_type
+                && i32::try_from(map.native_index).ok() == Some(i32::from(values[0]))
+                && map.runtime.is_some()
+        })
+        .map(|map| (map.identity.clone(), slot))
 }
 
 fn opcode_92_random_rectangle_target(

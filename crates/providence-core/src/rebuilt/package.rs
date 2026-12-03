@@ -8,9 +8,10 @@ mod metadata;
 pub use contracts::{
     REBUILT_V3_REQUIRED_DOCUMENTS, REBUILT_V3_SCHEMA_SHA256, REBUILT_V3_SUPPORTED_CAPABILITIES,
     REBUILT_V4_SCHEMA_SHA256, REBUILT_V5_SCHEMA_SHA256, REBUILT_V6_SCHEMA_SHA256,
-    REBUILT_V7_SCHEMA_SHA256, RebuiltV3CompilerIdentity, RebuiltV3FileInput,
-    RebuiltV3FileIntegrity, RebuiltV3Manifest, RebuiltV3ManifestArtifact,
-    RebuiltV3ManifestCompiler, RebuiltV3ManifestEngine, RebuiltV3ManifestError,
+    REBUILT_V7_SCHEMA_SHA256, REBUILT_V8_SCHEMA_SHA256, REBUILT_V9_SCHEMA_SHA256,
+    RebuiltV3CompilerIdentity, RebuiltV3FileInput, RebuiltV3FileIntegrity, RebuiltV3Manifest,
+    RebuiltV3ManifestArtifact, RebuiltV3ManifestCompiler, RebuiltV3ManifestEngine,
+    RebuiltV3ManifestError,
 };
 pub use integrity::{is_rebuilt_v3_package_path, rebuilt_v3_media_digest};
 
@@ -111,6 +112,39 @@ pub fn compile_rebuilt_v7_manifest(
         inputs,
         7,
         REBUILT_V7_SCHEMA_SHA256,
+    )
+}
+
+pub fn compile_rebuilt_v8_manifest(
+    snapshot: &ProjectSnapshot,
+    compiler_identity: &RebuiltV3CompilerIdentity,
+    capabilities: &[String],
+    inputs: &[RebuiltV3FileInput<'_>],
+) -> Result<RebuiltV3ManifestArtifact, RebuiltV3ManifestError> {
+    compile_rebuilt_manifest(
+        snapshot,
+        compiler_identity,
+        capabilities,
+        inputs,
+        8,
+        REBUILT_V8_SCHEMA_SHA256,
+    )
+}
+
+/// Schema v9 is v8 plus exact Classic Monster sides; either project origin may need it.
+pub fn compile_rebuilt_v9_manifest(
+    snapshot: &ProjectSnapshot,
+    compiler_identity: &RebuiltV3CompilerIdentity,
+    capabilities: &[String],
+    inputs: &[RebuiltV3FileInput<'_>],
+) -> Result<RebuiltV3ManifestArtifact, RebuiltV3ManifestError> {
+    compile_rebuilt_manifest(
+        snapshot,
+        compiler_identity,
+        capabilities,
+        inputs,
+        9,
+        REBUILT_V9_SCHEMA_SHA256,
     )
 }
 

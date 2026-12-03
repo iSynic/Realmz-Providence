@@ -79,3 +79,26 @@ fn monster_library_defaults_reject_changed_source_before_provisioning() {
     assert_eq!(library.session.persisted_state(), before);
     assert!(library.store.load_catalog().unwrap().sources.is_empty());
 }
+
+#[test]
+fn fresh_personal_monster_library_provisions_below_a_long_root() {
+    let temporary = tempfile::tempdir().unwrap();
+    let mut root = temporary.path().to_path_buf();
+    while root.as_os_str().len() < 200 {
+        root.push("deeply-nested-application-data");
+    }
+    let root = root.join("monster-library");
+    let mut arguments = [
+        "--personal-monster-library-root".to_string(),
+        root.to_string_lossy().into_owned(),
+        "--monster-scrapbook-manifest".to_string(),
+        bundled_manifest().to_string_lossy().into_owned(),
+    ]
+    .into_iter();
+    let libraries = crate::library_arguments::open_library_arguments(&mut arguments)
+        .expect("fresh personal Monster Library starts below a long root");
+    let library = libraries.monster_library.expect("personal library");
+    assert_eq!(library.session.catalog().built_ins.len(), 201);
+    let (_, reopened) = MonsterLibraryStore::open_session(&root).unwrap();
+    assert_eq!(reopened.catalog().built_ins.len(), 201);
+}

@@ -198,6 +198,7 @@ fn assert_imported_treasure_document(session: &mut EditorSession) {
     assert_eq!(listed["total"], 1);
     assert_eq!(opened["treasure"]["identity"], "treasure:0");
     assert_eq!(opened["treasure"]["nativeId"], 0);
+    assert_eq!(opened["signedAmounts"], true);
     assert_eq!(opened["treasure"]["gold"], 25);
     assert_eq!(opened["references"][0]["field"], "itemIds[0]");
     assert_eq!(opened["references"][0]["resolution"], "missing");
@@ -239,6 +240,7 @@ fn assert_imported_shop_document(session: &mut EditorSession) {
     assert_eq!(opened["shop"]["identity"], "shop:0");
     assert_eq!(opened["shop"]["nativeId"], 0);
     assert_eq!(opened["shop"]["inflation"], 125);
+    assert_eq!(opened["signedAmounts"], true);
     assert_eq!(opened["shop"]["quantities"][0], 255);
     assert_eq!(opened["references"].as_array().unwrap().len(), 1);
     assert_eq!(opened["references"][0]["field"], "itemIds[0]");

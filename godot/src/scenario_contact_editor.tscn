@@ -9,144 +9,312 @@ stable_route_id = "scenario.contact"
 projection_method = "scenario-contact.open"
 write_method = "scenario-contact.update"
 section_title = "Contact"
+route_title = "Contact Info"
 
-[node name="Title" parent="Header" index="0"]
-text = "CONTACT"
+[node name="Title" parent="Header"]
+text = "Contact Info"
 
-[node name="SectionHeading" parent="Body/FormPanel/Form" index="0"]
-text = "CONTACT · SCENARIO DRAFT"
+[node name="Subtitle" parent="Header"]
+text = "How the scenario introduces itself and how players reach its author. Each field holds up to 255 characters."
 
-[node name="ApplySection" parent="Body/FormPanel/Form/Footer" index="0"]
+[node name="ApplySection" parent="Body/FormPanel/Form/Footer"]
 text = "Apply Contact"
 
-[node name="ContactFields" type="GridContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
-tooltip_text = "Each field accepts up to 255 MacRoman bytes."
-layout_mode = 2
-columns = 2
-theme_override_constants/h_separation = 16
-theme_override_constants/v_separation = 16
-size_flags_horizontal = 3
+[node name="Fields" parent="Body/FormPanel/Form/WorkbenchScroll"]
+size_flags_horizontal = 1
 
-[node name="ContactTitleField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields"]
+[node name="ListingCard" type="PanelContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
+theme_type_variation = &"SectionCard"
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields/ContactTitleField"]
+[node name="Content" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content"]
+layout_mode = 2
+text = "PUBLIC LISTING"
+theme_type_variation = &"SectionHeading"
+
+[node name="ContactFields" type="GridContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 4
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 10
+
+[node name="ContactTitleField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields"]
+layout_mode = 2
+custom_minimum_size = Vector2(400, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactTitleField"]
 layout_mode = 2
 text = "PUBLIC TITLE"
 theme_type_variation = &"ScenarioField"
 
-[node name="ContactTitle" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields/ContactTitleField"]
+[node name="ContactTitle" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactTitleField"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
+custom_minimum_size = Vector2(400, 30)
+size_flags_horizontal = 0
 
-[node name="ContactVersionField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields"]
+[node name="Help" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactTitleField"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
+text = "Shown on the scenario's info screen; the list name is set in Startup Info."
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields/ContactVersionField"]
+[node name="Count" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactTitleField"]
+layout_mode = 2
+text = "0 / 255 characters"
+theme_type_variation = &"HelpText"
+
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactTitleField"]
+layout_mode = 2
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="ContactVersionField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields"]
+layout_mode = 2
+custom_minimum_size = Vector2(240, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactVersionField"]
 layout_mode = 2
 text = "VERSION"
 theme_type_variation = &"ScenarioField"
 
-[node name="ContactVersion" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields/ContactVersionField"]
+[node name="ContactVersion" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactVersionField"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
+custom_minimum_size = Vector2(160, 30)
+size_flags_horizontal = 0
 
-[node name="ContactDateField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields"]
+[node name="Count" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactVersionField"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
+text = "0 / 255 characters"
+theme_type_variation = &"HelpText"
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields/ContactDateField"]
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactVersionField"]
+layout_mode = 2
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="ContactDateField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields"]
+layout_mode = 2
+custom_minimum_size = Vector2(240, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactDateField"]
 layout_mode = 2
 text = "RELEASE DATE"
 theme_type_variation = &"ScenarioField"
 
-[node name="ContactDate" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields/ContactDateField"]
+[node name="ContactDate" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactDateField"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
+custom_minimum_size = Vector2(240, 30)
+size_flags_horizontal = 0
+placeholder_text = "e.g. December 2026"
 
-[node name="ContactAuthorField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields"]
+[node name="Count" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactDateField"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
+text = "0 / 255 characters"
+theme_type_variation = &"HelpText"
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields/ContactAuthorField"]
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactDateField"]
+layout_mode = 2
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="ContactAuthorField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields"]
+layout_mode = 2
+custom_minimum_size = Vector2(240, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactAuthorField"]
 layout_mode = 2
 text = "AUTHOR"
 theme_type_variation = &"ScenarioField"
 
-[node name="ContactAuthor" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields/ContactAuthorField"]
+[node name="ContactAuthor" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactAuthorField"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
+custom_minimum_size = Vector2(240, 30)
+size_flags_horizontal = 0
 
-[node name="ContactEmailField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields"]
+[node name="Count" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactAuthorField"]
+layout_mode = 2
+text = "0 / 255 characters"
+theme_type_variation = &"HelpText"
+
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ListingCard/Content/ContactFields/ContactAuthorField"]
+layout_mode = 2
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="ContactCard" type="PanelContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
+theme_type_variation = &"SectionCard"
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields/ContactEmailField"]
+[node name="Content" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content"]
+layout_mode = 2
+text = "CONTACT"
+theme_type_variation = &"SectionHeading"
+
+[node name="ReachFields" type="GridContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 3
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 10
+
+[node name="ContactEmailField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content/ReachFields"]
+layout_mode = 2
+custom_minimum_size = Vector2(480, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content/ReachFields/ContactEmailField"]
 layout_mode = 2
 text = "EMAIL"
 theme_type_variation = &"ScenarioField"
 
-[node name="ContactEmail" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields/ContactEmailField"]
+[node name="ContactEmail" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content/ReachFields/ContactEmailField"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
+custom_minimum_size = Vector2(480, 30)
+size_flags_horizontal = 0
+placeholder_text = "Optional"
 
-[node name="ContactWebField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields"]
+[node name="Count" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content/ReachFields/ContactEmailField"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
+text = "0 / 255 characters"
+theme_type_variation = &"HelpText"
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields/ContactWebField"]
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content/ReachFields/ContactEmailField"]
+layout_mode = 2
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="ContactWebField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content/ReachFields"]
+layout_mode = 2
+custom_minimum_size = Vector2(480, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content/ReachFields/ContactWebField"]
 layout_mode = 2
 text = "WEB"
 theme_type_variation = &"ScenarioField"
 
-[node name="ContactWeb" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields/ContactWebField"]
+[node name="ContactWeb" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content/ReachFields/ContactWebField"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
+custom_minimum_size = Vector2(480, 30)
+size_flags_horizontal = 0
+placeholder_text = "Optional"
 
-[node name="ContactFeeField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields"]
+[node name="Count" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content/ReachFields/ContactWebField"]
+layout_mode = 2
+text = "0 / 255 characters"
+theme_type_variation = &"HelpText"
+
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content/ReachFields/ContactWebField"]
+layout_mode = 2
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="ContactFeeField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content/ReachFields"]
+layout_mode = 2
+custom_minimum_size = Vector2(240, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content/ReachFields/ContactFeeField"]
+layout_mode = 2
+text = "PRICE"
+theme_type_variation = &"ScenarioField"
+
+[node name="ContactFee" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content/ReachFields/ContactFeeField"]
+layout_mode = 2
+custom_minimum_size = Vector2(240, 30)
+size_flags_horizontal = 0
+placeholder_text = "e.g. Free"
+
+[node name="Count" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content/ReachFields/ContactFeeField"]
+layout_mode = 2
+text = "0 / 255 characters"
+theme_type_variation = &"HelpText"
+
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactCard/Content/ReachFields/ContactFeeField"]
+layout_mode = 2
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="DescriptionCard" type="PanelContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
+theme_type_variation = &"SectionCard"
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields/ContactFeeField"]
+[node name="Content" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/DescriptionCard"]
 layout_mode = 2
-text = "FEE / PAYMENT"
-theme_type_variation = &"ScenarioField"
+theme_override_constants/separation = 10
 
-[node name="ContactFee" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/ContactFields/ContactFeeField"]
-layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
-
-[node name="DescriptionHeading" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
+[node name="Heading" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/DescriptionCard/Content"]
 layout_mode = 2
 text = "PUBLIC DESCRIPTION"
-theme_type_variation = &"ScenarioField"
+theme_type_variation = &"SectionHeading"
 
-[node name="ContactDescription" type="TextEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
+[node name="DescriptionHeading" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/DescriptionCard/Content"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 160)
-wrap_mode = 1
-
-[node name="Guidance" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
 visible = false
+text = "PUBLIC DESCRIPTION"
+
+[node name="ContactDescription" type="TextEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/DescriptionCard/Content"]
 layout_mode = 2
+custom_minimum_size = Vector2(720, 110)
+size_flags_horizontal = 0
+wrap_mode = 1
+placeholder_text = "A few sentences that tell players what this scenario is about…"
+
+[node name="Count" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/DescriptionCard/Content"]
+layout_mode = 2
+text = "0 / 255 characters"
+theme_type_variation = &"HelpText"
+
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/DescriptionCard/Content"]
+layout_mode = 2
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="Guidance" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/DescriptionCard/Content"]
+layout_mode = 2
+visible = false
 text = ""
-autowrap_mode = 2
-theme_type_variation = &"ItemContext"
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
 
 [node name="EvidenceDisclosure" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
 layout_mode = 2
-text = "Retained source and compatibility details"
+text = "Show developer details"
 toggle_mode = true
 alignment = 0
+size_flags_horizontal = 0
+theme_type_variation = &"DisclosureAction"
 
 [node name="EvidenceDetails" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
 layout_mode = 2
@@ -154,4 +322,5 @@ visible = false
 
 [node name="SourceEvidence" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/EvidenceDetails"]
 layout_mode = 2
-autowrap_mode = 2
+autowrap_mode = 3
+theme_type_variation = &"CodeText"

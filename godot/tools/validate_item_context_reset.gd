@@ -47,7 +47,7 @@ func _invalid_feedback() -> void:
 func _check_baseline() -> void:
 	assert(_view.selected_definition().name == "Café" and not _view.has_unapplied_changes())
 	assert(not _view.get_node("%SubmissionNotice").visible and _view.get_node("%SubmissionNotice").text.is_empty())
-	assert(_view.form.find_child("ItemIdentifiedNameCount", true, false).text == "4 / 255 bytes · Classic MacRoman")
+	assert(_view.form.find_child("ItemIdentifiedNameCount", true, false).text == "4 / 255 characters")
 	assert(_view.form.find_child("EffectPreview", true, false).text == "Acknowledged effects")
 
 

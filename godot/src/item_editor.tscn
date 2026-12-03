@@ -1,32 +1,28 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://src/item_editor.gd" id="1"]
 
 [ext_resource type="PackedScene" path="res://src/item_form.tscn" id="2"]
-[ext_resource type="Theme" path="res://src/item_theme.tres" id="3"]
+[ext_resource type="Theme" path="res://src/item_editor_theme.tres" id="3"]
 [ext_resource type="Script" path="res://src/item_inventory.gd" id="4"]
 
-[ext_resource type="PackedScene" path="res://src/economy_navigation.tscn" id="economy_nav"]
-
-[node name="Items" type="VBoxContainer"]
+[node name="Items" type="MarginContainer"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 12
+theme_override_constants/margin_right = 12
 script = ExtResource("1")
 theme = ExtResource("3")
 
-[node name="EconomyNavigation" parent="." instance=ExtResource("economy_nav")]
-layout_mode = 2
-
-[node name="Body" type="HBoxContainer" parent="."]
+[node name="Body" type="HSplitContainer" parent="."]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 12
 
 [node name="Inventory" type="PanelContainer" parent="Body"]
 layout_mode = 2
-custom_minimum_size = Vector2(340, 0)
 theme_type_variation = &"ItemInventory"
+custom_minimum_size = Vector2(300, 0)
+metadata/max_width = 560.0
 
 [node name="Margin" type="MarginContainer" parent="Body/Inventory"]
 layout_mode = 2
@@ -40,12 +36,22 @@ layout_mode = 2
 custom_minimum_size = Vector2(0, 0)
 theme_override_constants/separation = 8
 
-[node name="Heading" type="Label" parent="Body/Inventory/Margin/Master"]
+[node name="TitleRow" type="HBoxContainer" parent="Body/Inventory/Margin/Master"]
+layout_mode = 2
+
+[node name="Heading" type="Label" parent="Body/Inventory/Margin/Master/TitleRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "ITEMS"
-autowrap_mode = 2
 theme_type_variation = &"ItemHeading"
+size_flags_horizontal = 3
+
+[node name="NewItem" type="Button" parent="Body/Inventory/Margin/Master/TitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Create a scenario item through a reviewed vacant allocation."
+text = "+ New"
 
 [node name="Sources" type="HBoxContainer" parent="Body/Inventory/Margin/Master"]
 layout_mode = 2
@@ -72,51 +78,61 @@ size_flags_horizontal = 3
 toggle_mode = true
 text = "Stock"
 
-[node name="Categories" type="GridContainer" parent="Body/Inventory/Margin/Master"]
+[node name="Categories" type="HFlowContainer" parent="Body/Inventory/Margin/Master"]
+unique_name_in_owner = true
 layout_mode = 2
-columns = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
 
 [node name="AllItems" type="Button" parent="Body/Inventory/Margin/Master/Categories"]
 unique_name_in_owner = true
 layout_mode = 2
 toggle_mode = true
-text = "All Items"
-size_flags_horizontal = 3
+text = "All"
 
 [node name="Weapons" type="Button" parent="Body/Inventory/Margin/Master/Categories"]
 unique_name_in_owner = true
 layout_mode = 2
 toggle_mode = true
 text = "Weapons"
-size_flags_horizontal = 3
 
 [node name="Armor" type="Button" parent="Body/Inventory/Margin/Master/Categories"]
 unique_name_in_owner = true
 layout_mode = 2
 toggle_mode = true
 text = "Armor"
-size_flags_horizontal = 3
 
 [node name="Accessories" type="Button" parent="Body/Inventory/Margin/Master/Categories"]
 unique_name_in_owner = true
 layout_mode = 2
 toggle_mode = true
 text = "Accessories"
-size_flags_horizontal = 3
 
 [node name="Magic" type="Button" parent="Body/Inventory/Margin/Master/Categories"]
 unique_name_in_owner = true
 layout_mode = 2
 toggle_mode = true
 text = "Magic"
-size_flags_horizontal = 3
 
 [node name="Supplies" type="Button" parent="Body/Inventory/Margin/Master/Categories"]
 unique_name_in_owner = true
 layout_mode = 2
 toggle_mode = true
-text = "Supplies / Special"
-size_flags_horizontal = 3
+text = "Supplies"
+
+[node name="CategoryChoice" type="OptionButton" parent="Body/Inventory/Margin/Master"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+fit_to_longest_item = false
+tooltip_text = "Item category, with the number of items in each."
+
+[node name="ShowEmptySlots" type="CheckBox" parent="Body/Inventory/Margin/Master"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Show empty scenario slots"
+tooltip_text = "Scenario item records that are still entirely blank."
 
 [node name="ItemSearch" type="LineEdit" parent="Body/Inventory/Margin/Master"]
 unique_name_in_owner = true
@@ -187,6 +203,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 8
+custom_minimum_size = Vector2(520, 0)
 
 [node name="RecordHeader" type="PanelContainer" parent="Body/Center"]
 layout_mode = 2
@@ -229,33 +246,7 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 19
 theme_type_variation = &"ItemTitle"
 
-[node name="ArtworkNotice" type="Label" parent="Body/Center/RecordHeader/Body/Identity"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "No artwork selected"
-autowrap_mode = 2
-theme_type_variation = &"ItemContext"
-
-[node name="NewItem" type="Button" parent="Body/Center/RecordHeader/Body"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 4
-text = "New…"
-tooltip_text = "Create a scenario item through a reviewed vacant allocation."
-
-[node name="CopyItem" type="Button" parent="Body/Center/RecordHeader/Body"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 4
-text = "Copy to Scenario…"
-
-[node name="ClearItem" type="Button" parent="Body/Center/RecordHeader/Body"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 4
-text = "Clear…"
-
-[node name="OwnershipNotice" type="Label" parent="Body/Center"]
+[node name="OwnershipNotice" type="Label" parent="Body/Center/RecordHeader/Body/Identity"]
 unique_name_in_owner = true
 layout_mode = 2
 text = ""
@@ -263,24 +254,50 @@ autowrap_mode = 2
 visible = false
 theme_type_variation = &"ItemContext"
 
-[node name="ArtworkActions" type="HBoxContainer" parent="Body/Center"]
-layout_mode = 2
-
-[node name="ChooseArtwork" type="Button" parent="Body/Center/ArtworkActions"]
+[node name="ArtworkNotice" type="Label" parent="Body/Center/RecordHeader/Body/Identity"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Choose artwork…"
+text = "No artwork selected"
+autowrap_mode = 2
+theme_type_variation = &"ItemContext"
 
-[node name="BrowseArtworkLibrary" type="Button" parent="Body/Center/ArtworkActions"]
+[node name="ChooseArtwork" type="Button" parent="Body/Center/RecordHeader/Body"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Browse Assets & Library…"
+size_flags_vertical = 4
+text = "Change artwork…"
 
-[node name="BackToAssets" type="Button" parent="Body/Center/ArtworkActions"]
+[node name="BrowseArtworkLibrary" type="Button" parent="Body/Center/RecordHeader/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+text = "Browse artwork…"
+
+[node name="BackToAssets" type="Button" parent="Body/Center/RecordHeader/Body"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Back to Assets"
 visible = false
+size_flags_vertical = 4
+
+[node name="CopyItem" type="Button" parent="Body/Center/RecordHeader/Body"]
+unique_name_in_owner = true
+theme_type_variation = &"ItemPrimary"
+layout_mode = 2
+size_flags_vertical = 4
+text = "Copy to scenario…"
+
+[node name="ClearItem" type="Button" parent="Body/Center/RecordHeader/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+text = "Clear…"
+
+[node name="CompileScenarioItems" type="Button" parent="Body/Center/RecordHeader/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+text = "Check Classic output…"
 
 [node name="ItemForm" parent="Body/Center" instance=ExtResource("2")]
 unique_name_in_owner = true
@@ -311,6 +328,7 @@ visible = false
 
 [node name="ApplyActions" type="HBoxContainer" parent="Body/Center/Footer/FooterLayout"]
 layout_mode = 2
+theme_override_constants/separation = 8
 
 [node name="DraftStatus" type="Label" parent="Body/Center/Footer/FooterLayout/ApplyActions"]
 unique_name_in_owner = true
@@ -320,20 +338,15 @@ autowrap_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"ItemContext"
 
-[node name="CommitItemEdit" type="Button" parent="Body/Center/Footer/FooterLayout/ApplyActions"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Apply Item"
-
 [node name="DiscardItem" type="Button" parent="Body/Center/Footer/FooterLayout/ApplyActions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Discard"
+text = "Revert"
 
-[node name="CompileScenarioItems" type="Button" parent="Body/Center/Footer/FooterLayout/ApplyActions"]
+[node name="CommitItemEdit" type="Button" parent="Body/Center/Footer/FooterLayout/ApplyActions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Check Classic Output"
+text = "Apply item"
 
 [node name="SaveNotice" type="Label" parent="Body/Center/Footer/FooterLayout"]
 unique_name_in_owner = true

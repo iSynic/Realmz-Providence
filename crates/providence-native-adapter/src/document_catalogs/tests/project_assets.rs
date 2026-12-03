@@ -160,6 +160,40 @@ fn new_asset_selection_seeks_one_bounded_page_without_filtering_neighbors() {
     assert!(result.get("snapshot").is_none());
 }
 
+#[test]
+fn kind_counts_cover_the_unfiltered_scope_and_sum_to_its_total() {
+    let mut snapshot = ProjectSnapshot::new_authored(StableId("asset-facets".into()));
+    snapshot.assets = vec![
+        asset("picture:1", "Grove", "picture", 30000),
+        asset("tileset:1", "Tiles", "tileset", 300),
+        asset("portrait:1", "Face", "portrait", 257),
+        asset("icon:1", "Key", "icon", 20000),
+        asset("icon:2", "Horn", "icon", 20001),
+        asset("tile:1", "Stone", "special-land-tile", -1),
+        asset("text:1", "Page", "text-resource", 1),
+    ];
+    let session = EditorSession::new(snapshot);
+    let all = project_asset_list(&session, &json!({"includeChecks": false})).unwrap();
+    let counts = all["kindCounts"].as_object().unwrap();
+    assert_eq!(
+        counts
+            .values()
+            .map(|count| count.as_u64().unwrap())
+            .sum::<u64>(),
+        all["total"].as_u64().unwrap()
+    );
+    assert_eq!(counts["icon"], 2);
+    assert_eq!(counts["portrait"], 1);
+    assert_eq!(counts["tileset"], 1);
+    let narrowed = project_asset_list(
+        &session,
+        &json!({"includeChecks": false, "kind": "icon", "query": "horn", "limit": 1}),
+    )
+    .unwrap();
+    assert_eq!(narrowed["total"], 1);
+    assert_eq!(narrowed["kindCounts"], all["kindCounts"]);
+}
+
 fn item_and_map_artwork() -> (ProjectSnapshot, AssetDescriptor) {
     let mut snapshot = ProjectSnapshot::new_authored(StableId("asset-uses".into()));
     snapshot.scenario_item_rules = providence_core::codecs::decode_scenario_item_rules(

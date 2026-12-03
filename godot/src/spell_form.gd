@@ -71,15 +71,25 @@ func set_definition(definition: Dictionary, editable: bool) -> void:
 	var id := int(definition.get("classicId", 0))
 	%ClassLevelSlot.text = "%s / %d / %d" % [["", "Sorcerer", "Priest", "Enchanter", "Special", "Custom"][clampi(id / 1000, 0, 5)], (id / 100) % 10, id % 100] if id > 0 else ""
 	%TargetMeaning.text = "%s\nSize %d · fixed range %d · power range %d" % [_target_label(int(definition.get("targetType", 0))), int(definition.get("size", 0)), int(definition.get("rangeMin", 0)), int(definition.get("rangeMax", 0))] if not definition.is_empty() else ""
+	var summon := int(definition.get("special", 0)) == 58
+	%spellClassTitle.text = "Summon monster" if summon else "Spell class"
+	if not summon: %spellClassMeaning.text = "Classic spell class number"
 	_binding = false
+	# A stock record with no note shows one muted line instead of an empty box.
+	var note_empty: bool = not editable and %description.text.is_empty()
+	%description.visible = not note_empty
+	%NoteTitle.text = "No editor note. Duplicate to add one." if note_empty else "Editor note (not shown to players)"
+	%NoteTitle.theme_type_variation = &"RuleMuted" if note_empty else &"ItemFieldLabel"
 	set_locked(_locked)
 
 
 func _set_options(control: OptionButton, field: String, current: int) -> void:
 	var values: Array = TARGETS if field == "targetType" else DAMAGE_TYPES if field == "damageType" else RESISTANCE_CHECKS
 	control.clear()
-	for index in values.size(): control.add_item("%d · %s" % [index, values[index]], index)
-	if current >= values.size(): control.add_item("%d · Imported value (preserved)" % current, current)
+	for index in values.size():
+		control.add_item(str(values[index]), index)
+		control.set_item_tooltip(index, "Stored value %d" % index)
+	if current >= values.size(): control.add_item("Imported value %d (preserved)" % current, current)
 	control.select(control.get_item_index(current))
 
 
@@ -94,9 +104,13 @@ func set_locked(locked: bool) -> void:
 	for control in _controls.values():
 		if control is SpinBox or control is LineEdit or control is TextEdit: control.editable = enabled
 		elif control is BaseButton: control.disabled = not enabled
+		if control is SpinBox: control.theme_type_variation = &"" if _editable else &"RuleReadOnlySpin"
+		if control is OptionButton: _fit_picker(control as OptionButton)
 	for field in ["soundStart", "soundEnd", "lookStart", "lookEnd", "queueIcon", "spellClass"]:
 		find_child("Choose" + field, true, false).disabled = not enabled or (field == "spellClass" and int(_definition.get("special", 0)) != 58)
-	%ChoosespellClass.tooltip_text = "Choose a Normal-set summon monster; zero means random eligible monster." if int(_definition.get("special", 0)) == 58 else "Summon selection is available only for effect 58."
+	%ChoosespellClass.tooltip_text = "Choose a Normal-set summon monster; zero means random eligible monster."
+	# Only the summon effect reads this field as a monster.
+	%ChoosespellClass.visible = _editable and int(_definition.get("special", 0)) == 58
 	for field in ["soundStart", "soundEnd", "lookStart", "lookEnd"]:
 		find_child("Stop" + field, true, false).disabled = true
 	for field in _reference_choices:
@@ -104,11 +118,29 @@ func set_locked(locked: bool) -> void:
 	%OpenqueueIcon.disabled = locked or %QueuePreview.texture == null
 
 
+# A read-only picker keeps a readable fixed width instead of spanning a wide column.
+func _fit_picker(picker: OptionButton) -> void:
+	if not picker.has_meta(&"editable_layout"):
+		picker.set_meta(&"editable_layout", [picker.size_flags_horizontal, picker.custom_minimum_size.x])
+	var layout: Array = picker.get_meta(&"editable_layout")
+	picker.size_flags_horizontal = int(layout[0]) if _editable else Control.SIZE_SHRINK_BEGIN
+	picker.custom_minimum_size.x = float(layout[1]) if _editable else 260.0
+
+
 func show_reference(field: String, choice: Dictionary, textures: Array = []) -> void:
 	_reference_choices[field] = choice
 	_frames[field] = textures
-	find_child("Choose" + field, true, false).text = "%d · %s · Choose…" % [int(choice.get("value", 0)), str(choice.get("label", "Unavailable"))]
-	find_child("Choose" + field, true, false).tooltip_text = str(choice.get("reason", "")) + "\n" + str(choice.get("detail", ""))
+	var picker: Button = find_child("Choose" + field, true, false)
+	picker.text = _choice_name(field, choice)
+	picker.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	picker.icon = picker.get_theme_icon("arrow", "OptionButton")
+	picker.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	picker.expand_icon = false
+	if field == "spellClass":
+		# A summon spell names its monster beside the stored number.
+		var summon := int(_definition.get("special", 0)) == 58
+		%spellClassMeaning.text = ("· %s" % _choice_name(field, choice) if choice.get("available", false) else "") if summon else "Classic spell class number"
+	find_child("Choose" + field, true, false).tooltip_text = "Stored value %d\n%s\n%s" % [int(choice.get("value", 0)), str(choice.get("reason", "")), str(choice.get("detail", ""))]
 	if field in ["lookStart", "lookEnd"]:
 		_frames[field] = textures
 		find_child("Play" + field, true, false).disabled = _locked or textures.size() != 8
@@ -119,6 +151,7 @@ func show_reference(field: String, choice: Dictionary, textures: Array = []) -> 
 			var resources: Array = choice.get("resources", [])
 			button.disabled = _locked or index >= resources.size()
 			button.tooltip_text = "Open exact CICN %s · %s" % [str(resources[index].resourceId), str(resources[index].ownership)] if index < resources.size() else "No frame"
+		find_child(field + "Frames", true, false).visible = not textures.is_empty()
 		find_child(field + "Meaning", true, false).text = str(choice.get("reason", "")) if not choice.get("available", false) else "8 frames" if not textures.is_empty() else "Blank cast"
 		find_child(field + "Meaning", true, false).visible = not choice.get("available", false) and not str(choice.get("reason", "")).is_empty()
 		find_child(field + "Frames", true, false).tooltip_text = "Eight exact resource frames. Play highlights the sequence; click a frame to open its owner."
@@ -128,6 +161,14 @@ func show_reference(field: String, choice: Dictionary, textures: Array = []) -> 
 	elif field in ["soundStart", "soundEnd"]:
 		find_child("Play" + field, true, false).disabled = _locked or int(choice.get("value", 0)) == 0 or not choice.get("available", false)
 		find_child("Open" + field, true, false).disabled = _locked or int(choice.get("value", 0)) == 0 or choice.get("targetIdentity") == null
+
+
+# Pickers name the chosen resource; stored numbers stay in the tooltip.
+static func _choice_name(field: String, choice: Dictionary) -> String:
+	var value := int(choice.get("value", 0))
+	if field == "queueIcon": return "Queue icon %d" % value
+	if value == 0 and field in ["soundStart", "soundEnd"]: return "None"
+	return str(choice.get("label", "Unavailable"))
 
 
 func show_playback(field: String, playing: bool) -> void:

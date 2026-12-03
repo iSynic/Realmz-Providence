@@ -10,14 +10,14 @@ publish.workspace = true
 providence-core = { path = "../providence-core" }
 providence-storage = { path = "../providence-storage" }
 providence-session-client = { path = "../providence-session-client" }
-rmcp = { version = "=3.5.1", default-features = false, features = ["server", "transport-io"] }
+rmcp = { version = "=3.9.0", default-features = false, features = ["server", "transport-io"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "io-std"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
-rmcp = { version = "=3.5.1", default-features = false, features = ["client", "transport-child-process"] }
+rmcp = { version = "=3.9.0", default-features = false, features = ["client", "transport-child-process"] }
 tempfile.workspace = true
 
 [lints]

@@ -596,6 +596,63 @@ pub enum EditorCommand {
         hook: GlobalMacroHook,
         target: Option<StableId>,
     },
+    SetAuthoringTarget {
+        target: crate::model::AuthoringTarget,
+    },
+    UpsertScenarioAction {
+        action: Box<crate::model::ScenarioActionRecord>,
+        /// Rejects the command when the ID already names an action.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        create: bool,
+    },
+    DeleteScenarioAction {
+        id: StableId,
+    },
+    UpsertStateVariable {
+        variable: crate::model::ScenarioStateVariable,
+    },
+    DeleteStateVariable {
+        scope: crate::model::SafeStateScope,
+        name: String,
+    },
+    UpsertEnhancedTimeline {
+        timeline: Box<crate::model::EnhancedProgramTimeline>,
+    },
+    ClearEnhancedTimeline {
+        owner_id: StableId,
+    },
+    /// Copy From for result programs: applies a Simple or Complex Encounter
+    /// draft, replaces its result timelines with copies of `copy_results_from`'s,
+    /// then stores the open result's steps, as one undoable edit. A refusal of
+    /// any part changes nothing.
+    ApplyEncounterDraftCopyingResults {
+        record: Box<EditorCommand>,
+        copy_results_from: StableId,
+        timeline: Option<Box<crate::model::EnhancedProgramTimeline>>,
+    },
+    /// Applies one script record draft and its Rebuilt Enhanced timeline as a
+    /// single change: a refusal of either half changes nothing.
+    ApplyRecordWithEnhancedTimeline {
+        record: Box<EditorCommand>,
+        timeline: Box<crate::model::EnhancedProgramTimeline>,
+    },
+    UpsertStatusEffect {
+        effect: Box<crate::model::StatusEffectRecord>,
+        /// Rejects the command when the ID already names an effect.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        create: bool,
+        /// Scenario Actions created in the same step, for hooks the draft binds.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        new_actions: Vec<crate::model::ScenarioActionRecord>,
+    },
+    DeleteStatusEffect {
+        id: StableId,
+    },
+    SetRecordScriptHooks {
+        owner_kind: crate::model::RecordHookOwnerKind,
+        owner_id: StableId,
+        hooks: std::collections::BTreeMap<String, StableId>,
+    },
     Undo,
     Redo,
 }

@@ -42,7 +42,8 @@ theme_override_constants/margin_right = 0
 
 [node name="Gallery" parent="BrowseInset/Browse/GalleryGutter"]
 size_flags_vertical = 3
-max_text_lines = 3
+max_text_lines = 2
+text_overrun_behavior = 3
 theme_override_font_sizes/font_size = 13
 theme_override_styles/panel = SubResource("GalleryPanel")
 theme_override_constants/h_separation = 10
@@ -50,11 +51,14 @@ theme_override_constants/v_separation = 10
 fit_content = false
 
 
+[node name="Kind" parent="BrowseInset/Browse/FilterInset/Filters"]
+visible = false
+
 [node name="InspectorInset" parent="."]
 theme_override_constants/margin_right = 12
 
 [node name="Selection" parent="InspectorInset"]
-custom_minimum_size = Vector2(236, 0)
+custom_minimum_size = Vector2(280, 0)
 
 [node name="PreviewHost" parent="InspectorInset/Selection"]
 custom_minimum_size = Vector2(236, 148)

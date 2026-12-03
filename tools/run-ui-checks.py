@@ -8,6 +8,12 @@ solo checks, whose frame-timed waits are unreliable under load, run alone last.
 A check passes on exit code 0, an absent `forbid` pattern and a present `marker`
 (both case-insensitive, matching the PowerShell checks they replace). A check that
 passes only on retry is reported as flaky and does not fail the run.
+
+A check with `steps` runs each step (a `godot` or `command` entry with its own `marker`,
+`forbid` and `env`) in order and stops at the first failure; a step without `forbid`
+uses the check's. `env` values are formatted like arguments, and an empty value unsets
+the variable. `{scratch}` is an existing, empty directory private to the attempt, apart
+from the TEMP root that Godot and the native tools also write to.
 """
 import argparse
 import concurrent.futures
@@ -26,7 +32,8 @@ import time
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "tools" / "ui-checks.json"
 DURATIONS = ROOT / "artifacts" / "ui-checks" / "durations.json"
-ROUTE_DENOMINATOR = 46
+# 46 Classic donor routes (44 domain-rail + 2 hidden legacy) + 2 Rebuilt Enhanced routes (`scripts.scenario-actions`, `rules.status-effects`).
+ROUTE_DENOMINATOR = 48
 
 
 def load_manifest(path=MANIFEST):
@@ -99,6 +106,18 @@ def command_for(check, context):
     return [part.format(**context) for part in argv]
 
 
+def step_environment(environment, *overrides, context):
+    environment = dict(environment)
+    for override in overrides:
+        for name, value in override.items():
+            value = value.format(**context)
+            if value:
+                environment[name] = value
+            else:
+                environment.pop(name, None)
+    return environment
+
+
 def isolated_environment(work):
     environment = dict(os.environ)
     # Short names: checks build deep fixture paths and Windows still enforces MAX_PATH.
@@ -106,6 +125,7 @@ def isolated_environment(work):
     user_data = work / "u"
     temp.mkdir(parents=True)
     user_data.mkdir()
+    (work / "s").mkdir()
     for name in ("TEMP", "TMP", "TMPDIR"):
         environment[name] = str(temp)
     # Godot resolves user:// under APPDATA on Windows and XDG_DATA_HOME elsewhere.
@@ -135,30 +155,53 @@ def stop_tree(process):
         os.killpg(process.pid, signal.SIGKILL)
 
 
+def run_step(step, check, context, environment, handle, timeout):
+    """Run one process, appending its output to the attempt log; return (failure, output)."""
+    argv = command_for(step, context)
+    handle.write(("== " + " ".join(argv) + "\n").encode("utf-8"))
+    handle.flush()
+    start = handle.tell()
+    process = subprocess.Popen(
+        argv, cwd=ROOT, env=step_environment(environment, check.get("env", {}), step.get("env", {}), context=context),
+        stdout=handle, stderr=subprocess.STDOUT, start_new_session=os.name != "nt",
+    )
+    try:
+        code = process.wait(timeout=max(timeout, 1))
+    except subprocess.TimeoutExpired:
+        stop_tree(process)
+        process.wait()
+        return "timed out", None
+    handle.flush()
+    with open(handle.name, "rb") as reader:
+        reader.seek(start)
+        output = reader.read().decode("utf-8", errors="replace")
+    if code != 0:
+        return f"exit code {code}", output
+    forbid = step.get("forbid", check.get("forbid"))
+    if forbid and re.search(forbid, output, re.IGNORECASE):
+        return f"output matched forbidden pattern {forbid!r}", output
+    if step.get("marker") and not re.search(step["marker"], output, re.IGNORECASE):
+        return f"output lacked marker {step['marker']!r}", output
+    return None, output
+
+
 def attempt(check, context, work, timeout):
     environment, temp = isolated_environment(work)
-    argv = command_for(check, {**context, "temp": str(temp)})
+    context = {**context, "temp": str(temp), "scratch": str(work / "s")}
+    steps = check.get("steps") or [check]
     log = work / "output.log"
     started = time.monotonic()
-    with log.open("wb") as handle:
-        process = subprocess.Popen(
-            argv, cwd=ROOT, env=environment, stdout=handle, stderr=subprocess.STDOUT,
-            start_new_session=os.name != "nt",
-        )
-        try:
-            code = process.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            stop_tree(process)
-            process.wait()
-            return f"timed out after {timeout}s", time.monotonic() - started
-    output = log.read_text(encoding="utf-8", errors="replace")
+    # Append mode: each step's process writes through the same handle.
+    with log.open("ab") as handle:
+        for number, step in enumerate(steps, 1):
+            remaining = timeout - (time.monotonic() - started)
+            failure, output = run_step(step, check, context, environment, handle, remaining)
+            if failure == "timed out":
+                return f"timed out after {timeout}s", time.monotonic() - started
+            if failure:
+                prefix = f"step {number} of {len(steps)}: " if len(steps) > 1 else ""
+                return prefix + failure, time.monotonic() - started
     elapsed = time.monotonic() - started
-    if code != 0:
-        return f"exit code {code}", elapsed
-    if check.get("forbid") and re.search(check["forbid"], output, re.IGNORECASE):
-        return f"output matched forbidden pattern {check['forbid']!r}", elapsed
-    if check.get("marker") and not re.search(check["marker"], output, re.IGNORECASE):
-        return f"output lacked marker {check['marker']!r}", elapsed
     if check.get("postCheck"):
         return post_check(check["postCheck"], output), elapsed
     return None, elapsed
@@ -252,6 +295,8 @@ def main():
         "project": str(ROOT / "godot"), "repo": str(ROOT), "tools": str(ROOT / "tools"), "python": sys.executable,
         "powershell": "powershell" if os.name == "nt" else "pwsh",
         "library": os.environ.get("PROVIDENCE_APPLICATION_LIBRARY_ROOT", ""),
+        # A Classic City of Bywater scenario folder; checks that import it fail without one.
+        "bywater": os.environ.get("PROVIDENCE_BYWATER_SOURCE_ROOT", ""),
     }
     # Nested scripts that resolve Godot themselves use the same executable.
     os.environ["PROVIDENCE_GODOT_PATH"] = arguments.godot

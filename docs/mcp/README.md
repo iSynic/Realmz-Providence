@@ -13,7 +13,7 @@ it does not certify missing author tasks. Rebuild MCP, then run
 `python tools/generate-mcp-reference.py --mcp <executable> --write` after changing
 the registry. MCP verification checks that the reference still matches.
 The server checks the adapter before creating project files. The official Rust
-SDK is pinned to `rmcp = 3.5.1` in Cargo.lock. Process tests exercise current
+SDK is pinned to `rmcp = 3.9.0` in Cargo.lock. Process tests exercise current
 2026-07-28 discovery and the 2025-11-25 initialization path.
 
 [Typed instruction queries](action-queries.md) expose the core's signed-reference
@@ -148,7 +148,13 @@ planner rather than editing a raw Race/Caste source row.
 Both clients attach to one host. A storage writer lock prevents independent
 writable sessions. The host serializes commands and never refreshes a stale
 expected revision and retries an edit. Shared Undo/Redo targets the current
-history head, including the other client's change.
+history head. Each entry records the client that made it, and
+`session.describe` reports the next `undoStep` and `redoStep` with a label,
+origin and `own` flag. Undo or Redo of a step another client or an earlier
+session made is refused with `history-confirmation-required` and leaves the
+project unchanged; ask the person, then retry with `confirmOtherClient: true`
+and a new `operationId`. A change set's optional `label` names its entry, such
+as `MCP: build Wyrm Barrow scripts (12 changes)`.
 Pairing checks include a compiled authoring-source fingerprint, so a matching
 commit and dirty flag cannot disguise different development builds. A mismatch
 requires rebuilding the MCP server and adapter together.

@@ -15,6 +15,8 @@ class Bridge extends "res://src/native_bridge.gd":
 	func _request(method: String, params: Dictionary) -> Dictionary:
 		OS.delay_msec(20)
 		calls.append({"method": method, "params": params.duplicate(true)})
+		if method == "project-asset.open":
+			return {"ok": true, "result": {"useTargets": [{"label": "Item 900 · Totem", "source": "classic.item.900", "sourceKind": "item", "field": "iconId"}], "paging": {"usedByTotal": 1}}}
 		assert(method.begins_with(prefix + "."))
 		var action := method.get_slice(".", 1)
 		if action == fail_action: return {"ok": false, "outcomeUnknown": unknown, "error": "Controlled rejection"}
@@ -105,10 +107,15 @@ func _check_family(prefix: String) -> void:
 	var before := _frames
 	assert((await _controller.reload()).ok)
 	assert(_statuses.back() == "Scenario resources loaded")
-	var expected := 3 if prefix == "sound" else (26 if prefix == "picture" else 50)
+	# Pictures, icons and sounds also read their uses; special land reports its own.
+	var expected := 4 if prefix == "sound" else (27 if prefix == "picture" else (50 if prefix == "special-land" else 51))
 	assert(_bridge.calls.size() == expected and _frames > before + 2, str({"calls": _bridge.calls, "frames": _frames - before, "selected": _view.selected_identity()}))
 	assert(_bridge.calls[0].params == {"offset": 0, "limit": 128})
 	assert(_view.selected_identity() == prefix + ":0" and not _operations.busy)
+	if prefix != "special-land":
+		var uses: VBoxContainer = _view.find_child("UsedByList", true, false)
+		assert(uses.get_child_count() == 1 and uses.get_child(0).text == "Item 900 · Totem", "Used By did not list the resource's uses")
+	assert(_view.owns_apply_action() and _view.get("_apply").disabled, "A clean media draft must not offer Apply")
 	if prefix != "sound":
 		var gallery: ItemList = _view.get("_gallery")
 		assert(gallery.item_count == 50)

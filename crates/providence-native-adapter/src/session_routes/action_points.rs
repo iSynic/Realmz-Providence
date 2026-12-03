@@ -43,12 +43,12 @@ fn action_point_apply_draft(session: &mut EditorSession, params: Value) -> Resul
     ))
     .map_err(|error| format!("invalid Action Point draft: {error}"))?;
     let source = draft.source.clone();
-    execute_and_open(
+    let command = super::record_timelines::with_enhanced_timeline(
         session,
         &params,
         EditorCommand::ApplyActionPointDraft { draft },
-        source,
-    )
+    )?;
+    execute_and_open(session, &params, command, source)
 }
 
 fn action_point_open(session: &mut EditorSession, params: Value) -> Result<Value, String> {

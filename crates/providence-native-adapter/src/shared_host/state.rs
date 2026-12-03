@@ -42,10 +42,33 @@ pub(super) struct ClientState {
     pub draft: bool,
     pub ready: bool,
     pub owner: String,
+    /// Names this client's history entries: the native editor's history
+    /// owner, or a fresh identity for each assistant connection.
+    history_id: String,
     pub draft_locations: Vec<holds::DraftLocation>,
     control_token: String,
     control_generation: u64,
     control_parent: Option<u64>,
+}
+/// A native editor names its history for its process lifetime: by its
+/// history owner, which outlasts the connection a reopen replaces, else by its
+/// connection owner. Any other client gets a fresh identity for each connection.
+fn history_identity(kind: &str, client: &Value) -> String {
+    let history = client["historyOwner"]
+        .as_str()
+        .filter(|owner| !owner.is_empty());
+    let owner = if kind == "native" {
+        history.or(client["owner"].as_str())
+    } else {
+        client["owner"].as_str()
+    };
+    match owner {
+        Some(owner) if !owner.is_empty() => format!("{kind}:{owner}"),
+        _ => format!(
+            "{kind}:{}",
+            &providence_session_client::new_operation_id()[..16]
+        ),
+    }
 }
 pub(super) struct State {
     token: String,
@@ -146,7 +169,7 @@ impl State {
         }
         let kind = self.authorized_request(client, &mut request)?;
         if request.method == "session.describe" {
-            return Ok(success(request.id, self.describe(context.session)));
+            return Ok(success(request.id, self.describe(client, context.session)));
         }
         let capability = providence_session_client::capabilities::by_method(&request.method);
         let mutates = request.method == "changes.commit"
@@ -280,6 +303,7 @@ impl State {
                 draft: false,
                 ready: kind != "native",
                 owner: params["client"]["owner"].as_str().unwrap_or("").to_string(),
+                history_id: history_identity(kind, &params["client"]),
                 draft_locations: vec![],
                 control_token: if kind == "native" {
                     providence_session_client::new_operation_id()
@@ -300,7 +324,7 @@ impl State {
         }
         Ok(success(id, attached))
     }
-    fn describe(&self, session: &EditorSession) -> Value {
+    fn describe(&self, client: u64, session: &EditorSession) -> Value {
         let mut result = crate::session_summary::session_projection(session);
         result["sessionGeneration"] = json!(self.generation);
         result["provenance"] = self.provenance();
@@ -321,6 +345,7 @@ impl State {
                 .and_then(|entry| entry.attribution.as_ref())
         );
         result["clients"] = json!(self.clients.iter().filter(|(_,r)|matches!(r.kind.as_str(),"native"|"mcp")).map(|(id,r)|json!({"id":id,"kind":r.kind,"connected":r.connected,"draftActive":r.draft,"ready":r.ready})).collect::<Vec<_>>());
+        crate::history_steps::annotate(&mut result, session, Some(&self.history_client(client)));
         result
     }
     fn execute(
@@ -401,7 +426,7 @@ impl State {
         }
     }
     fn commit(&mut self, client: u64, request: &Request, context: &mut Context<'_>) -> Response {
-        let result = match self.changes.commit(
+        let mut result = match self.changes.commit(
             context.session,
             context.store,
             &request.params,
@@ -411,6 +436,8 @@ impl State {
             Ok(result) => result,
             Err(error) => return failure(request.id, error),
         };
+        let requester = self.history_client(client);
+        crate::history_steps::annotate(&mut result, context.session, Some(&requester));
         let journal = json!({"method":"changes.commit","params":request.params,"clientId":client,"clientKind":self.clients[&client].kind});
         match context.store.checkpoint_session(context.session, &journal) {
             Ok(_) => success(request.id, result),
@@ -447,23 +474,30 @@ impl State {
             "authority":providence_session_client::authority_identity(),
             "hostProtocol":providence_session_client::HOST_PROTOCOL})
     }
+    /// Labels come from the command or change set that makes the entry.
     fn attribution(
         &self,
         client: u64,
         request: &Request,
     ) -> providence_core::session::HistoryAttribution {
+        let identity = self.history_client(client);
         providence_core::session::HistoryAttribution {
             operation_id: request.params["operationId"]
                 .as_str()
                 .unwrap_or("")
                 .to_string(),
             client_kind: self.clients[&client].kind.clone(),
-            label: if self.clients[&client].kind == "mcp" {
-                "Assistant scenario edits"
-            } else {
-                "Native edit"
-            }
-            .into(),
+            label: String::new(),
+            client_id: identity.client_id,
+            session_id: identity.session_id,
+        }
+    }
+    /// A native editor keeps its identity for its process lifetime, across
+    /// reopen; an assistant has one identity per connection.
+    fn history_client(&self, client: u64) -> providence_core::session::HistoryClient {
+        providence_core::session::HistoryClient {
+            client_id: self.clients[&client].history_id.clone(),
+            session_id: self.generation.clone(),
         }
     }
     fn guard(&self, session: &EditorSession, request: &Request, kind: &str) -> Result<(), String> {
@@ -499,6 +533,7 @@ impl State {
         if !revision_independent
             && !native_read
             && params["expectedRevision"].as_u64() != Some(session.revision().0)
+            && !crate::based_record_edit(&request.method, params, session.revision())
         {
             return Err(format!(
                 "revision-conflict: current revision is {}",
@@ -550,6 +585,7 @@ pub(super) fn success(id: u64, result: Value) -> Response {
         result: Some(result),
         error: None,
         outcome_unknown: None,
+        error_detail: None,
     }
 }
 pub(super) fn failure(id: u64, error: String) -> Response {
@@ -559,5 +595,6 @@ pub(super) fn failure(id: u64, error: String) -> Response {
         result: None,
         error: Some(error),
         outcome_unknown: None,
+        error_detail: None,
     }
 }

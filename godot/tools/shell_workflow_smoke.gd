@@ -64,7 +64,10 @@ static func _verify_commands(shell: Control) -> bool:
 	if shell._document_toolbar == null or shell._document_toolbar.size.x > 1600.0:
 		Fixture._smoke_fail(shell, "document toolbar exceeded the certified compact viewport")
 		return false
-	if not shell._commit_edit_button.visible or shell._commit_edit_button.text != "Apply Extra AP":
+	# The Extra Action Point footer owns Apply, so the shell's toolbar Apply stays hidden.
+	var extra_action_points: Control = shell._documents.view("scripts.macros")
+	var footer_apply := extra_action_points.get_node("%ApplyExtraActionPoint") as Button if extra_action_points != null else null
+	if shell._commit_edit_button.visible or footer_apply == null or not footer_apply.is_visible_in_tree() or not shell.get_viewport_rect().encloses(footer_apply.get_global_rect()):
 		Fixture._smoke_fail(shell, "compact Extra Action Point route lost its primary Apply command")
 		return false
 	var toolbar_first = shell._document_toolbar.get_child(0) as Control
@@ -131,7 +134,7 @@ static func _verify_map_selection(shell: Control) -> bool:
 	await shell.get_tree().process_frame
 	var map_preview_target = shell._preview_workspace.current_target()
 	if (
-		str((shell._map_inspector.find_child("SelectedCoordinate", true, false) as Label).text) != "CELL 18, 23"
+		str((shell._map_inspector.find_child("SelectedCoordinate", true, false) as Label).text) != "Cell 18, 23"
 		or shell._maps.context_tools.selected == null
 		or shell._maps.context_tools.selected.kind != ProvidenceMapSelectionTarget.Kind.ACTION_POINT
 		or shell._maps.context_tools._panels.ap.get_node("%StepList").item_count != 8
@@ -155,7 +158,7 @@ static func _verify_story_workspace(shell: Control) -> bool:
 			int(viewport_width),
 		])
 		return false
-	if absf(shell._explorer_panel.size.x - 92.0) > 4.0 or shell._domain_sidebar.visible:
+	if absf(shell._explorer_panel.size.x - 76.0) > 4.0 or shell._domain_sidebar.visible:
 		Fixture._smoke_fail(shell, "Story authoring did not retain its compact activity rail without a contextual project sidebar (actual=%d sidebar=%s)" % [
 			int(shell._explorer_panel.size.x), str(shell._domain_sidebar.visible),
 		])
@@ -302,6 +305,9 @@ static func _verify_domain_rail_smoke(shell: Control) -> int:
 				return -1
 			route_identities[route_id] = true
 			route_appearances[route_id] = int(route_appearances.get(route_id, 0)) + 1
+	# 44 Classic donor domain-rail routes + 2 Rebuilt Enhanced routes (`scripts.scenario-actions`, `rules.status-effects`),
+	# less the Assets copies of Decoded Records and Technical Details, which converge into the shared
+	# Validate & Publish diagnostics (50 displayed with those shared entries).
 	if route_total != 44 or displayed_total != 50 or route_identities.size() != 44:
 		Fixture._smoke_fail(shell, "domain rail retained %d routes, displayed %d entries, and exposed %d stable identities" % [route_total, displayed_total, route_identities.size()])
 		return -1

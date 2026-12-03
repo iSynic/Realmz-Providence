@@ -149,7 +149,7 @@ func validate_draft() -> void:
 	if _bridge == null or _view.draft.edit.is_empty() or not _view.draft.editable: return
 	if _operations.busy: _validation_timer.start(); return
 	var params := {"expectedRevision": _view.draft.revision, "draft": state.draft}
-	var response: Dictionary = await _operations.run_workflow(_bridge, "Check Rule draft", func(operation): return await operation.request("rule.draft.prepare", params))
+	var response: Dictionary = await _operations.run_workflow(_bridge, "", func(operation): return await operation.request("rule.draft.prepare", params))
 	if generation != _generation or state != _view.read_state(): return
 	if response.get("ok", false): _view.show_validation(response.result)
 	else:

@@ -171,6 +171,36 @@ fn reachable_content_reports_unrepresentable_imported_monster_without_serializin
 }
 
 #[test]
+fn imported_runtime_content_keeps_normal_rows_beyond_difficulty_sets() {
+    let mut snapshot = complete_content_snapshot();
+    snapshot.origin = crate::model::ProjectOrigin::Imported {
+        compatibility_annex: crate::model::BlobId(format!("sha256:{}", "b".repeat(64))),
+    };
+    for (path, set_id, rows) in [("Data MD", 0, 3), ("Data MD-1", -1, 2), ("Data MD1", 1, 2)] {
+        snapshot.monster_sets.push(decode_monster_set(
+            &vec![0; MONSTER_RECORD_BYTES * rows],
+            path,
+            set_id,
+        ));
+    }
+    let runtime = super::super::project_rebuilt_v3_runtime(&snapshot).expect("reachable runtime");
+    let artifact =
+        compile_rebuilt_v3_reachable_content(&snapshot, &runtime).expect("package content");
+    assert!(artifact.monster_omissions.is_empty());
+    for (monsters, sets) in [
+        (&runtime.combat.monsters, &runtime.combat.monster_sets),
+        (&artifact.document.monsters, &artifact.document.monster_sets),
+    ] {
+        let ids = monsters
+            .iter()
+            .map(|row| row.classic_id)
+            .collect::<Vec<_>>();
+        assert_eq!(ids, [0, 1, 2]);
+        assert!(sets.iter().all(|set| set.monsters.len() == 2));
+    }
+}
+
+#[test]
 fn content_items_match_rebuilt_required_string_contract() {
     let mut snapshot = complete_content_snapshot();
     snapshot.item_rules[258].definition.name.clear();

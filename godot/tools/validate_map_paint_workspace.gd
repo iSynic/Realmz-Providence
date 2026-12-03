@@ -151,7 +151,8 @@ func _layout_bounds(shell) -> void:
 		await _frames(8)
 		var sidebar: Control = shell._map_context_sidebar
 		var boundary: float = shell._document_inspector_split.get_global_rect().position.x
-		_check(is_equal_approx(shell._explorer_panel.size.x, 300.0) and is_equal_approx(boundary - shell.get_node("Workspace").position.x, 312.0), "Land profile lost its approved 300-pixel explorer at " + str(viewport_size))
+		var split_separation: int = shell._primary_workspace.get_theme_constant("separation")
+		_check(is_equal_approx(shell._explorer_panel.size.x, 300.0) and is_equal_approx(boundary - shell.get_node("Workspace").position.x, 300.0 + split_separation), "Land profile lost its approved 300-pixel explorer at " + str(viewport_size))
 		print("PROVIDENCE_PAINT_LAYOUT ", JSON.stringify({"window": str(viewport_size), "viewport": str(root.get_visible_rect().size), "sidebar": str(sidebar.get_global_rect()), "explorer": str(shell._explorer_panel.get_global_rect()), "documentLeft": boundary}))
 		_check(sidebar.get_global_rect().end.x <= boundary, "Map browser extends beneath the document at " + str(viewport_size))
 		_check(shell._explorer_panel.size.x <= shell.get_node("%ExplorerHost").size.x, "Map browser kept its previous route width at " + str(viewport_size))

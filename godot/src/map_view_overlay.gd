@@ -31,10 +31,11 @@ func set_hints(value: Dictionary) -> void:
 
 
 func apply_cell_delta(cells: Array) -> void:
-	for field in {"hiddenPathCells": "hiddenPath", "combatClearingCells": "combatClearing"}:
+	var flags := {"secretCells": "secret", "hiddenPathCells": "hiddenPath", "combatClearingCells": "combatClearing"}
+	for field: String in flags:
 		var values := {}
 		for cell: Dictionary in hints.get(field, []): values[Vector2i(int(cell.x), int(cell.y))] = cell
-		var flag: String = "hiddenPath" if field == "hiddenPathCells" else "combatClearing"
+		var flag: String = flags[field]
 		for cell: Dictionary in cells:
 			var coordinate := Vector2i(int(cell.x), int(cell.y))
 			if cell.get(flag, false): values[coordinate] = {"x": cell.x, "y": cell.y}

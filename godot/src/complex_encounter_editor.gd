@@ -12,8 +12,13 @@ signal encounter_open_requested(identity: String)
 signal encounter_apply_draft_requested(draft: Dictionary)
 signal create_requested
 signal copy_source_requested(source: String)
+## Copies the open record, by identity, into a new applied record.
+signal duplicate_requested(source: String)
 signal prompt_search_requested(query: String)
 signal response_search_requested(kind: String, query: String)
+signal test_label_requested(kind: String, id: int)
+## Asks the host to name a step target, such as a message's text.
+signal target_label_requested(kind: String, id: int)
 signal rogue_search_requested(query: String)
 signal message_open_requested(native_id: int)
 signal compile_requested
@@ -24,6 +29,12 @@ signal semantic_target_open_requested(kind: String, native_id: int, identity: St
 signal sound_preview_requested(native_id: int, identity: String, status: String)
 signal code_help_requested(code: int, origin: Control)
 signal manual_requested(page: int, origin: Control)
+signal enhanced_result_selected(owner_id: String)
+signal enhanced_timeline_apply_requested(owner_id: String, timeline: Dictionary)
+signal enhanced_timeline_clear_requested(owner_id: String)
+signal scenario_action_open_requested(action_id: String)
+## The result timeline asks for another route, such as Strings for a message.
+signal route_requested(identity: String)
 
 var _summaries: Array = []
 var _document: Dictionary = {}
@@ -39,10 +50,11 @@ var _updating := false
 var _selected_result := 0
 var _selected_step := 0
 var _physical: Array = []
+var _physical_actions: ProvidenceComplexPhysicalActions
 var _magic: Array = []
 var _items: Array = []
-var _result_panels: Array = []
-var _step_buttons: Array = []
+var _spell_tests: ProvidenceComplexEncounterTests
+var _item_tests: ProvidenceComplexEncounterTests
 var _prompt_items: Array = []
 var _response_items: Array = []
 var _picker_kind := ""
@@ -57,6 +69,7 @@ var commit_handler: Callable
 @onready var _attempts: SpinBox = %MaximumTimes
 @onready var _technical: Label = %TechnicalText
 @onready var _physical_result: OptionButton = %PhysicalResult
+var _typed_stored := ""
 @onready var _typed: LineEdit = %TypedReply
 @onready var _typed_count: Label = %TypedCount
 @onready var _typed_result: OptionButton = %TypedResult
@@ -77,14 +90,44 @@ var commit_handler: Callable
 @onready var _response_results: ItemList = %ResponsePickerResults
 @onready var _step_dialog: ProvidenceSimpleEncounterStepDialog = %SimpleEncounterStepDialog
 @onready var _copy_dialog: Window = %SimpleEncounterCopyDialog
+@onready var _columns: ProvidenceEncounterResultPrograms = %ResultColumns
+@onready var _enhanced_results: VBoxContainer = %EnhancedResultSection
 
 func route_identity() -> String: return "encounters.complex"
+func owns_apply_action() -> bool: return true
 
 
 func select_result(index: int) -> void:
 	if index < 0 or index >= RESULT_COUNT: return
 	_selected_result = index
 	_highlight_result(index)
+	if _enhanced_results != null:
+		_enhanced_results.select_result(_selected_result, true)
+
+
+func set_enhanced_timeline_context(target: String, actions: Array) -> void:
+	if _enhanced_results == null: return
+	_enhanced_results.set_context(target, actions)
+	%EmptyState.enhanced = target == "rebuilt-enhanced"
+	_sync_result_surface()
+
+
+func set_enhanced_timeline(owner_id: String, timeline: Variant) -> void:
+	if _enhanced_results == null: return
+	_enhanced_results.set_timeline(owner_id, timeline)
+	_present_footer()
+	_sync_result_surface()
+
+
+func current_enhanced_owner_id() -> String:
+	return _enhanced_results.current_owner_id() if _enhanced_results != null else ""
+
+
+func _sync_result_surface() -> void:
+	if _enhanced_results == null or _columns == null: return
+	var enhanced: bool = bool(_enhanced_results.is_enhanced_active())
+	_columns.visible = not enhanced; %ResultHeader.visible = not enhanced
+	_enhanced_results.visible = enhanced
 func trusted_applied_native_id(draft_active := false) -> int:
 	return -1 if draft_active or _document.is_empty() else int(_document.get("nativeId", -1))
 func current_encounter() -> Dictionary: return _document.duplicate(true)
@@ -94,19 +137,17 @@ func selected_identity() -> String:
 	return "" if selected.is_empty() else str((_summaries[int(_list.get_item_metadata(selected[0]))] as Dictionary).get("identity", ""))
 
 func _ready() -> void:
-	_build_physical_rows()
-	_build_test_rows(%MagicRows, _magic, "magic", 10)
-	_build_test_rows(%ItemRows, _items, "item", 5)
-	_result_panels = [%Result1, %Result2Column, %Result3Column, %Result4Column]
-	for result_index in range(RESULT_COUNT):
-		var panel := _result_panels[result_index] as PanelContainer
-		(panel.get_node("Steps/Heading") as Label).text = "RESULT %d" % (result_index + 1)
-		for step_index in range(STEPS_PER_RESULT):
-			var button := panel.get_node("Steps/Step%d" % (step_index + 1)) as Button
-			button.clip_text = true
-			button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			button.pressed.connect(_open_step.bind(result_index * STEPS_PER_RESULT + step_index))
-			_step_buttons.append(button)
+	_physical_actions = ProvidenceComplexPhysicalActions.new(%PhysicalRows, %AddPhysicalAction); _physical = _physical_actions.rows
+	_physical_actions.changed.connect(_changed)
+	_spell_tests = ProvidenceComplexEncounterTests.new(%MagicRows, %AddSpellTest, "magic", 10, _populate_result_picker)
+	_item_tests = ProvidenceComplexEncounterTests.new(%ItemRows, %AddItemTest, "item", 5, _populate_result_picker)
+	_magic = _spell_tests.rows; _items = _item_tests.rows
+	ProvidenceEncounterChrome.bordered(_typed)
+	for tests in [_spell_tests, _item_tests]:
+		tests.changed.connect(_changed); tests.pick_requested.connect(_open_response_picker); tests.label_requested.connect(test_label_requested.emit); tests.changed_labels.connect(_update_validation)
+	_columns.step_requested.connect(_open_step)
+	_columns.result_selected.connect(func(index): _selected_result = index)
+	_columns.target_label_requested.connect(target_label_requested.emit)
 	_prompt_search.text_changed.connect(func(value): prompt_search_requested.emit(value))
 	_prompt_results.item_activated.connect(_accept_prompt)
 	_response_search.text_changed.connect(_response_query_changed)
@@ -128,40 +169,14 @@ func _ready() -> void:
 	_attempts.value_changed.connect(func(_v): _changed())
 	_rogue_enabled.toggled.connect(_rogue_toggled)
 	_rogue_reset.toggled.connect(func(_v): _changed())
-
-func _build_physical_rows() -> void:
-	for slot in range(8):
-		var row := HBoxContainer.new()
-		var required := CheckBox.new()
-		var field := LineEdit.new()
-		var count := Label.new()
-		required.text = str(slot + 1)
-		required.tooltip_text = "Success requires exactly the checked physical actions."
-		field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		field.placeholder_text = "Physical action label"
-		count.custom_minimum_size.x = 42
-		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		row.add_child(required); row.add_child(field); row.add_child(count); %PhysicalRows.add_child(row)
-		_physical.append({"required": required, "text": field, "count": count})
-		field.text_changed.connect(_physical_changed.bind(slot))
-		required.toggled.connect(func(_value): _changed())
-
-func _build_test_rows(parent: VBoxContainer, store: Array, kind: String, count: int) -> void:
-	for slot in range(count):
-		var row := HBoxContainer.new()
-		var index := Label.new()
-		var mode := OptionButton.new()
-		var choose := Button.new()
-		var result := OptionButton.new()
-		index.text = str(slot + 1); index.custom_minimum_size.x = 18
-		mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		choose.text = "Choose…"; result.custom_minimum_size.x = 92
-		_populate_result_picker(result, 0)
-		row.add_child(index); row.add_child(mode); row.add_child(choose); row.add_child(result); parent.add_child(row)
-		store.append({"mode": mode, "choose": choose, "result": result, "value": 0})
-		choose.pressed.connect(_open_response_picker.bind(kind, slot))
-		mode.item_selected.connect(_test_mode_changed.bind(kind, slot))
-		result.item_selected.connect(func(_i): _changed())
+	if _enhanced_results != null:
+		_enhanced_results.result_selected.connect(func(idx, owner_id):
+			_selected_result = idx
+			enhanced_result_selected.emit(owner_id))
+		_enhanced_results.timeline_apply_requested.connect(func(owner_id, timeline): enhanced_timeline_apply_requested.emit(owner_id, timeline))
+		_enhanced_results.timeline_clear_requested.connect(func(owner_id): enhanced_timeline_clear_requested.emit(owner_id))
+		_enhanced_results.open_scenario_action_requested.connect(func(action_id): scenario_action_open_requested.emit(action_id))
+		_enhanced_results.draft_changed.connect(_present_footer)
 
 func set_summaries(result: Dictionary, revision: int, preferred_identity: String = "") -> void:
 	var preferred := preferred_identity if not preferred_identity.is_empty() else str(_document.get("identity", ""))
@@ -185,11 +200,14 @@ func set_document(result: Dictionary) -> void:
 	_document = (result.get("encounter", {}) as Dictionary).duplicate(true); _baseline_fields = _document.duplicate(true)
 	_references = (result.get("references", []) as Array).duplicate(true)
 	_projection_steps = (result.get("steps", []) as Array).duplicate(true)
-	_document["promptPreview"] = str(result.get("promptPreview", ""))
+	_document["promptPreview"] = ProvidenceEncounterChrome.text_or_empty(result.get("promptPreview"))
 	_document["responseControls"] = result.get("responseControls", {})
 	_document["roguePreview"] = result.get("roguePreview", {})
 	_revision = int(result.get("revision", _revision))
 	_rebuild_drafts(); _populate_document(); restore_catalog_selection()
+	if _enhanced_results != null:
+		_enhanced_results.set_encounter(str(_document.get("identity", "")), _selected_result, _document.get("actions", []) as Array)
+		_sync_result_surface()
 	selection_changed.emit(_draft_encounter(), _references.duplicate(true))
 
 func set_prompt_page(page: Dictionary) -> void:
@@ -200,6 +218,8 @@ func set_prompt_page(page: Dictionary) -> void:
 		_prompt_results.add_item("%d  ·  %s" % [int(item.get("nativeId", 0)), str(item.get("preview", ""))])
 	if not _prompt_items.is_empty(): _prompt_results.select(0)
 
+func set_target_label(kind: String, id: int, label: String) -> void: _columns.set_target_label(kind, id, label)
+func set_test_label(kind: String, id: int, label: String) -> void: (_spell_tests if kind == "magic" else _item_tests).set_label(id, label)
 func set_response_page(page: Dictionary) -> void:
 	_response_items = (page.get("items", []) as Array).duplicate(true)
 	_response_results.clear()
@@ -213,12 +233,8 @@ func set_rogue_page(page: Dictionary) -> void:
 	_response_results.clear()
 	for value in _response_items:
 		var item := value as Dictionary
-		var returned := item.get("returnedResults", []) as Array
-		var labels: Array[String] = []
-		for result in returned: labels.append(str(result))
-		_response_results.add_item("%03d · %s · %d actions · returns %s" % [
-			int(item.get("nativeId", 0)), str(item.get("label", "Rogue Encounter")),
-			int(item.get("enabledActions", 0)), ", ".join(labels) if not labels.is_empty() else "unknown"])
+		_response_results.add_item("%03d · %s · %s" % [int(item.get("nativeId", 0)), str(item.get("label", "Rogue Encounter")),
+			preload("res://src/complex_rogue_response.gd").offered_text(int(item.get("enabledActions", 0)), item.get("returnedResults", []) as Array)])
 	if not _response_items.is_empty(): _response_results.select(0)
 func set_action_target_page(page: Dictionary) -> void: _step_dialog.set_action_target_page(page)
 func set_action_form_description(description: Dictionary, request_id: int) -> void: _step_dialog.set_action_form_description(description, request_id)
@@ -267,22 +283,52 @@ func accept_saved_document(draft: Dictionary) -> void:
 	_baseline_steps = (draft.get("steps", []) as Array).duplicate(true)
 	_update_validation()
 
-func has_unapplied_changes() -> bool:
+func has_unapplied_changes() -> bool: return _record_dirty() or timeline_dirty()
+func _record_dirty() -> bool:
 	return _step_dialog.has_unapplied_changes() or (not _document.is_empty() and not preload("res://src/document_value_equality.gd").equal(_draft_encounter(), _baseline_draft()))
+## The record's apply-draft request stores the steps, so only `applied` is kept.
+func set_timeline_commit_handler(_handler: Callable, applied := Callable()) -> void:
+	if _enhanced_results != null: _enhanced_results.timeline_applied_handler = applied
+func enhanced_results() -> Control: return _enhanced_results
+## The selected result has unapplied Enhanced steps; a timeline reload would lose them.
+func timeline_dirty() -> bool: return _enhanced_results != null and _enhanced_results.dirty()
+func _timeline_issue() -> Dictionary:
+	var text: String = _enhanced_results.issue_text(false) if _enhanced_results != null else ""
+	return {} if text.is_empty() else preload("res://src/editor_draft_apply.gd").failure(text, null)
 
-func discard_draft() -> void: _step_dialog.cancel(); _document.merge(_baseline_fields, true); _rebuild_drafts(); _populate_document()
+func discard_draft() -> void:
+	_step_dialog.cancel(); _document.merge(_baseline_fields, true); _rebuild_drafts(); _populate_document()
+	if _enhanced_results != null: _enhanced_results.discard()
+
+
+## Reopen after a stale-steps refusal: drops every unapplied edit, then reads
+## the record and its selected result's steps again.
+func reopen_after_refusal() -> void:
+	var identity := str(_document.get("identity", ""))
+	discard_draft()
+	_enhanced_results.reopen()
+	encounter_open_requested.emit(identity)
 
 func commit_selected() -> void:
 	if _document.is_empty(): return
 	if _step_dialog.has_unapplied_changes() and not _step_dialog.accept_local_draft(): return
 	var error := draft_error()
 	if not error.is_empty(): _validation.text = str(error.get("error", "Complete the encounter draft.")); return
+	await _enhanced_results.apply_with(_apply_record)
+
+
+## Applies the record with the open result's steps (`timeline`) in one
+## revision; null when neither changed.
+func _apply_record(timeline: Dictionary) -> Variant:
+	if not _record_dirty() and timeline.is_empty(): return null
 	var draft := _draft_encounter()
-	if commit_handler.is_valid(): await commit_handler.call(draft)
-	else: encounter_apply_draft_requested.emit(draft)
+	if commit_handler.is_valid(): return await commit_handler.call(draft, timeline)
+	encounter_apply_draft_requested.emit(draft)
+	return null
 
 func set_compile_available(available: bool, reason: String = "") -> void:
-	_compile.disabled = not available
+	_compile.set_meta(&"available", available)
+	_compile.disabled = not available or _enhanced_results.applying
 	_compile.tooltip_text = reason if not available else "Compile the certified Classic encounter slice."
 
 func focus_source(identity: String, slot: int, field: String) -> bool:
@@ -290,7 +336,8 @@ func focus_source(identity: String, slot: int, field: String) -> bool:
 	if slot >= 0:
 		_open_step(slot)
 		return await _step_dialog.focus_source_target(slot % STEPS_PER_RESULT, field)
-	return preload("res://src/encounter_reference_navigation.gd").focus(field, {"promptMessage":_prompt, "thiefSuccess":_rogue_choice, "actionResult":_physical_result, "wordResult":_typed_result}, _magic, _items, $EncounterDetailScroll)
+	_spell_tests.reveal_for_field(field); _item_tests.reveal_for_field(field)
+	return preload("res://src/encounter_reference_navigation.gd").focus(field, {"promptMessage":_prompt, "thiefSuccess":_rogue_choice, "actionResult":_physical_result, "wordResult":_typed_result}, _magic, _items, %EncounterDetailScroll)
 
 func _render_list(preferred_identity: String) -> void:
 	var query := _search.text.strip_edges().to_lower()
@@ -298,13 +345,14 @@ func _render_list(preferred_identity: String) -> void:
 	for index in range(_summaries.size()):
 		var summary := _summaries[index] as Dictionary
 		if not query.is_empty() and not ("%s %s" % [summary.get("nativeId", ""), summary.get("label", "")]).to_lower().contains(query): continue
-		_list.add_item("%03d  %s" % [int(summary.get("nativeId", 0)), str(summary.get("label", "Unnamed encounter"))])
+		_list.add_item("%d · %s" % [int(summary.get("nativeId", 0)), ProvidenceEncounterChrome.visible_text(str(summary.get("label", "Unnamed encounter")))])
 		_list.set_item_metadata(_list.item_count - 1, index)
+	ProvidenceEncounterChrome.present_list(self, _summaries.size(), _list.item_count)
 	if _list.item_count == 0: _clear_document(); return
 	var selected := 0
 	for visible in range(_list.item_count):
 		if str((_summaries[int(_list.get_item_metadata(visible))] as Dictionary).get("identity", "")) == preferred_identity: selected = visible; break
-	_list.select(selected)
+	_list.select(selected); _list.ensure_current_is_visible.call_deferred()
 	_select_summary(selected)
 
 func _select_summary(visible_index: int) -> void:
@@ -313,27 +361,23 @@ func _select_summary(visible_index: int) -> void:
 
 func _populate_document() -> void:
 	if _document.is_empty(): _clear_document(); return
-	_updating = true
-	_identity.text = "COMPLEX ENCOUNTER %03d  ·  %s" % [int(_document.get("nativeId", 0)), str(_document.get("identity", ""))]
-	_prompt.text = "%d  ·  %s" % [int(_document.get("promptMessageNativeId", 0)), str(_document.get("promptPreview", "No readable preview"))]
+	_updating = true; %EmptyState.dismiss()
+	_identity.text = "Complex Encounter %d" % int(_document.get("nativeId", 0))
+	_prompt.text = ProvidenceEncounterChrome.prompt_label(int(_document.get("promptMessageNativeId", 0)), str(_document.get("promptPreview", "")))
 	_back_out.button_pressed = bool(_document.get("canBackOut", false))
 	_attempts.value = int(_document.get("maxTimes", 0))
 	_populate_result_picker(_physical_result, int(_document.get("actionResult", 0)))
 	var texts := _document.get("texts", []) as Array
-	var groups := _document.get("groups", []) as Array
-	for slot in range(8):
-		var row := _physical[slot] as Dictionary
-		(row.text as LineEdit).text = str(texts[slot]) if slot < texts.size() else ""
-		(row.required as CheckBox).button_pressed = slot < groups.size() and int(groups[slot]) != 0
-		_update_physical_count(slot)
-	_typed.text = str(texts[8]) if texts.size() > 8 else ""
+	_physical_actions.populate(texts, _document.get("groups", []) as Array)
+	_typed_stored = str(texts[8]) if texts.size() > 8 else ""
+	_typed.text = ProvidenceEncounterChrome.visible_text(_typed_stored)
 	_populate_result_picker(_typed_result, int(_document.get("wordResult", 0)))
-	_populate_tests(_magic, _document.get("spellIds", []) as Array, _document.get("spellResults", []) as Array, "magic")
-	_populate_tests(_items, _document.get("itemIds", []) as Array, _document.get("itemResults", []) as Array, "item")
+	_spell_tests.populate(_document.get("spellIds", []) as Array, _document.get("spellResults", []) as Array, _references, _populate_result_picker)
+	_item_tests.populate(_document.get("itemIds", []) as Array, _document.get("itemResults", []) as Array, _references, _populate_result_picker)
 	_rogue_enabled.button_pressed = bool(_document.get("thief", false))
 	_rogue_reset.button_pressed = int(_document.get("thiefFail", 0)) != 0
 	_render_rogue()
-	_typed_count.text = "%d / %d bytes" % [_typed.text.length(), TEXT_BYTES]
+	_typed_count.text = "%d/%d" % [_typed.text.length(), TEXT_BYTES]
 	_technical.text = "Data ED2 record %d · preserved casteSuccess %d · alignment byte and unknown encodings retained · revision %d" % [int(_document.get("nativeId", 0)), int(_document.get("casteSuccess", 0)), _revision]
 	_updating = false
 	_render_steps(); _update_flow(); _update_validation()
@@ -351,60 +395,18 @@ func _populate_result_picker(picker: OptionButton, value: int) -> void:
 		selected = picker.item_count - 1
 	picker.select(selected)
 
-func _populate_tests(rows: Array, ids: Array, results: Array, kind: String) -> void:
-	for slot in range(rows.size()):
-		var row := rows[slot] as Dictionary
-		var value := int(ids[slot]) if slot < ids.size() else 0
-		row.value = value
-		var mode := row.mode as OptionButton
-		mode.clear(); mode.add_item("Disabled"); mode.set_item_metadata(0, 0)
-		if kind == "magic":
-			mode.add_item("Blank but enabled"); mode.set_item_metadata(1, 1100)
-			for klass in range(1, 7):
-				mode.add_item("Spell class %d" % klass); mode.set_item_metadata(mode.item_count - 1, klass)
-		else:
-			mode.add_item("Blank but enabled"); mode.set_item_metadata(1, 9999)
-		mode.add_item("Specific %s…" % kind); mode.set_item_metadata(mode.item_count - 1, -1)
-		var selected := -1
-		for index in range(mode.item_count):
-			if int(mode.get_item_metadata(index)) == value: selected = index
-		if selected < 0:
-			mode.add_item("%s %d" % [kind.capitalize(), value]); mode.set_item_metadata(mode.item_count - 1, value); selected = mode.item_count - 1
-		mode.select(selected)
-		(row.choose as Button).visible = value > (6 if kind == "magic" else 0) and value not in [1100, 9999]
-		_populate_result_picker(row.result as OptionButton, int(results[slot]) if slot < results.size() else 0)
-
 func _render_rogue() -> void:
 	preload("res://src/complex_rogue_response.gd").render(_document, _rogue_enabled, _rogue_choice, _open_rogue_button, _rogue_preview)
 
 func _render_steps() -> void:
-	for slot in range(RESULT_COUNT * STEPS_PER_RESULT):
-		var button := _step_buttons[slot] as Button
-		var draft := _draft_steps.get(slot, {}) as Dictionary
-		if draft.is_empty():
-			button.text = "%d  Empty · Choose action" % (slot % STEPS_PER_RESULT + 1)
-			button.remove_theme_color_override("font_color")
-			continue
-		var definition := _definitions.get(str(draft.get("actionIdentity", "")), {}) as Dictionary
-		button.text = "%d  %s\n    %s" % [slot % STEPS_PER_RESULT + 1, preload("res://src/action_step_presentation.gd").action_label(definition, "Classic action"), _draft_summary(draft, definition)]; button.tooltip_text = button.text; button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		button.add_theme_color_override("font_color", _category_color(str(definition.get("category", ""))))
-	_highlight_result(_selected_result)
-
-func _draft_summary(draft: Dictionary, definition: Dictionary) -> String:
-	if draft.has("settings"):
-		var values := (draft.settings as Dictionary).get("values", {}) as Dictionary
-		var parts: Array[String] = []
-		for key in values.keys().slice(0, 2): parts.append("%s %s" % [str(key).replace("_", " "), str(values[key])])
-		if not parts.is_empty(): return " · ".join(parts)
-	var family := str(definition.get("targetFamily", ""))
-	return ("%s %d" % [family.replace("-", " ").capitalize(), int(draft.get("targetNativeId", 0))]) if not family.is_empty() else "Configured"
+	_columns.render(_draft_steps, _definitions); _highlight_result(_selected_result)
 
 func _open_step(global_slot: int) -> void:
 	if _document.is_empty(): return
 	_selected_result = global_slot / STEPS_PER_RESULT
 	_selected_step = global_slot % STEPS_PER_RESULT
 	_highlight_result(_selected_result)
-	_step_dialog.open_step_for_kind(str(_document.get("identity", "")), "complex-encounter", "Complex Encounter", _selected_result, _selected_step, _projections_for_result(_selected_result), _step_buttons[global_slot])
+	_step_dialog.open_step_for_kind(str(_document.get("identity", "")), "complex-encounter", "Complex Encounter", _selected_result, _selected_step, _projections_for_result(_selected_result), _columns.anchor_for(global_slot))
 
 func _accept_step_dialog(result_index: int, local_steps: Array) -> void:
 	for slot in range(result_index * STEPS_PER_RESULT, (result_index + 1) * STEPS_PER_RESULT): _draft_steps.erase(slot)
@@ -458,12 +460,8 @@ func _ordered_global_drafts() -> Array:
 
 func _draft_encounter() -> Dictionary:
 	if _document.is_empty(): return {}
-	var texts: Array = []
-	var groups: Array = []
-	for row in _physical:
-		texts.append((row.text as LineEdit).text)
-		groups.append(1 if (row.required as CheckBox).button_pressed else 0)
-	texts.append(_typed.text)
+	var texts: Array = _physical_actions.texts() + [ProvidenceEncounterChrome.stored_text(_typed_stored, _typed.text)]
+	var groups: Array = _physical_actions.groups()
 	return {
 		"source": str(_document.get("identity", "")), "nativeId": int(_document.get("nativeId", 0)),
 		"promptMessageNativeId": int(_document.get("promptMessageNativeId", 0)), "canBackOut": _back_out.button_pressed,
@@ -497,49 +495,36 @@ func _selected_value(picker: OptionButton) -> int:
 
 func draft_error() -> Dictionary:
 	for slot in range(_physical.size()):
-		var error := _text_error(((_physical[slot] as Dictionary).text as LineEdit).text, "Physical action %d" % (slot + 1))
+		var error := _text_error((_physical[slot] as Dictionary).text, "Physical action %d" % (slot + 1))
 		if not error.is_empty(): return error
-	var typed_error := _text_error(_typed.text, "Typed reply")
+	var typed_error := _text_error(_typed, "Typed word")
 	if not typed_error.is_empty(): return typed_error
 	if _rogue_enabled.button_pressed and int(_document.get("thiefSuccess", 0)) < 0:
 		return preload("res://src/editor_draft_apply.gd").failure("Choose a Rogue Encounter before enabling the Rogue response.", _rogue_choice)
+	return _timeline_issue()
+
+func _text_error(field: LineEdit, label: String) -> Dictionary:
+	if field.text.length() > TEXT_BYTES: return preload("res://src/editor_draft_apply.gd").failure("%s is longer than 39 characters." % label, field)
 	return {}
 
-func _text_error(value: String, label: String) -> Dictionary:
-	if value.length() > TEXT_BYTES: return preload("res://src/editor_draft_apply.gd").failure("%s exceeds the 39-byte Classic limit." % label, self)
-	return {}
+## Footer state only: timeline edits refresh it without re-announcing the selection,
+## which would reload the timeline.
+func _present_footer() -> void:
+	if not _updating: ProvidenceEncounterChrome.present_with_results(self, not _document.is_empty(), has_unapplied_changes(), str(draft_error().get("error", "")), _enhanced_results, _footer_warning())
+
 
 func _update_validation() -> void:
 	if _updating: return
 	%Callers.disabled = _document.is_empty()
 	var error := draft_error()
-	_commit.disabled = _document.is_empty() or not error.is_empty()
-	_validation.text = str(error.get("error", ""))
-	_validation.add_theme_color_override("font_color", Color("f09a82") if not error.is_empty() else Color("7dcaa2"))
+	_present_footer()
+	for field in _physical.map(func(row): return row.text) + [_typed]: ProvidenceEncounterChrome.mark_invalid(field, field == error.get("control"))
 	selection_changed.emit(_draft_encounter(), _references.duplicate(true))
 
 func _changed(_value = null) -> void:
 	if _updating: return
-	_typed_count.text = "%d / %d bytes" % [_typed.text.length(), TEXT_BYTES]
+	_typed_count.text = "%d/%d" % [_typed.text.length(), TEXT_BYTES]
 	_update_flow(); _update_validation()
-
-func _physical_changed(_value: String, slot: int) -> void:
-	_update_physical_count(slot); _changed()
-
-func _update_physical_count(slot: int) -> void:
-	var row := _physical[slot] as Dictionary
-	var count := (row.text as LineEdit).text.length()
-	(row.count as Label).text = "%d/%d" % [count, TEXT_BYTES]
-	(row.count as Label).add_theme_color_override("font_color", Color("f09a82") if count > TEXT_BYTES else Color("8fa5b9"))
-
-func _test_mode_changed(index: int, kind: String, slot: int) -> void:
-	if _updating: return
-	var row := (_magic if kind == "magic" else _items)[slot] as Dictionary
-	var value := int((row.mode as OptionButton).get_item_metadata(index))
-	if value == -1: _open_response_picker(kind, slot); return
-	row.value = value
-	(row.choose as Button).visible = value > (6 if kind == "magic" else 0) and value not in [1100, 9999]
-	_changed()
 
 func _open_response_picker(kind: String, slot: int) -> void:
 	_picker_kind = kind; _picker_slot = slot
@@ -564,18 +549,10 @@ func _accept_response(index: int) -> void:
 	var id := int(item.get("nativeId", 0))
 	if _picker_kind == "rogue-encounter":
 		_document["thiefSuccess"] = id
-		var returned := item.get("returnedResults", []) as Array
-		var result_labels: Array[String] = []
-		for value in returned: result_labels.append(str(value))
-		_document["roguePreview"] = {"summary": "%s · %d actions · returns Results %s" % [
-			str(item.get("label", "Rogue Encounter %d" % id)), int(item.get("enabledActions", 0)),
-			", ".join(result_labels) if not result_labels.is_empty() else "unknown",
-		]}
+		_document["roguePreview"] = {"summary": "%s · %s" % [str(item.get("label", "Rogue Encounter %d" % id)),
+			preload("res://src/complex_rogue_response.gd").offered_text(int(item.get("enabledActions", 0)), item.get("returnedResults", []) as Array)]}
 	else:
-		var row := (_magic if _picker_kind == "magic" else _items)[_picker_slot] as Dictionary
-		row.value = id
-		(row.choose as Button).visible = true
-		(row.choose as Button).text = "%d · %s" % [id, str(item.get("label", "Selected"))]
+		(_spell_tests if _picker_kind == "magic" else _item_tests).set_choice(_picker_slot, id, str(item.get("label", "Selected")))
 	_response_picker.hide(); _render_rogue(); _changed()
 
 func _rogue_toggled(_enabled: bool) -> void: _render_rogue(); _changed()
@@ -598,9 +575,7 @@ func _update_flow() -> void:
 
 func _result_label(value: int) -> String: return "unavailable" if value == 0 else "Result %d" % value
 
-func _highlight_result(result_index: int) -> void:
-	for index in range(_result_panels.size()):
-		(_result_panels[index] as PanelContainer).modulate = Color("fff3c4") if index == result_index else Color.WHITE
+func _highlight_result(result_index: int) -> void: _columns.select(result_index)
 
 func _find_prompt() -> void:
 	_prompt_search.text = ""; prompt_search_requested.emit("")
@@ -621,6 +596,8 @@ func _preview_prompt() -> void:
 func _copy() -> void:
 	if not _document.is_empty(): _copy_dialog.open_for(str(_document.get("identity", "")), _summaries, %CopyEncounter, "Complex")
 
+func _duplicate() -> void:
+	if not _document.is_empty(): duplicate_requested.emit(str(_document.get("identity", "")))
 func _accept_copy_source(source: Dictionary, sections: Dictionary) -> void:
 	var encounter := source.get("encounter", {}) as Dictionary
 	if encounter.is_empty(): return
@@ -632,22 +609,35 @@ func _accept_copy_source(source: Dictionary, sections: Dictionary) -> void:
 	if bool(sections.get("responses", false)):
 		for key in ["actionResult", "wordResult", "groups", "spellIds", "spellResults", "itemIds", "itemResults", "texts"]:
 			_document[key] = (encounter.get(key) as Array).duplicate(true) if encounter.get(key) is Array else encounter.get(key)
-	if bool(sections.get("programs", false)): _draft_steps = _draft_steps_from_projections(source.get("steps", []) as Array)
+	if bool(sections.get("programs", false)):
+		_draft_steps = _draft_steps_from_projections(source.get("steps", []) as Array)
+		_enhanced_results.request_copy(str(encounter.get("identity", "")), "Complex %d" % int(encounter.get("nativeId", 0)))
 	_updating = false; _populate_document()
 
 
-func _previous() -> void:
+func _previous() -> void: _step_list(-1)
+func _next() -> void: _step_list(1)
+func _step_list(delta: int) -> void:
 	var selected := _list.get_selected_items()
-	if not selected.is_empty() and selected[0] > 0:
-		_list.select(selected[0] - 1); _select_summary(selected[0] - 1)
-
-func _next() -> void:
-	var selected := _list.get_selected_items()
-	if not selected.is_empty() and selected[0] + 1 < _list.item_count:
-		_list.select(selected[0] + 1); _select_summary(selected[0] + 1)
+	var target: int = (selected[0] + delta) if not selected.is_empty() else -1
+	if target >= 0 and target < _list.item_count: _list.select(target); _select_summary(target)
 
 func _lowercase_typed() -> void: _typed.text = _typed.text.to_lower(); _changed()
-func _toggle_technical(visible: bool) -> void: _technical.visible = visible
+func _toggle_technical(visible: bool) -> void: _technical.visible = visible; %TechnicalDetails.text = ("▾" if visible else "▸") + "  Developer details"
+func _go_to_issue() -> void:
+	var missing := _missing_test()
+	if draft_error().get("control") == null and not _enhanced_results.issues().is_empty(): _enhanced_results.focus_first_issue(); return
+	if draft_error().is_empty() and missing != null: missing.grab_focus(); return
+	preload("res://src/editor_draft_apply.gd").focus_error(draft_error(), _prompt)
+func _missing_test() -> Control: return _spell_tests.first_missing() if _spell_tests.first_missing() != null else _item_tests.first_missing()
+func _test_warning() -> String:
+	var count := (_spell_tests.rows + _item_tests.rows).filter(func(row): return row.missing and int(row.value) != 0).size()
+	return "" if count == 0 else ProvidenceEncounterChrome.issue_count_text(count, "a test names a missing spell or item")
+## A failed Apply, else steps or tests naming missing records; none block Apply.
+func _footer_warning() -> String:
+	if not _enhanced_results.commit_problem.is_empty(): return _enhanced_results.commit_problem
+	var timeline: String = _enhanced_results.issue_text(true)
+	return timeline if not timeline.is_empty() else _test_warning()
 func _toggle_flow() -> void:
 	_flow_text.visible = not _flow_text.visible
 	%FlowSummary.text = ("▾" if _flow_text.visible else "▸") + "  RESULT FLOW SUMMARY"
@@ -668,12 +658,9 @@ func _open_manual() -> void: manual_requested.emit(17, %OpenManual)
 func _on_search_changed(_text: String) -> void:
 	if not has_unapplied_changes(): _render_list(str(_document.get("identity", "")))
 
-func _category_color(category: String) -> Color:
-	return ProvidenceActionStepPresentation.encounter_category_color(category)
-
 func _clear_document() -> void:
 	%Callers.disabled = true
 	_step_dialog.invalidate_document()
 	_document.clear(); _baseline_fields.clear(); _projection_steps.clear(); _draft_steps.clear(); _baseline_steps.clear()
-	_identity.text = "No matching complex encounter"; _prompt.text = ""
-	_render_steps(); _validation.text = "No encounter selected"; _commit.disabled = true
+	_identity.text = ""; _prompt.text = ""; %EmptyState.present(_summaries.size(), _search.text, true)
+	_render_steps(); ProvidenceEncounterChrome.present(self, false, false, "")

@@ -3,9 +3,13 @@
 Start with a small route that you can explain and test. A useful first slice is
 a starting square, a short path, one visible event and a clear destination.
 
-1. Use **File → New Project** for new work, or open an existing portable project.
-   To bring in Classic content, import it into a suitable project; see
-   [Scenario Setup](scenario-setup.md).
+1. Providence opens on a welcome screen. Choose **New Project** for new work, or
+   **Open Project** or **Open Recent** to return to a portable project. The same
+   commands are in the **File** menu. To bring in Classic content, import it into
+   a suitable project; see [Scenario Setup](scenario-setup.md).
+   To look through a Classic scenario without making a project, choose
+   **View Scenario**. A viewed scenario is read-only: nothing in it can be
+   changed, saved or published, and its folder is left untouched.
 2. In [Scenario](scenario-shell.md), set the intended starting map and coordinate.
 3. Open [Maps](maps.md), create or select the level, and author the route's terrain.
 4. Add an [Action Point](action-points.md) or [encounter](encounters.md) that

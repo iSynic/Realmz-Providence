@@ -1,261 +1,446 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource path="res://src/shop_editor.gd" type="Script" id="1"]
-[ext_resource type="PackedScene" path="res://src/economy_navigation.tscn" id="economy_nav"]
 [ext_resource type="Script" path="res://src/shop_source_browser.gd" id="shop_sources"]
+[ext_resource type="Theme" path="res://src/workbench_grammar_styles.tres" id="grammar"]
+[ext_resource type="Theme" path="res://theme/checkbox_theme.tres" id="checkboxes"]
+
+[sub_resource type="StyleBoxEmpty" id="BrowserPadding"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
 
 [node name="Shops" type="VBoxContainer"]
-custom_minimum_size = Vector2(820, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_constants/separation = 8
 script = ExtResource("1")
+custom_minimum_size = Vector2(760, 0)
 
-[node name="EconomyNavigation" parent="." instance=ExtResource("economy_nav")]
-layout_mode = 2
-
-[node name="ShopWorkspace" type="HSplitContainer" parent="."]
+[node name="Page" type="MarginContainer" parent="."]
 layout_mode = 2
 size_flags_vertical = 3
-split_offset = 240
+theme_override_constants/margin_right = 12
 
-[node name="ShopRecordBrowser" type="VBoxContainer" parent="ShopWorkspace"]
-custom_minimum_size = Vector2(280, 0)
+[node name="ShopWorkspace" type="HSplitContainer" parent="Page"]
 layout_mode = 2
-[node name="RecordStatus" type="Label" parent="ShopWorkspace/ShopRecordBrowser"]
+size_flags_vertical = 3
+theme = ExtResource("grammar")
+theme_override_constants/separation = 12
+
+[node name="ShopBrowserPanel" type="PanelContainer" parent="Page/ShopWorkspace"]
+layout_mode = 2
+custom_minimum_size = Vector2(240, 0)
+theme_override_styles/panel = SubResource("BrowserPadding")
+metadata/max_width = 560.0
+
+[node name="ShopRecordBrowser" type="VBoxContainer" parent="Page/ShopWorkspace/ShopBrowserPanel"]
+layout_mode = 2
+
+[node name="TitleRow" type="HBoxContainer" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser"]
+layout_mode = 2
+
+[node name="RecordStatus" type="Label" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser/TitleRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.839216, 0.721569, 0.458824, 1)
 text = "SHOP RECORDS"
-[node name="RecordSearch" type="LineEdit" parent="ShopWorkspace/ShopRecordBrowser"]
+theme_type_variation = &"GrammarSection"
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+
+[node name="NewShop" type="Button" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser/TitleRow"]
+layout_mode = 2
+disabled = true
+tooltip_text = "Create the next available Shop record with zero defaults."
+text = "+ New"
+
+[node name="RecordSearch" type="LineEdit" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser"]
 unique_name_in_owner = true
 layout_mode = 2
 placeholder_text = "Find Shop number or state…"
-[node name="ProblemsOnly" type="CheckBox" parent="ShopWorkspace/ShopRecordBrowser"]
+
+[node name="Filters" type="VBoxContainer" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser"]
+layout_mode = 2
+theme = ExtResource("checkboxes")
+
+[node name="ProblemsOnly" type="CheckBox" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser/Filters"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Problems only"
 tooltip_text = "Show actual Shops with findings, at any Shop number."
-[node name="ShowUnverified" type="CheckBox" parent="ShopWorkspace/ShopRecordBrowser"]
+
+[node name="ShowUnverified" type="CheckBox" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser/Filters"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Show unverified records"
 tooltip_text = "Inspect preserved source blocks and their callers. These blocks are not editable Shops."
-[node name="RecordList" type="ItemList" parent="ShopWorkspace/ShopRecordBrowser"]
+text = "Show inactive rows"
+
+[node name="RecordList" type="ItemList" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
+theme_override_constants/v_separation = 12
 
-[node name="UnverifiedRecords" type="VBoxContainer" parent="ShopWorkspace/ShopRecordBrowser"]
+[node name="UnverifiedRecords" type="VBoxContainer" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 size_flags_vertical = 3
 script = ExtResource("shop_sources")
-[node name="Status" type="Label" parent="ShopWorkspace/ShopRecordBrowser/UnverifiedRecords"]
+
+[node name="Status" type="Label" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser/UnverifiedRecords"]
 layout_mode = 2
 text = "UNVERIFIED SOURCE RECORDS"
-[node name="Records" type="ItemList" parent="ShopWorkspace/ShopRecordBrowser/UnverifiedRecords"]
+theme_type_variation = &"GrammarSection"
+
+[node name="Records" type="ItemList" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser/UnverifiedRecords"]
 custom_minimum_size = Vector2(0, 100)
 layout_mode = 2
 size_flags_vertical = 3
-[node name="Details" type="Label" parent="ShopWorkspace/ShopRecordBrowser/UnverifiedRecords"]
+theme_override_constants/v_separation = 12
+
+[node name="Details" type="Label" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser/UnverifiedRecords"]
 layout_mode = 2
 autowrap_mode = 2
-[node name="Actions" type="HBoxContainer" parent="ShopWorkspace/ShopRecordBrowser/UnverifiedRecords"]
+
+[node name="Actions" type="HBoxContainer" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser/UnverifiedRecords"]
 layout_mode = 2
-[node name="Callers" type="Button" parent="ShopWorkspace/ShopRecordBrowser/UnverifiedRecords/Actions"]
+
+[node name="Callers" type="Button" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser/UnverifiedRecords/Actions"]
 layout_mode = 2
 text = "Callers…"
 disabled = true
-[node name="Refresh" type="Button" parent="ShopWorkspace/ShopRecordBrowser/UnverifiedRecords/Actions"]
+
+[node name="Refresh" type="Button" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser/UnverifiedRecords/Actions"]
 layout_mode = 2
 text = "Refresh"
-[node name="Paging" type="HBoxContainer" parent="ShopWorkspace/ShopRecordBrowser/UnverifiedRecords"]
+
+[node name="Paging" type="HBoxContainer" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser/UnverifiedRecords"]
 layout_mode = 2
-[node name="Previous" type="Button" parent="ShopWorkspace/ShopRecordBrowser/UnverifiedRecords/Paging"]
+
+[node name="Previous" type="Button" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser/UnverifiedRecords/Paging"]
 layout_mode = 2
 text = "‹"
 disabled = true
 tooltip_text = "Previous source records"
-[node name="Page" type="Label" parent="ShopWorkspace/ShopRecordBrowser/UnverifiedRecords/Paging"]
+
+[node name="Page" type="Label" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser/UnverifiedRecords/Paging"]
 layout_mode = 2
 size_flags_horizontal = 3
 horizontal_alignment = 1
-[node name="Next" type="Button" parent="ShopWorkspace/ShopRecordBrowser/UnverifiedRecords/Paging"]
+
+[node name="Next" type="Button" parent="Page/ShopWorkspace/ShopBrowserPanel/ShopRecordBrowser/UnverifiedRecords/Paging"]
 layout_mode = 2
 text = "›"
 disabled = true
 tooltip_text = "Next source records"
 
-[node name="ShopWorkbenchScroll" type="ScrollContainer" parent="ShopWorkspace"]
+[node name="ShopDocument" type="VBoxContainer" parent="Page/ShopWorkspace"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="EmptyState" type="VBoxContainer" parent="Page/ShopWorkspace/ShopDocument"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="EmptyTitle" type="Label" parent="Page/ShopWorkspace/ShopDocument/EmptyState"]
+layout_mode = 2
+theme_type_variation = &"GrammarTitle"
+text = "No shops yet"
+
+[node name="EmptyHint" type="Label" parent="Page/ShopWorkspace/ShopDocument/EmptyState"]
+layout_mode = 2
+theme_type_variation = &"GrammarHint"
+text = "Shops sell items when a script opens them."
+
+[node name="EmptyActions" type="HBoxContainer" parent="Page/ShopWorkspace/ShopDocument/EmptyState"]
+layout_mode = 2
+
+[node name="CreateFirst" type="Button" parent="Page/ShopWorkspace/ShopDocument/EmptyState/EmptyActions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GrammarPrimary"
+text = "+ New shop"
+
+[node name="ShopWorkbenchScroll" type="ScrollContainer" parent="Page/ShopWorkspace/ShopDocument"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
-[node name="ShopWorkbench" type="VBoxContainer" parent="ShopWorkspace/ShopWorkbenchScroll"]
-custom_minimum_size = Vector2(540, 0)
+
+[node name="ShopWorkbench" type="VBoxContainer" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
+custom_minimum_size = Vector2(480, 0)
+theme_override_constants/separation = 12
+
+[node name="ShopHeader" type="HBoxContainer" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench"]
+layout_mode = 2
 theme_override_constants/separation = 8
-[node name="ShopHeader" type="HBoxContainer" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench"]
+
+[node name="RecordIdentity" type="Label" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/ShopHeader"]
+unique_name_in_owner = true
 layout_mode = 2
-[node name="Title" type="Label" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/ShopHeader"]
-layout_mode = 2
+text = "Select a Shop record"
+theme_type_variation = &"GrammarTitle"
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.839216, 0.721569, 0.458824, 1)
-text = "SHOP EDITOR  ·  DATA SD"
-[node name="Callers" type="Button" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/ShopHeader"]
+text_overrun_behavior = 3
+
+[node name="Callers" type="Button" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/ShopHeader"]
 unique_name_in_owner = true
 layout_mode = 2
 disabled = true
-text = "Callers…"
 tooltip_text = "Find instructions that load or alter this Shop."
-[node name="ViewFlow" type="Button" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/ShopHeader"]
-text = "View Flow…"
+text = "Used by…"
 
-[node name="NewShop" type="Button" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/ShopHeader"]
-layout_mode = 2
-disabled = true
-tooltip_text = "Create the next available Shop record with zero defaults."
-text = "New Shop"
-[node name="ClearShop" type="Button" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/ShopHeader"]
+[node name="ViewFlow" type="Button" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/ShopHeader"]
+text = "View flow…"
+
+[node name="ClearShop" type="Button" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/ShopHeader"]
 layout_mode = 2
 disabled = true
 tooltip_text = "Clear every authored field while keeping this Shop identity."
-text = "Clear To Defaults"
-[node name="RecordIdentity" type="Label" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.839216, 0.721569, 0.458824, 1)
-text = "Select a Shop record"
+text = "Reset shop…"
 
-[node name="ShopSettings" type="HBoxContainer" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench"]
+[node name="SettingsHeading" type="Label" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench"]
+theme_type_variation = &"GrammarSection"
 layout_mode = 2
-[node name="InflationLabel" type="Label" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/ShopSettings"]
+text = "SETTINGS"
+
+[node name="ShopSettings" type="HBoxContainer" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench"]
 layout_mode = 2
-text = "Inflation %"
-[node name="Inflation" type="LineEdit" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/ShopSettings"]
+theme_override_constants/separation = 8
+
+[node name="InflationLabel" type="Label" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/ShopSettings"]
+layout_mode = 2
+theme_type_variation = &"GrammarFieldLabel"
+text = "Price inflation"
+
+[node name="Inflation" type="LineEdit" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/ShopSettings"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
 editable = false
-[node name="RuntimeContext" type="Label" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/ShopSettings"]
+
+[node name="InflationUnit" type="Label" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/ShopSettings"]
+layout_mode = 2
+theme_type_variation = &"GrammarHint"
+text = "%"
+
+[node name="RuntimeContext" type="Label" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/ShopSettings"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Definition only · caller sign and acceptance ranges are not Shop fields"
-horizontal_alignment = 2
 autowrap_mode = 2
+theme_type_variation = &"GrammarHint"
+text = "Buy and sell limits come from the script that opens this Shop."
 
-[node name="CategorySummary" type="Label" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench"]
+[node name="InflationError" type="Label" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"FieldError"
+autowrap_mode = 3
+
+[node name="CategorySummary" type="Label" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench"]
 unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 2
 text = "No Shop selected."
+theme_type_variation = &"GrammarMuted"
 
-[node name="StockWorkspace" type="HSplitContainer" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench"]
-custom_minimum_size = Vector2(0, 440)
+[node name="StockWorkspace" type="HSplitContainer" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench"]
 layout_mode = 2
 size_flags_vertical = 3
-split_offset = 270
-[node name="ItemPoolPanel" type="VBoxContainer" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace"]
-custom_minimum_size = Vector2(300, 0)
-layout_mode = 2
-[node name="PoolHeading" type="Label" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel"]
-layout_mode = 2
-text = "ITEM POOL"
-[node name="CategoryFilter" type="OptionButton" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel"]
-layout_mode = 2
-disabled = true
-item_count = 6
-selected = 0
-popup/item_0/text = "All categories"
-popup/item_0/id = 0
-popup/item_1/text = "Weapons · slots 0–199"
-popup/item_1/id = 1
-popup/item_2/text = "Armor · slots 200–399"
-popup/item_2/id = 2
-popup/item_3/text = "Limb Armor · slots 400–599"
-popup/item_3/id = 3
-popup/item_4/text = "Magic · slots 600–799"
-popup/item_4/id = 4
-popup/item_5/text = "Supplies · slots 800–999"
-popup/item_5/id = 5
-[node name="ItemSearch" type="LineEdit" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel"]
-layout_mode = 2
-editable = false
-placeholder_text = "Search item pool…"
-[node name="ItemPool" type="ItemList" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-fixed_icon_size = Vector2i(32, 32)
-[node name="AddStock" type="Button" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel"]
-layout_mode = 2
-disabled = true
-tooltip_text = "Add the selected item inside its matching stock category."
-text = "Add To Stock"
-[node name="OpenCatalogItem" type="Button" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel"]
-layout_mode = 2
-disabled = true
-tooltip_text = "Open the selected item in the Item Editor. Unapplied Shop changes are guarded."
-text = "Open Item"
+theme_override_constants/separation = 12
 
-[node name="ShopStockPanel" type="VBoxContainer" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace"]
+[node name="ShopStockPanel" type="VBoxContainer" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace"]
 layout_mode = 2
 size_flags_horizontal = 3
-[node name="StockHeader" type="HBoxContainer" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel"]
+metadata/max_width = 640.0
+
+[node name="StockHeader" type="HBoxContainer" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel"]
 layout_mode = 2
-[node name="StockHeading" type="Label" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel/StockHeader"]
+
+[node name="StockHeading" type="Label" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel/StockHeader"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "SHOP STOCK"
-[node name="ClearStock" type="Button" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel/StockHeader"]
+theme_type_variation = &"GrammarSection"
+text = "STOCK"
+
+[node name="ClearStock" type="Button" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel/StockHeader"]
 layout_mode = 2
 disabled = true
 tooltip_text = "Clear all item and quantity slots in the local Shop draft."
-text = "Clear Stock"
-[node name="ShopStock" type="ItemList" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel"]
+text = "Clear stock"
+
+[node name="ShopStock" type="ItemList" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 3
-fixed_icon_size = Vector2i(32, 32)
-[node name="StockActions" type="HBoxContainer" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel"]
+fixed_icon_size = Vector2i(24, 24)
+auto_height = true
+theme_override_constants/v_separation = 6
+
+[node name="StockHint" type="Label" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel"]
+theme_type_variation = &"GrammarHint"
 layout_mode = 2
-[node name="ReplaceStock" type="Button" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel/StockActions"]
+text = "Choose an item under Add items, then Add to stock."
+
+[node name="StockActions" type="HBoxContainer" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ReplaceStock" type="Button" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel/StockActions"]
 layout_mode = 2
 disabled = true
-text = "Replace Item"
-[node name="Quantity" type="SpinBox" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel/StockActions"]
+text = "Replace item"
+
+[node name="QuantityLabel" type="Label" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel/StockActions"]
+theme_type_variation = &"GrammarFieldLabel"
+layout_mode = 2
+text = "Qty"
+unique_name_in_owner = true
+
+[node name="Quantity" type="SpinBox" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel/StockActions"]
 layout_mode = 2
 editable = false
 max_value = 255.0
-[node name="ClearSlot" type="Button" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel/StockActions"]
+
+[node name="ClearSlot" type="Button" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel/StockActions"]
 layout_mode = 2
 disabled = true
-text = "Clear Slot"
-[node name="OpenRecordItem" type="Button" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel/StockActions"]
+text = "Clear slot"
+
+[node name="OpenRecordItem" type="Button" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ShopStockPanel/StockActions"]
 layout_mode = 2
 disabled = true
 tooltip_text = "Open the selected stock item in the Item Editor. Unapplied Shop changes are guarded."
-text = "Open Item"
+text = "Open item"
 
-[node name="RecordProblems" type="Label" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench"]
+[node name="ItemPoolPanel" type="VBoxContainer" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace"]
+layout_mode = 2
+custom_minimum_size = Vector2(340, 0)
+size_flags_horizontal = 3
+
+[node name="PoolHeading" type="Label" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel"]
+layout_mode = 2
+text = "ADD ITEMS"
+theme_type_variation = &"GrammarSection"
+
+[node name="ItemSearch" type="LineEdit" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel"]
+layout_mode = 2
+editable = false
+placeholder_text = "Search item pool…"
+
+[node name="CategoryFilter" type="OptionButton" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel"]
+layout_mode = 2
+disabled = true
+item_count = 1
+selected = 0
+popup/item_0/text = "All categories"
+popup/item_0/id = 0
+
+[node name="ItemPool" type="ItemList" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel"]
 unique_name_in_owner = true
 layout_mode = 2
-autowrap_mode = 2
-text = "No Shop selected."
-[node name="DisabledReason" type="Label" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench"]
+size_flags_vertical = 3
+fixed_icon_size = Vector2i(24, 24)
+theme_override_constants/v_separation = 6
+
+[node name="PoolPaging" type="HBoxContainer" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel"]
+layout_mode = 2
+
+[node name="ItemPoolStatus" type="Label" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel/PoolPaging"]
+layout_mode = 2
+text = ""
+theme_type_variation = &"GrammarHint"
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+
+[node name="PoolPrevious" type="Button" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel/PoolPaging"]
+visible = false
+layout_mode = 2
+disabled = true
+text = "‹"
+custom_minimum_size = Vector2(32, 0)
+
+[node name="PoolNext" type="Button" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel/PoolPaging"]
+visible = false
+layout_mode = 2
+disabled = true
+text = "›"
+custom_minimum_size = Vector2(32, 0)
+
+[node name="PoolRetry" type="Button" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel/PoolPaging"]
+layout_mode = 2
+text = "Retry"
+tooltip_text = "Reload the item pool without changing the Shop draft."
+visible = false
+
+[node name="PoolActions" type="HBoxContainer" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AddStock" type="Button" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel/PoolActions"]
+layout_mode = 2
+disabled = true
+tooltip_text = "Add the selected item inside its matching stock category."
+text = "Add to stock"
+size_flags_horizontal = 3
+theme_type_variation = &"GrammarPrimary"
+
+[node name="OpenCatalogItem" type="Button" parent="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/StockWorkspace/ItemPoolPanel/PoolActions"]
+layout_mode = 2
+disabled = true
+tooltip_text = "Open the selected item in the Item Editor. Unapplied Shop changes are guarded."
+text = "Open item"
+
+[node name="Footer" type="PanelContainer" parent="Page/ShopWorkspace/ShopDocument"]
+theme_type_variation = &"GrammarFooter"
+layout_mode = 2
+
+[node name="FooterRow" type="HBoxContainer" parent="Page/ShopWorkspace/ShopDocument/Footer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DisabledReason" type="Label" parent="Page/ShopWorkspace/ShopDocument/Footer/FooterRow"]
 unique_name_in_owner = true
 layout_mode = 2
-autowrap_mode = 2
-theme_override_colors/font_color = Color(0.94902, 0.788235, 0.298039, 1)
 text = "No Shop selected."
-[node name="ApplyShop" type="Button" parent="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench"]
+size_flags_horizontal = 3
+size_flags_vertical = 4
+text_overrun_behavior = 3
+
+[node name="GoToProblem" type="Button" parent="Page/ShopWorkspace/ShopDocument/Footer/FooterRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+tooltip_text = "Move to the first field that needs a fix."
+text = "Go to first"
+
+[node name="RecordProblems" type="Label" parent="Page/ShopWorkspace/ShopDocument/Footer/FooterRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "No Shop selected."
+theme_type_variation = &"GrammarHint"
+
+[node name="DiscardDraft" type="Button" parent="Page/ShopWorkspace/ShopDocument/Footer/FooterRow"]
+layout_mode = 2
+disabled = true
+tooltip_text = "Return every field to the applied record."
+text = "Revert"
+
+[node name="ApplyShop" type="Button" parent="Page/ShopWorkspace/ShopDocument/Footer/FooterRow"]
 layout_mode = 2
 disabled = true
 tooltip_text = "Apply this Shop draft to the open project."
-text = "Apply Shop"
+theme_type_variation = &"GrammarPrimary"
+text = "Apply shop"
 
-[connection signal="pressed" from="ShopWorkspace/ShopWorkbenchScroll/ShopWorkbench/ShopHeader/ViewFlow" to="." method="emit_signal" binds= ["discovery_requested", "flow"]]
+[connection signal="pressed" from="Page/ShopWorkspace/ShopDocument/ShopWorkbenchScroll/ShopWorkbench/ShopHeader/ViewFlow" to="." method="emit_signal" binds= ["discovery_requested", "flow"]]

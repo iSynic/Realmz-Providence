@@ -15,8 +15,6 @@ signal paint_tool_requested(tool: String)
 signal cell_details_requested
 signal terrain_sample_requested(cell: Vector2i)
 signal selection_restored(cells: Array, tool: String)
-signal script_authoring_requested
-signal section_requested(section: String)
 
 @onready var _title: Label = %MapTitle
 @onready var _zoom_label: Label = %MapZoom
@@ -24,15 +22,21 @@ signal section_requested(section: String)
 
 var atlas_projection: Dictionary = {}
 var document_identity := ""
+# The map inspector sits beside this view; its focused control is restored with the map location.
+var focus_companion: Control
 var _paint_tools: Dictionary = {}
+var _fitted := true
+# The footer offers Cell details only while the cell inspector, which has Cell behavior, is out of view.
+var inspector_hidden := false:
+	set(value):
+		inspector_hidden = value
+		$PaintSelectionContext/CellDetails.visible = value and not $PaintSelectionContext/CellDetails.disabled
 
 
 func _ready() -> void:
 	%ExportMapImage.pressed.connect(func(): %MapImageExport.open(_canvas, document_identity.replace(":", "-")))
 	_canvas.action_point_placement_requested.connect(action_point_placement_requested.emit)
 	_canvas.placement_canceled.connect(placement_canceled.emit)
-	for section: String in ["LandLayout", "LandTiles", "RandomEncounters"]:
-		get_node("MapSectionTabs/" + section + "Section").pressed.connect(func(): section_requested.emit(section))
 	_overlays.initialize(_canvas, %MapViewFilters, %RandomRegionOverlay, %MapViewOverlay)
 	_canvas.paint_stroke_started.connect(func(): paint_stroke_started.emit())
 	_canvas.paint_stroke_changed.connect(func(count: int): paint_stroke_changed.emit(count))
@@ -40,18 +44,12 @@ func _ready() -> void:
 	_canvas.paint_stroke_cancelled.connect(func(): paint_stroke_cancelled.emit())
 	_canvas.tile_sample_requested.connect(func(cell: Vector2i): terrain_sample_requested.emit(cell))
 	$PaintSelectionContext/CellDetails.pressed.connect(func(): cell_details_requested.emit())
-	$PaintSelectionContext/CellScript.pressed.connect(script_authoring_requested.emit)
 	var names := {"paint": "Brush", "select": "Select", "fill": "Fill", "sample": "Sample",
 		"stamp": "Stamp", "erase": "Erase", "pan": "Pan", "shapes": "Shapes"}
 	for mode in names:
 		var button: Button = $PaintTools.get_node(names[mode])
 		_paint_tools[mode] = button
 		button.pressed.connect(func(): paint_tool_requested.emit(mode))
-
-
-func set_script_destination(enabled: bool, existing: bool) -> void:
-	$PaintSelectionContext/CellScript.disabled = not enabled
-	$PaintSelectionContext/CellScript.text = "Open Action Point…" if existing else "Create Action Point here…"
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -83,11 +81,13 @@ func set_paint_available(available: bool) -> void:
 
 func set_authoring_context(has_map: bool, has_cell: bool) -> void:
 	$EmptyLandHint.visible = not has_map
-	for path in ["MapSectionTabs/RandomEncountersSection", "MapViewFilters/MapOverlayButton", "PaintTools/SmartTerrain", "PaintTools/Select", "PaintTools/Pan", "MapToolbar/ZoomOut", "MapToolbar/ZoomIn", "MapToolbar/ZoomFit", "MapToolbar/ExportMapImage"]:
+	for path in ["MapToolbar/MapViewFilters/MapOverlayButton", "PaintTools/SmartTerrain", "PaintTools/Select", "PaintTools/Pan", "MapToolbar/ZoomOut", "MapToolbar/ZoomIn", "MapToolbar/ZoomFit", "MapToolbar/ExportMapImage"]:
 		var button: BaseButton = get_node(path)
 		button.disabled = not has_map
 		button.tooltip_text = "" if has_map else "Create or open a Land map first."
+	$MapToolbar/ZoomFit.disabled = not has_map or _fitted
 	$PaintSelectionContext/CellDetails.disabled = not has_map or not has_cell
+	$PaintSelectionContext/CellDetails.visible = has_map and has_cell and inspector_hidden
 	$PaintSelectionContext/CellDetails.tooltip_text = "Select a cell to open Cell Details." if has_map else "Create or open a Land map first."
 
 
@@ -109,6 +109,12 @@ func cell_artwork(cell: Vector2i) -> Dictionary:
 
 func apply_terrain_delta(projection: Dictionary) -> void:
 	_canvas.apply_terrain_delta(projection.get("terrainCells", []))
+
+
+# Patches the Secrets, Combat Clearing and line-of-sight overlays from the adapter's per-cell flags.
+func apply_display_hints(cells: Array) -> void:
+	%MapEditorPreview.apply_blocker_delta(cells)
+	%MapViewOverlay.apply_cell_delta(cells)
 
 
 func apply_painted_terrain(painted: Array, planned: Array) -> void:
@@ -203,7 +209,13 @@ func read_navigation_state() -> Dictionary:
 	for key in _paint_tools:
 		if _paint_tools[key].button_pressed: tool = key
 	return {"identity":document_identity,"canvas":_canvas.read_navigation_state(),"overlays":%MapViewFilters.state.read_navigation_state(),"cells":get_node("%LandAreaOverlay").selected.duplicate(true),
-		"tool":tool,"focus":str(get_path_to(focus)) if is_instance_valid(focus) and is_ancestor_of(focus) else ""}
+		"tool":tool,"focus":_focus_path(focus)}
+
+
+func _focus_path(focus: Control) -> String:
+	if not is_instance_valid(focus): return ""
+	if is_ancestor_of(focus): return str(get_path_to(focus))
+	return str(focus.get_path()) if is_instance_valid(focus_companion) and focus_companion.is_ancestor_of(focus) else ""
 
 
 func restore_navigation_state(state: Dictionary) -> bool:
@@ -256,8 +268,11 @@ func _on_canvas_action_point_activated(identity: String) -> void:
 	action_point_activated.emit(identity)
 
 
+# The readout always names the zoom; Fit stays in place and is disabled while the map fits.
 func _on_canvas_zoom_changed(percent: int) -> void:
 	_zoom_label.text = "%d%%" % percent
+	_fitted = percent == 100
+	$MapToolbar/ZoomFit.disabled = _fitted or $EmptyLandHint.visible
 
 
 func set_special_paint_artwork(resource_id: int, texture: Texture2D) -> void:
@@ -266,3 +281,8 @@ func set_special_paint_artwork(resource_id: int, texture: Texture2D) -> void:
 
 func placement_focus_control() -> Control:
 	return _canvas
+
+
+# The inspector or placement review owns Apply on this route.
+func owns_apply_action() -> bool:
+	return true

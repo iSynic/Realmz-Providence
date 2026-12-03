@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource path="res://src/editor_shell.gd" type="Script" id="1"]
 [ext_resource path="res://src/new_project_dialog.tscn" type="PackedScene" id="2"]
@@ -12,8 +12,10 @@
 [ext_resource path="res://src/rebuilt_preview_controller.tscn" type="PackedScene" id="10"]
 [ext_resource path="res://src/divinity_code_helper.tscn" type="PackedScene" id="11"]
 [ext_resource path="res://src/divinity_manual_reader.tscn" type="PackedScene" id="12"]
-[ext_resource path="res://src/encounter_route_tabs.tscn" type="PackedScene" id="13"]
+[ext_resource path="res://src/domain_route_tabs.tscn" type="PackedScene" id="13"]
 [ext_resource path="res://src/library_integrity_monitor.gd" type="Script" id="14"]
+[ext_resource path="res://src/welcome_screen.tscn" type="PackedScene" id="15"]
+[ext_resource path="res://src/record_sync_notice.tscn" type="PackedScene" id="16"]
 
 [node name="ProvidenceEditor" type="Control"]
 layout_mode = 3
@@ -71,10 +73,13 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="EncounterRouteTabs" parent="Workspace/PrimaryWorkspace/DocumentAndInspector/DocumentHost" instance=ExtResource("13")]
+[node name="DomainRouteTabs" parent="Workspace/PrimaryWorkspace/DocumentAndInspector/DocumentHost" instance=ExtResource("13")]
 unique_name_in_owner = true
 
 [node name="DocumentWorkspace" parent="Workspace/PrimaryWorkspace/DocumentAndInspector/DocumentHost" instance=ExtResource("7")]
+unique_name_in_owner = true
+
+[node name="RecordSyncNotice" parent="Workspace/PrimaryWorkspace/DocumentAndInspector/DocumentHost" instance=ExtResource("16")]
 unique_name_in_owner = true
 
 [node name="InspectorHost" type="VBoxContainer" parent="Workspace/PrimaryWorkspace/DocumentAndInspector"]
@@ -114,6 +119,9 @@ text = "MCP · paused"
 flat = true
 tooltip_text = "Manage connected assistant clients and editing permission"
 
+[node name="WelcomeScreen" parent="." instance=ExtResource("15")]
+unique_name_in_owner = true
+
 [node name="CommandPalette" parent="." instance=ExtResource("9")]
 unique_name_in_owner = true
 
@@ -128,6 +136,12 @@ unique_name_in_owner = true
 
 [node name="OpenProjectDialog" type="FileDialog" parent="."]
 title = "Open Providence Project"
+file_mode = 2
+access = 2
+use_native_dialog = true
+
+[node name="ViewScenarioDialog" type="FileDialog" parent="."]
+title = "View Scenario (read-only)"
 file_mode = 2
 access = 2
 use_native_dialog = true

@@ -71,7 +71,7 @@ func _copy_from_bag(workbench: Control, copied: Array) -> void:
 
 
 func _assign_copied_artwork(workbench: Control, applied: Array, original: Dictionary) -> void:
-	workbench.get_node("%Scenario").pressed.emit()
+	workbench.show_scope("scenario")
 	await _settle_operations()
 	var scenario = workbench.get_node("%Gallery")
 	scenario.get_node("%Search").text = "32002"

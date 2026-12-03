@@ -20,11 +20,13 @@ class Bridge extends "res://src/native_bridge.gd":
 		match method:
 			"project-asset.list", "application-media.list":
 				assert(params.limit == 25 and params.kind == "all")
+				# Like document_catalogs.rs, pages are clamped to 128 rows and facets cover the whole scope.
+				var limit := clampi(int(params.limit), 1, 128)
 				var rows: Array = []
-				for index in 25:
+				for index in mini(25, limit):
 					rows.append({"identity": "icon:" + str(index), "label": "Asset " + str(index), "kind": "icon",
 						"classicResource": {"resourceType": "cicn", "resourceId": 30126 + index}, "previewCommand": "icon.preview"})
-				return {"ok": true, "result": {"revision": catalog_revision, "items": rows, "total": 25}}
+				return {"ok": true, "result": {"revision": catalog_revision, "items": rows, "total": 25, "kindCounts": {"icon": 25}}}
 			"media.thumbnails":
 				assert(params.items.size() <= 4)
 				return {"ok": true, "result": {"items": params.items.map(func(item): return {"identity": item.identity, "ok": true, "result": {"base64": png, "mimeType": "image/png", "width": 8, "height": 8, "thumbnail": true}})}}
@@ -51,6 +53,9 @@ func _run() -> void:
 	_panel = preload("res://src/unified_asset_gallery.tscn").instantiate()
 	root.add_child(_panel)
 	_panel.size = Vector2(1200, 760)
+	# These checks count catalog reads at a fixed 25-row page; _check_page_rows covers resizing.
+	var paging: Node = _panel.find_child("Paging", true, false)
+	_panel.find_child("Gallery", true, false).grid_changed.disconnect(paging.fit_grid)
 	root.add_child(_operations)
 	_panel.configure_operations(_operations)
 	process_frame.connect(func(): _frames += 1)
@@ -60,6 +65,8 @@ func _run() -> void:
 	_bridge.png = Marshalls.raw_to_base64(bitmap.save_png_to_buffer())
 	await _panel.show_scope(_bridge, "scenario")
 	assert(_bridge.calls.size() == 8 and _completed_previews == 25)
+	_check_browse_partition()
+	await _check_page_rows()
 	await _panel._select(3)
 	await _check_completion()
 	await _check_borrowed_history()
@@ -172,3 +179,55 @@ func _check_stock_cache() -> void:
 	count = _bridge.calls.size()
 	await _panel.show_scope(_bridge, "stock")
 	assert(_bridge.calls.size() == count + 8 and _completed_previews == 25)
+
+
+## The leaf rows add up to All; tools/verify-asset-kinds.py checks every core kind has a row.
+func _check_browse_partition() -> void:
+	var editor: Control = preload("res://src/unified_assets_editor.tscn").instantiate()
+	root.add_child(editor)
+	var facets := {"picture": 2, "tileset": 11, "portrait": 1, "icon": 6, "combat-icon": 9, "sound": 1, "special-land-tile": 1, "text-resource": 3, "text-style-resource": 2, "music": 2}
+	var counts: Dictionary = preload("res://src/asset_kind_counts.gd").from_facets(facets)
+	var leaves := 0
+	var kinds: Array = editor._browse_rows().map(func(entry): return entry[1])
+	for kind: String in facets:
+		assert(kind in kinds, "Browse has no row for %s" % kind)
+	for kind: String in kinds:
+		if not kind in ["all", "all-text"]: leaves += int(counts.get(kind, 0))
+	assert(leaves == counts.all and counts.all == 38 and counts["all-text"] == 5, "Browse leaf rows must add up to All")
+	var empty: Dictionary = preload("res://src/asset_kind_counts.gd").from_facets({})
+	assert(empty.all == 0 and preload("res://src/asset_kind_counts.gd").from_facets(null).is_empty(), "Empty facets count zero; missing facets count nothing")
+	editor.free()
+
+
+## Pages fill whole rows: at least the chosen size, at least the rows on screen, and a
+## resize waits for a busy catalog instead of being refused.
+func _check_page_rows() -> void:
+	var paging: Control = preload("res://src/asset_browse_controls.tscn").instantiate()
+	root.add_child(paging)
+	var operation := ProvidenceEditorOperation.new()
+	root.add_child(operation)
+	paging.operations = operation
+	var events: Array = []
+	paging.settings_changed.connect(func(keep: bool): events.append(keep))
+	operation.busy = true
+	paging.fit_grid(7, 0)
+	assert(paging.page_size == 28 and paging.get_node("PageSize").get_item_text(0) == "28 / page (4 rows)", "25 cards in rows of seven round up to 28")
+	paging.fit_grid(7, 6)
+	assert(paging.page_size == 42 and events.is_empty(), "A busy catalog must delay the resize")
+	operation.busy = false
+	operation.busy_changed.emit(false, "")
+	await process_frame
+	assert(events == [true], "The resize keeps the browser's place once the catalog is idle")
+	paging.fit_grid(5, 0)
+	assert(paging.page_size == 30, "Remembered rows still fill the screen at five columns")
+	await process_frame
+	events.clear()
+	paging.hide()
+	paging.fit_grid(4, 0)
+	await process_frame
+	assert(paging.page_size == 28 and events.is_empty(), "A hidden browser must not reload when the window resizes")
+	paging.show()
+	await process_frame
+	assert(events == [true], "A hidden browser reloads its resized page once shown")
+	paging.free()
+	operation.free()

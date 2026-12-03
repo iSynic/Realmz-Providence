@@ -1,6 +1,11 @@
 use super::SessionError;
 use crate::codecs::LAND_LAYOUT_CELLS;
 
+/// Hosts split a stale-base refusal at its first line: the code and record id
+/// become structured detail and only the id-free text reaches the author.
+pub const RECORD_BASE_CHANGED: &str = "record-base-changed";
+pub const RECORD_BASE_CHANGED_TEXT: &str = "This record was changed by another client since it was opened. Reopen to load it (your unapplied edits will be discarded), then apply again.";
+
 impl SessionError {
     pub(super) fn fmt_session(
         &self,
@@ -11,6 +16,12 @@ impl SessionError {
                 formatter,
                 "revision conflict: expected {}, current revision is {}",
                 expected.0, actual.0
+            ),
+            Self::RecordBaseChanged { record_id } => write!(
+                formatter,
+                "{RECORD_BASE_CHANGED}:{}
+{RECORD_BASE_CHANGED_TEXT}",
+                record_id.0
             ),
             Self::InvalidScenarioDraft(reason) => {
                 write!(formatter, "scenario draft is invalid: {reason}")
@@ -29,8 +40,23 @@ impl SessionError {
                 "global macro target '{}' must be an extra-action-point:<nonzero-signed-short> identity",
                 target.0
             ),
+            Self::InvalidSafeAction(reason) => {
+                write!(formatter, "Safe Scenario Action command failed: {reason}")
+            }
+            Self::SafeActionNotFound(id) => {
+                write!(formatter, "Safe Scenario Action '{}' was not found", id.0)
+            }
             Self::NothingToUndo => write!(formatter, "nothing to undo"),
             Self::NothingToRedo => write!(formatter, "nothing to redo"),
+            Self::HistoryConfirmationRequired(step) => write!(
+                formatter,
+                "history-confirmation-required: {} Confirm with confirmOtherClient to revert it.",
+                step.confirmation_question()
+            ),
+            Self::ReadOnly => write!(
+                formatter,
+                "read-only: this scenario is open for viewing and cannot be changed"
+            ),
             _ => return None,
         })
     }

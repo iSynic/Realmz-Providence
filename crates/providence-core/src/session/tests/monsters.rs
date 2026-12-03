@@ -362,6 +362,12 @@ fn create_and_duplicate_monster_with_description(session: &mut EditorSession) {
             .display_name,
         "Monster 3"
     );
+    let created_monster = monster_for_set(session.snapshot(), 0, NativeRecordId(3)).unwrap();
+    assert_eq!(
+        (created_monster.traitor, created_monster.size),
+        (1, 0),
+        "a new monster is a hostile single-cell foe"
+    );
 
     session
         .execute(ExpectedRevisionCommand {

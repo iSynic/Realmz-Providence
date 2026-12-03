@@ -10,7 +10,7 @@ func _run() -> void:
 		var view: Control = load("res://src/%s.tscn" % scene).instantiate(); root.add_child(view)
 		for mode in ["dark","light","high-contrast"]:
 			for density in ["balanced","compact"]:
-				var controls := preload("res://src/player_scenario_theme.gd").new()
+				var controls = (preload("res://src/player_maps_theme.gd") if scene == "player_maps_editor" else preload("res://src/player_scenario_theme.gd")).new()
 				controls.mode = mode; controls.density = density; view.theme = controls
 				for viewport_size in [Vector2i(1600,900),Vector2i(1920,1080)]:
 					root.size = viewport_size; view.size = Vector2(viewport_size) - Vector2(110,160)

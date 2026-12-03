@@ -4,7 +4,8 @@ extends RefCounted
 func run(shell: Control, check: Callable, settle: Callable) -> void:
 	var land: Control = shell._workbenches.land
 	var view: Window = shell._maps.cell_behavior.view
-	var button: Button = land.get_node("PaintSelectionContext/CellDetails")
+	# Cell details opens from the footer while the cell inspector is out of view, otherwise from the inspector.
+	var button: Button = shell._workbenches.land.get_node("PaintSelectionContext/CellDetails") if shell._workbenches.land.get_node("PaintSelectionContext/CellDetails").visible else shell._map_inspector.get_node("%CellBehavior")
 	check.call(view.visible and int(view.context.x) == 12 and int(view.context.y) == 11, "Primary Cell Details lost its selected coordinate.")
 	check.call(view.get_node("%CellArtwork").texture != null and not view.get_node("%CreateCellActionPoint").disabled, "Primary Cell Details lacks actual artwork or creation.")
 	var baseline: int = view.get_node("%SecretState").selected

@@ -4,7 +4,7 @@ use providence_storage::ProjectStore;
 use serde_json::{Value, json};
 use std::{fs, io::Cursor, path::Path};
 
-mod fixture;
+pub(super) mod fixture;
 mod rule_selection_publication;
 use fixture::*;
 

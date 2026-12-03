@@ -1,5 +1,5 @@
 class_name ProvidenceItemEditor
-extends VBoxContainer
+extends MarginContainer
 
 signal item_update_requested(record_index: int, definition: Dictionary)
 signal compile_requested
@@ -20,11 +20,20 @@ signal recovery_requested
 signal used_by_requested(reference: Dictionary)
 signal used_by_page_requested(offset: int)
 signal draft_edited
+signal script_hooks_refresh_requested(owner_kind: String, owner_id: String, owner_label: String)
+signal script_hooks_apply_requested(owner_kind: String, owner_id: String, hooks: Dictionary)
+signal script_hook_preview_requested(hook_key: String, action_id: String)
+signal script_hook_open_action_requested(action_id: String)
+signal script_hook_open_effect_requested(effect_id: String)
+signal script_hook_new_action_requested(required_context: String)
+
+const ScriptHooksPanelScript = preload("res://src/record_script_hooks_panel.gd")
 
 var draft := preload("res://src/item_record_draft.gd").new()
 var uses_handler: Callable
 var commit_handler: Callable
 var open_handler: Callable
+var _page: Dictionary = {}
 var _items: Array = []
 var _query := {"scope": "all", "category": "all", "query": "", "offset": 0, "limit": 128}
 var _catalog_revision := -1
@@ -34,6 +43,9 @@ var _pending := false
 var _valid := true
 var _uses_offset := 0
 var _uses_count := 0
+var _script_hooks_target := "classic-compatible"
+var _hooks_section_btn: Button
+var _hooks_panel: ScriptHooksPanelScript
 @onready var form = %ItemForm
 # Use explicit paths across the instanced form boundary in exported scenes.
 @onready var _uses_previous = $Body/Center/ItemForm/BodyScroll/Sections/UsedBy/Body/UsesPages/UsesPrevious
@@ -45,7 +57,6 @@ var _uses_count := 0
 
 
 func _ready() -> void:
-	$EconomyNavigation.configure("economy.items")
 	draft.changed.connect(_draft_changed)
 	form.field_edited.connect(_field_edited)
 	form.reference_requested.connect(reference_requested.emit)
@@ -59,7 +70,10 @@ func _ready() -> void:
 	for pair in [[%AllSources, "all"], [%ScenarioSource, "scenario"], [%StockSource, "standard"]]: pair[0].pressed.connect(_filter.bind("scope", pair[1]))
 	for pair in [["AllItems", "all"], ["Weapons", "weapon"], ["Armor", "armor"], ["Accessories", "accessory"], ["Magic", "magic"], ["Supplies", "supply"]]:
 		find_child(pair[0], true, false).pressed.connect(_filter.bind("category", pair[1]))
+	%CategoryChoice.item_selected.connect(func(index: int): _filter("category", str(%CategoryChoice.get_item_metadata(index))))
+	%Categories.get_parent().resized.connect(_fit_category_row)
 	for pair in [[%NewItem, "new"], [%CopyItem, "copy"], [%ClearItem, "clear"]]: pair[0].pressed.connect(_record_action.bind(pair[1]))
+	%ShowEmptySlots.toggled.connect(func(_on: bool): show_catalog(_page))
 	%CommitItemEdit.pressed.connect(commit_selected)
 	%DiscardItem.pressed.connect(discard_draft)
 	%CheckOriginalResult.pressed.connect(recovery_requested.emit)
@@ -71,6 +85,7 @@ func _ready() -> void:
 	%SaveItemProjectAs.pressed.connect(save_as_requested.emit)
 	_uses_previous.pressed.connect(func(): if not _locked: used_by_page_requested.emit(maxi(0, _uses_offset - 64)))
 	_uses_next.pressed.connect(func(): if not _locked: used_by_page_requested.emit(_uses_offset + 64))
+	_mount_script_hooks()
 	_draft_changed()
 	_refresh_filters()
 
@@ -95,19 +110,34 @@ func _filter(field: String, value: Variant) -> void:
 
 func show_catalog(page: Dictionary) -> void:
 	var scroll: float = %ItemCollection.get_v_scroll_bar().value
-	_items = page.get("items", []).duplicate(true)
-	_total = int(page.get("total", 0))
+	_page = page
+	var rows: Array = page.get("items", []).duplicate(true)
+	var open_identity := str(draft.definition.get("id", ""))
+	# Empty slots are the adapter's whole-zero Data NI records; they are shown on request, never inferred here.
+	if not %ShowEmptySlots.button_pressed:
+		rows = rows.filter(func(row: Dictionary): return not row.get("emptySlot", false) or str(row.get("identity", "")) == open_identity)
+	_items = rows
+	_total = int(page.get("total", 0)) - (page.get("items", []).size() - rows.size())
 	_query.offset = int(page.get("offset", 0))
 	_catalog_revision = int(page.get("revision", -1))
 	%ItemCollection.set_records(_items)
 	focus_catalog_identity(str(draft.definition.get("id", "")), false)
 	%ItemCollection.get_v_scroll_bar().set_deferred("value", scroll)
-	%CatalogCount.text = "%d matching entries" % _total
-	%Pages.text = "%d entries · scroll to browse" % _total
+	%Heading.text = "ITEMS (%d)" % _total
+	%CatalogCount.text = "%d matching" % _total
+	%CatalogCount.visible = not str(_query.query).is_empty()
+	%Pages.text = "%d items" % _total
+	%Pages.hide()
 	%Previous.hide(); %Next.hide()
 	%CatalogEmpty.visible = _items.is_empty()
 	%CatalogEmpty.text = "No matching items." if not str(_query.query).is_empty() else "No items in this view."
-	%StockNotice.text = str(page.get("stockReason", ""))
+	# An unreadable retained source keeps zero records listed rather than guessing they are empty.
+	var notices := PackedStringArray()
+	if not str(page.get("stockReason", "")).is_empty(): notices.append(str(page.stockReason))
+	if page.get("retainedSource") == "unreadable": notices.append("The scenario's original item file could not be read, so unused item slots are listed as items.")
+	%StockNotice.text = "\n".join(notices)
+	%StockNotice.visible = not %StockNotice.text.is_empty()
+	_show_filter_counts(page.get("facets", {}))
 
 
 func show_catalog_loading() -> void:
@@ -132,6 +162,11 @@ func begin_allocation(value: Dictionary, revision: int) -> void:
 	_valid = true
 	draft.begin_allocation(value, revision)
 	_present_draft()
+	# A + New record arrives named "New item"; select the name so typing replaces it.
+	if draft.allocation != null and value.get("draft", {}).get("copySource") == null:
+		form.show_section("Identity")
+		var name_field := form.control_for("name") as LineEdit
+		if name_field != null: name_field.grab_focus(); name_field.select_all()
 
 
 func _present_draft() -> void:
@@ -144,6 +179,75 @@ func _present_draft() -> void:
 	set_artwork_preview(null)
 	_render_uses()
 	selection_changed.emit(draft.definition.duplicate(true))
+	_request_item_hooks_refresh()
+
+
+func _mount_script_hooks() -> void:
+	var section_btns := form.get_node("SectionButtons") as HBoxContainer
+	for child in section_btns.get_children():
+		if child is Button:
+			(child as Button).pressed.connect(func(): show_script_hooks_tab(false))
+	_hooks_section_btn = Button.new()
+	_hooks_section_btn.text = "Script hooks"
+	_hooks_section_btn.toggle_mode = true
+	_hooks_section_btn.visible = false
+	_hooks_section_btn.pressed.connect(func(): show_script_hooks_tab(true))
+	section_btns.add_child(_hooks_section_btn)
+
+	_hooks_panel = ScriptHooksPanelScript.new()
+	_hooks_panel.configure("item")
+	_hooks_panel.visible = false
+	_hooks_panel.hooks_apply_requested.connect(func(k: String, id: String, h: Dictionary): script_hooks_apply_requested.emit(k, id, h))
+	_hooks_panel.slot_selected.connect(func(k: String, aid: String): script_hook_preview_requested.emit(k, aid))
+	_hooks_panel.open_script_requested.connect(func(aid: String): script_hook_open_action_requested.emit(aid))
+	_hooks_panel.open_status_effect_requested.connect(func(eid: String): script_hook_open_effect_requested.emit(eid))
+	_hooks_panel.new_action_requested.connect(func(ctx: String): script_hook_new_action_requested.emit(ctx))
+	form.add_child(_hooks_panel)
+
+
+func set_script_hooks_target(target: String) -> void:
+	var changed := target != _script_hooks_target
+	_script_hooks_target = target
+	var enhanced := target == "rebuilt-enhanced"
+	if _hooks_section_btn != null: _hooks_section_btn.visible = enhanced
+	if not enhanced:
+		show_script_hooks_tab(false)
+		if _hooks_panel != null: _hooks_panel.clear_state()
+	elif changed:
+		_request_item_hooks_refresh()
+
+
+func show_script_hooks_tab(show: bool) -> void:
+	var active := show and _script_hooks_target == "rebuilt-enhanced"
+	var body_scroll := form.get_node("BodyScroll") as Control
+	body_scroll.visible = not active
+	if _hooks_panel != null: _hooks_panel.visible = active
+	if _hooks_section_btn != null: _hooks_section_btn.set_pressed_no_signal(active)
+	if active:
+		for child in form.get_node("SectionButtons").get_children():
+			if child is Button and child != _hooks_section_btn:
+				(child as Button).set_pressed_no_signal(false)
+		_request_item_hooks_refresh()
+
+
+func set_script_hooks_payload(payload: Dictionary, owner_label: String = "") -> void:
+	if _hooks_panel == null: return
+	_hooks_panel.set_hooks_payload(payload, owner_label)
+	if _hooks_section_btn != null:
+		var bound: int = _hooks_panel.bound_count()
+		_hooks_section_btn.text = "Script hooks (%d)" % bound if bound > 0 else "Script hooks"
+
+
+func set_script_hook_preview(doc: Dictionary) -> void:
+	if _hooks_panel != null:
+		_hooks_panel.set_action_preview(doc)
+
+
+func _request_item_hooks_refresh() -> void:
+	if _script_hooks_target != "rebuilt-enhanced": return
+	var owner_id := str(draft.definition.get("id", ""))
+	if owner_id.is_empty(): return
+	script_hooks_refresh_requested.emit("item", owner_id, str(draft.definition.get("name", owner_id)))
 
 
 func _select_row(index: int) -> void:
@@ -221,16 +325,18 @@ func accept_categories(masks: Array) -> void:
 
 func _draft_changed() -> void:
 	var definition: Dictionary = draft.definition
-	%ItemIdentity.text = "No item selected" if definition.is_empty() else "%d · %s · %s" % [int(definition.get("classicId", 0)), str(definition.get("name", "")) if not str(definition.get("name", "")).is_empty() else "Unnamed item", "Scenario" if draft.editable else "Stock"]
-	%OwnershipNotice.text = "Scenario definition" if draft.editable else "Stock definition · read-only"
-	%OwnershipNotice.visible = not definition.is_empty() and not draft.editable
+	%ItemIdentity.text = "No item selected" if definition.is_empty() else str(definition.get("name", "")) if not str(definition.get("name", "")).is_empty() else "Unnamed item"
+	%OwnershipNotice.text = "" if definition.is_empty() else "Item %d · %s" % [int(definition.get("classicId", 0)), "Scenario item" if draft.editable else "Stock item · read-only"]
+	%OwnershipNotice.visible = not definition.is_empty()
 	%CopyItem.disabled = _locked or definition.is_empty()
 	%ClearItem.disabled = _locked or not draft.editable or draft.allocation != null
 	%ChooseArtwork.disabled = _locked or not draft.editable
+	%ChooseArtwork.visible = draft.editable
+	%BrowseArtworkLibrary.visible = draft.editable
 	%BrowseArtworkLibrary.disabled = _locked or not draft.editable or draft.allocation != null
 	%CommitItemEdit.disabled = _locked or not draft.dirty() or not _valid
 	%DiscardItem.disabled = _locked or not draft.dirty()
-	%DraftStatus.text = "Unapplied changes" if draft.dirty() else ("No item selected" if definition.is_empty() else "" if draft.editable else "Stock is protected")
+	%DraftStatus.text = "● Unapplied changes" if draft.dirty() else ("No item selected" if definition.is_empty() else "No unapplied changes" if draft.editable else "Stock item. Copy to scenario to change it.")
 
 
 func _render_uses() -> void:
@@ -271,6 +377,7 @@ func set_locked(locked: bool) -> void:
 	%Previous.disabled = locked or int(_query.offset) == 0
 	%Next.disabled = locked or int(_query.offset) + _items.size() >= _total
 	for name in ["AllItems", "Weapons", "Armor", "Accessories", "Magic", "Supplies"]: find_child(name, true, false).disabled = locked
+	%CategoryChoice.disabled = locked
 	%BrowseArtworkLibrary.disabled = locked or not draft.editable or draft.allocation != null
 	_uses_previous.disabled = locked or _uses_offset == 0
 	_uses_next.disabled = locked or _uses_offset + _uses_count >= int(draft.document.get("usedByTotal", 0))
@@ -327,7 +434,7 @@ func set_artwork_preview(picture: Texture2D, reason := "") -> void:
 	%ItemPicture.texture = picture
 	%ArtworkNotice.text = reason if not reason.is_empty() else ("No artwork selected" if int(draft.definition.get("iconId", 0)) == 0 else "Artwork preview unavailable" if picture == null else "Exact selected artwork")
 	%ArtworkNotice.visible = picture == null
-	%ItemPicture.tooltip_text = %ArtworkNotice.text
+	%ItemPicture.tooltip_text = "Artwork %d" % int(draft.definition.get("iconId", 0)) if picture != null else %ArtworkNotice.text
 	%PicturePlaceholder.visible = picture == null
 	%PicturePlaceholder.text = "—" if int(draft.definition.get("iconId", 0)) == 0 else "!"
 
@@ -336,8 +443,59 @@ func set_catalog_artwork(index: int, identity: String, picture: Texture2D, reaso
 	%ItemCollection.set_artwork(index, identity, picture, reason)
 
 
+const SOURCE_CHIPS := [["AllSources", "all", "All"], ["ScenarioSource", "scenario", "Scenario"], ["StockSource", "standard", "Stock"]]
+const CATEGORY_CHIPS := [["AllItems", "all", "All categories"], ["Weapons", "weapon", "Weapons"], ["Armor", "armor", "Armor"], ["Accessories", "accessory", "Accessories"], ["Magic", "magic", "Magic"], ["Supplies", "supply", "Supplies"]]
+
+
+# Chips count authored records from the adapter's facets; shown empty slots join every chip, so
+# Scenario and Stock always sum to All. All categories appears only to clear a chosen category.
+func _show_filter_counts(facets: Dictionary) -> void:
+	var with_empty: bool = %ShowEmptySlots.button_pressed
+	var empty_here := int(facets.get("emptyCategory", {}).get(_query.category, 0))
+	%ShowEmptySlots.text = "Show empty scenario slots (%d)" % empty_here
+	%ShowEmptySlots.visible = empty_here > 0 or with_empty
+	for group in [["scope", SOURCE_CHIPS], ["category", CATEGORY_CHIPS]]:
+		var totals: Dictionary = facets.get(group[0], {})
+		var empties: Dictionary = facets.get("empty" + str(group[0]).capitalize(), {})
+		for chip in group[1]:
+			var button := find_child(chip[0], true, false) as Button
+			button.visible = chip[1] != "all" or group[0] == "scope" or _query.category != "all"
+			if not totals.has(chip[1]): button.text = chip[2]; continue
+			var count := int(totals[chip[1]]) + (int(empties.get(chip[1], 0)) if with_empty else 0)
+			button.text = "%s %d" % [chip[2], count]
+			if chip[1] == "all" and group[0] == "category": button.text = chip[2]
+			button.visible = button.visible and (chip[1] == "all" or count > 0 or _query[group[0]] == chip[1])
+	_sync_category_choice()
+
+
+# Narrow inventories trade the wrapping category chips for one menu that carries the same counts.
+func _sync_category_choice() -> void:
+	%CategoryChoice.clear()
+	for chip in CATEGORY_CHIPS:
+		var button := find_child(chip[0], true, false) as Button
+		if chip[1] != "all" and not button.visible: continue
+		%CategoryChoice.add_item(chip[2] if chip[1] == "all" else button.text)
+		%CategoryChoice.set_item_metadata(%CategoryChoice.item_count - 1, chip[1])
+		if _query.category == chip[1]: %CategoryChoice.select(%CategoryChoice.item_count - 1)
+	_fit_category_row()
+
+
+func _fit_category_row() -> void:
+	var needed := 0.0
+	for chip in CATEGORY_CHIPS:
+		var button := find_child(chip[0], true, false) as Button
+		if button.visible: needed += button.get_combined_minimum_size().x + 4.0
+	var single_row: bool = needed - 4.0 <= %Categories.get_parent().size.x
+	%Categories.visible = single_row
+	%CategoryChoice.visible = not single_row
+
+
+func owns_apply_action() -> bool:
+	return true
+
+
 func apply_theme(mode := "dark", density := "balanced") -> void:
-	var controls = preload("res://src/item_theme.gd").new()
+	var controls = preload("res://src/item_editor_theme.gd").new()
 	controls.mode = mode; controls.density = density
 	theme = controls
 
@@ -348,6 +506,11 @@ func focus_artwork_id() -> void:
 
 func focus_artwork_choice() -> void:
 	%ChooseArtwork.grab_focus()
+
+
+# Classic output only matters to Classic-compatible projects.
+func set_authoring_target(target: String) -> void:
+	%CompileScenarioItems.visible = target != "rebuilt-enhanced"
 
 
 func set_compile_available(available: bool, reason := "") -> void:

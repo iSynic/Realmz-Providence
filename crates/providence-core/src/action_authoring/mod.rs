@@ -127,6 +127,7 @@ mod timed_encounter_control;
 #[cfg(test)]
 mod timed_encounter_tests;
 mod trigger_mutation_control;
+pub(crate) mod trigger_mutation_targets;
 #[cfg(test)]
 mod trigger_mutation_tests;
 

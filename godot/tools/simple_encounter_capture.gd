@@ -3,8 +3,7 @@ extends RefCounted
 
 static func prepare(editor: Control, tree: SceneTree) -> void:
 	preload("res://src/readonly_editor_registry.gd").select_tab(editor._document_tabs, 2)
-	while editor._operations.busy:
-		await editor._operations.completed
+	await editor._operations.wait_until_idle()
 	await editor._presentation.select_document(2)
 	if not await editor._scripts.open_simple_encounter("simple-encounter:1"):
 		push_error("Simple Encounter capture could not open Half Truth encounter 1.")
@@ -17,13 +16,11 @@ static func prepare(editor: Control, tree: SceneTree) -> void:
 		"copy-from":
 			view.call("_copy")
 			await _frames(tree, 4)
-			while editor._operations.busy:
-				await editor._operations.completed
+			await editor._operations.wait_until_idle()
 			if view._copy_dialog._items.size() > 1:
 				view._copy_dialog.get_node("%Source").select(1)
 				view._copy_dialog.call("_select_source", 1)
-				while editor._operations.busy:
-					await editor._operations.completed
+				await editor._operations.wait_until_idle()
 		"code-helper":
 			view.call("_open_step", 9)
 			await _frames(tree, 4)

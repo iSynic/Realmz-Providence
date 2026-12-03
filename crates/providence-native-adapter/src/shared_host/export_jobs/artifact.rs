@@ -111,9 +111,9 @@ pub(super) fn publish(candidate: &Path, destination: &Path, format: Format) -> R
         providence_publication::publish_directory_noclobber(candidate, destination)
             .map_err(|error| error.to_string())
     } else {
-        tempfile::TempPath::try_from_path(candidate.to_path_buf())
+        tempfile::TempPath::try_from_path(providence_storage::extended_length_path(candidate))
             .map_err(|error| error.to_string())?
-            .persist_noclobber(destination)
+            .persist_noclobber(providence_storage::extended_length_path(destination))
             .map_err(|error| error.error.to_string())
     }
 }

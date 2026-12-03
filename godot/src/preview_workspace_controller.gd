@@ -70,6 +70,10 @@ func availability() -> Dictionary:
 	return state
 
 
+func describe_resolution() -> Dictionary:
+	return _preview.describe_resolution() if _preview != null else {}
+
+
 func start() -> void:
 	if _operations.busy: return
 	if _drafts.has_draft():

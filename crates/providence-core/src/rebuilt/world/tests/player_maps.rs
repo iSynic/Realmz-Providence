@@ -23,6 +23,25 @@ fn opcode_twenty_nine_requires_defined_in_range_player_map_authority() {
 }
 
 #[test]
+fn imported_opcode_twenty_nine_defers_unavailable_player_maps_without_blocking_the_world() {
+    let mut snapshot = snapshot();
+    snapshot.origin = ProjectOrigin::Imported {
+        compatibility_annex: BlobId(format!("sha256:{}", "a".repeat(64))),
+    };
+    snapshot.world.action_points[0].actions = vec![ClassicAction {
+        slot: 0,
+        raw_opcode: 29,
+        target_native_id: 20,
+    }];
+    let world = project_rebuilt_v3_world(&snapshot).expect("out-of-range map is deferred");
+    assert!(world.player_maps.is_empty());
+
+    snapshot.world.action_points[0].actions[0].target_native_id = 3;
+    let world = project_rebuilt_v3_world(&snapshot).expect("missing map is deferred");
+    assert!(world.player_maps.is_empty());
+}
+
+#[test]
 fn reachable_player_maps_project_all_four_pinned_runtime_modes() {
     let snapshot = all_player_map_modes();
 

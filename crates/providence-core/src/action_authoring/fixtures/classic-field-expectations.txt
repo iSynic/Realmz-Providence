@@ -7,7 +7,8 @@
 3 1530 value value value value value
 7 1736 map same-map-action-point extra-action-point value value
 12 1852 map value value value value
-13 1881 map value value value value
+# Rebuilt FD-SCENARIO-029 deliberately reads all-zero opcode 13 word 1 as Action Point 0; Classic skips it.
+13 1881 map same-map-action-point value value value
 15 1941 value value value sound message
 16 1954 value value value sound message
 17 1966 spell value value value preserved

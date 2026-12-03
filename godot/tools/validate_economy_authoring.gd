@@ -7,6 +7,9 @@ class Bridge extends "res://src/native_bridge.gd":
 	var unknown := false
 	var treasure := _treasure(0)
 	var shop := _shop(0)
+	var empty_kinds: Array[String] = []
+	var extra_ids: Array[int] = []
+	var signed := false
 
 	static func _filled(size: int, value: int) -> Array:
 		var result: Array = []
@@ -38,11 +41,18 @@ class Bridge extends "res://src/native_bridge.gd":
 		OS.delay_msec(25)
 		calls.append(method)
 		if method == failure: return {"ok": false, "outcomeUnknown": unknown, "error": "Controlled economy failure"}
+		var kind := method.get_slice(".", 0)
+		if method.ends_with(".list") and empty_kinds.has(kind):
+			return {"ok": true, "result": {"revision": revision, "items": [], "total": 0, "allTotal": 0, "nextNativeId": 0}}
+		if method.ends_with(".create"): empty_kinds.erase(kind)
+		var current := treasure if kind == "treasure" else shop
+		var ids: Array = [int(current.nativeId)] + extra_ids.filter(func(id): return id != int(current.nativeId))
 		match method:
-			"treasure.list": return {"ok": true, "result": {"revision": revision, "items": [{"identity": treasure.identity, "nativeId": treasure.nativeId, "populatedItems": 0, "problems": 0}], "total": 1, "nextNativeId": int(treasure.nativeId) + 1}}
-			"treasure.open": return {"ok": true, "result": {"revision": revision, "treasure": treasure.duplicate(true), "references": [], "diagnostics": []}}
-			"shop.list": return {"ok": true, "result": {"revision": revision, "items": [{"identity": shop.identity, "nativeId": shop.nativeId, "inflation": shop.inflation, "activeItems": 1, "problems": 0}], "total": 1, "nextNativeId": int(shop.nativeId) + 1}}
-			"shop.open": return {"ok": true, "result": {"revision": revision, "shop": shop.duplicate(true), "references": [], "diagnostics": []}}
+			"treasure.list", "shop.list":
+				var rows := ids.map(func(id): return {"identity": "%s:%d" % [kind, id], "nativeId": id, "populatedItems": 0, "inflation": current.inflation if kind == "shop" else 0, "activeItems": 1, "problems": 0})
+				return {"ok": true, "result": {"revision": revision, "items": rows, "total": rows.size(), "allTotal": rows.size(), "nextNativeId": int(ids.max()) + 1}}
+			"treasure.open": return {"ok": true, "result": {"revision": revision, "treasure": treasure.duplicate(true) if int(params.nativeId) == int(treasure.nativeId) else _treasure(int(params.nativeId)), "references": [], "diagnostics": [], "signedAmounts": signed}}
+			"shop.open": return {"ok": true, "result": {"revision": revision, "shop": shop.duplicate(true) if int(params.nativeId) == int(shop.nativeId) else _shop(int(params.nativeId)), "references": [], "diagnostics": [], "signedAmounts": signed}}
 			"item.list":
 				var category := str(params.get("category", "all"))
 				var items := [
@@ -102,27 +112,30 @@ func _run() -> void:
 	_shop.hide()
 	_treasure_controller.initialize(_treasure, _operations, func(): return {"revision": _bridge.revision}, func(): return _bridge, _accept)
 	_shop_controller.initialize(_shop, _operations, func(): return {"revision": _bridge.revision}, func(): return _bridge, _accept)
+	await _create_from_empty(_treasure, _treasure_controller, "treasure")
 	assert((await _treasure_controller.reload()).ok)
 	assert(not (_treasure.find_child("NewTreasure", true, false) as Button).disabled)
-	var requested_routes: Array[String] = []
-	_treasure.route_requested.connect(func(route: String): requested_routes.append(route))
 	_treasure.navigation_requested.connect(func(action: Callable, _destination: String): action.call())
-	(_treasure.find_child("ItemsTab", true, false) as Button).pressed.emit()
-	assert(requested_routes == ["economy.items"])
+	assert(_treasure.find_child("ItemsTab", true, false) == null, "Shared route tabs own Economy navigation")
 	assert(_treasure.find_child("BagTab", true, false) == null)
 	assert(_treasure.find_child("VaultTab", true, false) == null)
 	assert(_shop.find_child("BagTab", true, false) == null)
 	assert(_shop.find_child("VaultTab", true, false) == null)
 	await _treasure_workflow()
+	await _negative_amounts()
+	await _search_and_reload(_treasure, _treasure_controller, "Treasure")
 	await _treasure_controller.create_record(1)
 	assert(_treasure.current_selection() == 1 and _bridge.treasure.nativeId == 1)
 	await _treasure_controller.clear_record(1)
 	assert(_treasure.current_selection() == 1 and _bridge.treasure.gold == 0)
 	_treasure.hide()
 	_shop.show()
+	await _create_from_empty(_shop, _shop_controller, "shop")
 	assert((await _shop_controller.reload()).ok)
 	assert(not (_shop.find_child("NewShop", true, false) as Button).disabled)
 	await _shop_workflow()
+	await _shop_negative_inflation()
+	await _search_and_reload(_shop, _shop_controller, "Shop")
 	await _unknown_outcome_keeps_draft()
 	_treasure_controller.dispose()
 	_shop_controller.dispose()
@@ -183,6 +196,63 @@ func _shop_workflow() -> void:
 	assert(not _shop.has_unapplied_changes() and _bridge.shop.itemIds[602] == 0)
 
 
+# A fresh project's Gold counts up from zero; an imported record keeps Classic's signed range.
+func _negative_amounts() -> void:
+	var gold := _treasure.find_child("Gold", true, false) as LineEdit
+	gold.text = "-1"
+	gold.text_changed.emit("-1")
+	var problems: Array = _treasure._draft_problems()
+	assert(problems.size() == 1 and problems[0].error == "Gold can't be negative.", "A fresh project accepted negative Gold: %s" % [problems])
+	_treasure.discard_draft()
+	_bridge.signed = true
+	assert((await _treasure_controller.reload()).ok)
+	gold.text = "-1"
+	gold.text_changed.emit("-1")
+	assert(_treasure._draft_problems().is_empty(), "An imported record lost its signed Gold range")
+	_treasure.discard_draft()
+	_bridge.signed = false
+	assert((await _treasure_controller.reload()).ok)
+
+
+# Shops follow the same rule as Treasure: a fresh project rejects negative inflation before
+# Apply, and an imported Shop that carries one opens and edits without a problem.
+func _shop_negative_inflation() -> void:
+	var inflation := _shop.find_child("Inflation", true, false) as LineEdit
+	inflation.text = "-5"
+	inflation.text_changed.emit("-5")
+	var problems: Array = _shop._draft_problems()
+	assert(problems.size() == 1 and problems[0].error == "Price inflation can't be negative.", "A fresh project accepted negative inflation: %s" % [problems])
+	_shop.discard_draft()
+	var stored: int = _bridge.shop.inflation
+	_bridge.signed = true
+	_bridge.shop.inflation = -20
+	assert((await _shop_controller.reload()).ok)
+	assert(inflation.text == "-20" and _shop._draft_problems().is_empty(), "An imported Shop's negative inflation was not kept")
+	_bridge.signed = false
+	_bridge.shop.inflation = stored
+	assert((await _shop_controller.reload()).ok)
+
+
+# A reload under a search that hides the open record keeps that record open, and + New clears
+# the search so the created record is listed and selected.
+func _search_and_reload(view: Control, controller: ProvidenceEconomyRecordController, label: String) -> void:
+	_bridge.extra_ids = [5]
+	assert((await controller.reload()).ok and (await view.open_native_id(5)).ok)
+	var search := view.find_child("RecordSearch", true, false) as LineEdit
+	var hiding := "%s 000" % label
+	search.text = hiding
+	search.text_changed.emit(hiding)
+	assert((await controller.reload()).ok and view.current_selection() == 5, "%s: reloading under a search opened %d instead of 5" % [label, view.current_selection()])
+	(view.find_child("New" + label, true, false) as Button).pressed.emit()
+	for frame in 200:
+		if view.current_selection() == 6 and not _operations.busy: break
+		await process_frame
+	var records := view.get_node("%RecordList") as ItemList
+	var selected := records.get_selected_items()
+	assert(search.text.is_empty() and view.current_selection() == 6 and selected.size() == 1 and int(records.get_item_metadata(selected[0])) == 6, "%s: + New under a search left the new record unlisted" % label)
+	_bridge.extra_ids = []
+
+
 func _unknown_outcome_keeps_draft() -> void:
 	_treasure.show()
 	_shop.hide()
@@ -198,6 +268,20 @@ func _unknown_outcome_keeps_draft() -> void:
 
 
 func _start_treasure_commit() -> void: await _treasure.commit_selected()
+
+
+# An empty route shows only the create-first card; its + New must open the new record in view.
+func _create_from_empty(view: Control, controller: ProvidenceEconomyRecordController, kind: String) -> void:
+	_bridge.empty_kinds.append(kind)
+	assert((await controller.reload()).ok)
+	var records := view.get_node("%RecordList") as Control
+	assert(view.get_node("%EmptyState").visible and not view.find_child("RecordSearch", true, false).visible and not records.visible, "%s: an empty project drew more than the create-first card" % kind)
+	assert(view.find_child("Filters", true, false) == null or not view.find_child("Filters", true, false).visible)
+	view.get_node("%CreateFirst").pressed.emit()
+	for frame in 200:
+		if view.current_selection() == 0 and not _operations.busy: break
+		await process_frame
+	assert(view.current_selection() == 0 and not view.get_node("%EmptyState").visible and records.visible, "%s: + New from the empty card left the new record hidden" % kind)
 
 
 func _accept(response: Dictionary) -> bool:

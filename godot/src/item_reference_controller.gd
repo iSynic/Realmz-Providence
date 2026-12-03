@@ -100,6 +100,7 @@ func accept(choice: Dictionary, context: Dictionary) -> void:
 	var field := str(context.field)
 	var value: Variant = int(choice.value)
 	if field in ["cursedItemId", "specificRaceId", "specificCasteId"]: value = null if int(choice.value) == 0 else str(choice.targetIdentity)
+	if field == "soundId": _view.form.show_sound_label(int(choice.value), str(choice.get("label", "")))
 	_view.accept_reference(field, value)
 
 
@@ -124,13 +125,28 @@ func play_current_sound() -> void:
 		context = {"projectRevision": _view.draft.revision, "definition": _view.selected_definition()}
 	var value := int(_view.draft.definition.get("soundId", 0))
 	if value == 0: return
-	var query := {"field": "soundId", "currentValue": value, "search": str(value), "ownership": "all", "showUnavailable": true, "offset": 0, "seekCurrent": false, "limit": 128}
-	var response: Dictionary = await _operations.run_workflow(_read_bridge.call(), "Resolve Item sound", _read_catalog.bind(query, context))
+	var response := await _find_sound(value, context)
 	if origin.generation != _generation.call() or origin.state != _view.read_state(): return
 	if not response.get("ok", false): _view.show_submission(response); return
 	var matches: Array = response.result.page.items.filter(func(row): return int(row.value) == value and row.available)
 	if matches.size() != 1: _view.show_submission({"ok": false, "error": "This exact sound is unavailable or ambiguous."}); return
 	await _play_sound.call(value, str(matches[0].targetIdentity), "application-resource" if matches[0].ownership == "stock" else "resolved")
+
+
+# Names the open item's use sound inside the caller's read, so the form never shows only its number.
+func resolve_sound_label(operation: ProvidenceEditorOperation) -> void:
+	var value := int(_view.draft.definition.get("soundId", 0))
+	if value == 0: return
+	var query := {"field": "soundId", "currentValue": value, "search": str(value), "ownership": "all", "showUnavailable": true, "offset": 0, "seekCurrent": false, "limit": 128}
+	var response := await _read_catalog(operation, query, {"projectRevision": _view.draft.revision, "definition": _view.selected_definition()})
+	if not response.get("ok", false) or int(_view.draft.definition.get("soundId", 0)) != value: return
+	var matches: Array = response.result.page.items.filter(func(row): return int(row.value) == value)
+	if matches.size() == 1: _view.form.show_sound_label(value, str(matches[0].get("label", "Sound %d" % value)))
+
+
+func _find_sound(value: int, context: Dictionary) -> Dictionary:
+	var query := {"field": "soundId", "currentValue": value, "search": str(value), "ownership": "all", "showUnavailable": true, "offset": 0, "seekCurrent": false, "limit": 128}
+	return await _operations.run_workflow(_read_bridge.call(), "Resolve Item sound", _read_catalog.bind(query, context))
 
 
 func close() -> void:

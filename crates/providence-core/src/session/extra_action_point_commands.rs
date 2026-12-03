@@ -3,6 +3,9 @@ use crate::model::NativeRecordId;
 use crate::model::StableId;
 use crate::session::EditorSession;
 use crate::session::errors::SessionError;
+use crate::session::script_owner_records::{
+    copy_script_owner, holds_authored_script, remove_script_owner,
+};
 use std::collections::BTreeSet;
 
 impl EditorSession {
@@ -36,6 +39,9 @@ impl EditorSession {
         native_id: Option<NativeRecordId>,
     ) -> Result<Vec<StableId>, SessionError> {
         let native_id = allocate_extra_action_point_id(&self.snapshot, native_id)?;
+        // A reused slot may keep an empty timeline or a note; the new record starts clean.
+        let identity = StableId(format!("extra-action-point:{}", native_id.0));
+        remove_script_owner(&mut self.snapshot, &identity);
         materialize_extra_action_point(&mut self.snapshot, native_id, None)
     }
 
@@ -51,14 +57,18 @@ impl EditorSession {
             .find(|row| row.identity == source)
             .cloned()
             .ok_or_else(|| SessionError::ExtraActionPointNotFound(source.clone()))?;
-        if extra_action_point_is_reusable(&original) {
+        if extra_action_point_is_reusable(&self.snapshot, &original) {
             return Err(SessionError::InvalidExtraActionPoint {
                 identity: source,
                 reason: "an empty reusable row cannot be duplicated".into(),
             });
         }
         let native_id = allocate_extra_action_point_id(&self.snapshot, native_id)?;
-        materialize_extra_action_point(&mut self.snapshot, native_id, Some(&original))
+        let changed =
+            materialize_extra_action_point(&mut self.snapshot, native_id, Some(&original))?;
+        let copy = StableId(format!("extra-action-point:{}", native_id.0));
+        copy_script_owner(&mut self.snapshot, &source, &copy);
+        Ok(changed)
     }
 
     pub(super) fn delete_extra_action_point(
@@ -72,43 +82,38 @@ impl EditorSession {
             .find(|row| row.identity == source)
             .ok_or_else(|| SessionError::ExtraActionPointNotFound(source.clone()))?;
         *row = blank_extra_action_point(row.native_id.0);
+        remove_script_owner(&mut self.snapshot, &source);
         Ok(vec![source])
     }
+}
+
+/// The record a create without a requested ID takes: the first reusable row at
+/// or above `floor`, else the next unused ID. Global hooks pass floor 1 because
+/// a hook's signed reference reads Extra Action Point 0 as "none".
+pub fn next_extra_action_point_id(
+    snapshot: &crate::model::ProjectSnapshot,
+    floor: u32,
+) -> NativeRecordId {
+    let rows = &snapshot.extra_action_points;
+    rows.iter()
+        .find(|row| row.native_id.0 >= floor && extra_action_point_is_reusable(snapshot, row))
+        .map(|row| row.native_id)
+        .unwrap_or_else(|| {
+            let next = rows
+                .iter()
+                .map(|row| row.native_id.0)
+                .max()
+                .map_or(0, |id| id + 1);
+            NativeRecordId(next.max(floor))
+        })
 }
 
 fn allocate_extra_action_point_id(
     snapshot: &crate::model::ProjectSnapshot,
     requested: Option<NativeRecordId>,
 ) -> Result<NativeRecordId, SessionError> {
-    let native_id = requested.unwrap_or_else(|| {
-        snapshot
-            .extra_action_points
-            .iter()
-            .find(|row| extra_action_point_is_reusable(row))
-            .map(|row| row.native_id)
-            .unwrap_or_else(|| {
-                NativeRecordId(
-                    snapshot
-                        .extra_action_points
-                        .iter()
-                        .map(|row| row.native_id.0)
-                        .max()
-                        .map_or(0, |id| id + 1),
-                )
-            })
-    });
+    let native_id = requested.unwrap_or_else(|| next_extra_action_point_id(snapshot, 0));
     let identity = StableId(format!("extra-action-point:{}", native_id.0));
-    if let Some(limit) = certified_extra_action_point_limit(snapshot)
-        && native_id.0 as usize >= limit
-    {
-        return Err(SessionError::InvalidExtraActionPoint {
-            identity,
-            reason: format!(
-                "native ID {} would overwrite a certified foreign Data ED3 suffix; reuse an empty record below {}",
-                native_id.0, limit
-            ),
-        });
-    }
     if native_id.0 > i16::MAX as u32 {
         return Err(SessionError::InvalidExtraActionPoint {
             identity,
@@ -121,7 +126,7 @@ fn allocate_extra_action_point_id(
     if snapshot
         .extra_action_points
         .iter()
-        .any(|row| row.native_id == native_id && !extra_action_point_is_reusable(row))
+        .any(|row| row.native_id == native_id && !extra_action_point_is_reusable(snapshot, row))
     {
         return Err(SessionError::InvalidExtraActionPoint {
             identity,
@@ -129,15 +134,6 @@ fn allocate_extra_action_point_id(
         });
     }
     Ok(native_id)
-}
-
-fn certified_extra_action_point_limit(snapshot: &crate::model::ProjectSnapshot) -> Option<usize> {
-    let source = snapshot
-        .classic_sources
-        .iter()
-        .find(|source| source.native_path == "Data ED3")?;
-    crate::codecs::certified_extra_action_point_source(&source.blob.0, source.byte_length as usize)
-        .map(|extent| extent.authored_records)
 }
 
 fn materialize_extra_action_point(
@@ -244,18 +240,24 @@ pub(super) fn blank_extra_action_point(native_id: u32) -> ExtraActionPoint {
     }
 }
 
-fn active_extra_action_point(native_id: u32) -> ExtraActionPoint {
+pub(super) fn active_extra_action_point(native_id: u32) -> ExtraActionPoint {
     ExtraActionPoint {
         chance_percent: 100,
         ..blank_extra_action_point(native_id)
     }
 }
 
-pub(super) fn extra_action_point_is_reusable(row: &ExtraActionPoint) -> bool {
+/// A row is a free slot only when its Classic fields are blank and no Rebuilt
+/// Enhanced timeline is authored for it; an Enhanced-only script keeps its number.
+pub fn extra_action_point_is_reusable(
+    snapshot: &crate::model::ProjectSnapshot,
+    row: &ExtraActionPoint,
+) -> bool {
     row.classic_door_id == 0
         && row.post_action_level == 0
         && row.post_action_x == 0
         && row.post_action_y == 0
         && row.chance_percent == 0
         && row.actions.is_empty()
+        && !holds_authored_script(snapshot, &row.identity)
 }

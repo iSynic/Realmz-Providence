@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=9 format=3]
 [ext_resource type="Script" path="res://src/battle_editor.gd" id="1"]
 [ext_resource type="Script" path="res://src/battle_canvas.gd" id="2"]
 [ext_resource type="PackedScene" path="res://src/battle_reference_field.tscn" id="3"]
@@ -6,360 +6,396 @@
 [ext_resource type="PackedScene" path="res://src/battle_uses.tscn" id="5"]
 [ext_resource type="Script" path="res://src/battle_failure_window.gd" id="6"]
 [ext_resource type="PackedScene" path="res://src/battle_palette.tscn" id="7"]
+[ext_resource type="Theme" path="res://src/workbench_grammar_styles.tres" id="8"]
 
-[ext_resource type="Script" path="res://src/battle_workspace_layout.gd" id="8"]
-
-[sub_resource type="StyleBoxFlat" id="PaletteDivider"]
-bg_color = Color(0.15, 0.20, 0.25, 1)
-
-[node name="BattleEditor" type="HBoxContainer"]
+[node name="BattleEditor" type="HSplitContainer"]
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 script = ExtResource("1")
 
 [node name="BattleUses" parent="." instance=ExtResource("5")]
 
-[node name="Inventory" type="VBoxContainer" parent="."]
+[node name="Inventory" type="MarginContainer" parent="."]
 layout_mode = 2
-custom_minimum_size = Vector2(220, 0)
+custom_minimum_size = Vector2(240, 0)
+metadata/max_width = 560.0
+theme = ExtResource("8")
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
 
-[node name="BattleHeading" type="Label" parent="Inventory"]
+[node name="Column" type="VBoxContainer" parent="Inventory"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleRow" type="HBoxContainer" parent="Inventory/Column"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BattleHeading" type="Label" parent="Inventory/Column/TitleRow"]
 layout_mode = 2
 unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_type_variation = &"GrammarSection"
 text = "BATTLES"
 
-[node name="BattleRecordStatus" type="Label" parent="Inventory"]
+[node name="NewBattle" type="Button" parent="Inventory/Column/TitleRow"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "Open a project"
+tooltip_text = "Create a Battle draft in the next free record."
+text = "+ New"
 
-[node name="BattleSearch" type="LineEdit" parent="Inventory"]
+[node name="BattleSearch" type="LineEdit" parent="Inventory/Column"]
 clear_button_enabled = true
 layout_mode = 2
 unique_name_in_owner = true
-placeholder_text = "Find Battle by ID…"
+placeholder_text = "Find Battle by number…"
 
-[node name="BattleRecordList" type="ItemList" parent="Inventory"]
+[node name="BattleRecordList" type="ItemList" parent="Inventory/Column"]
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_vertical = 3
 allow_reselect = true
+theme_override_constants/v_separation = 12
 
-[node name="Pages" type="HBoxContainer" parent="Inventory"]
+[node name="BattleRecordStatus" type="Label" parent="Inventory/Column"]
+layout_mode = 2
+unique_name_in_owner = true
+theme_type_variation = &"GrammarHint"
+text = "Open a project"
+
+[node name="Pages" type="HBoxContainer" parent="Inventory/Column"]
+visible = false
 layout_mode = 2
 
-[node name="Previous" type="Button" parent="Inventory/Pages"]
+[node name="Previous" type="Button" parent="Inventory/Column/Pages"]
 visible = false
 layout_mode = 2
 unique_name_in_owner = true
 text = "‹"
 
-[node name="Page" type="Label" parent="Inventory/Pages"]
+[node name="Page" type="Label" parent="Inventory/Column/Pages"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "Page 1"
 size_flags_horizontal = 3
 horizontal_alignment = 1
 
-[node name="Next" type="Button" parent="Inventory/Pages"]
+[node name="Next" type="Button" parent="Inventory/Column/Pages"]
 visible = false
 layout_mode = 2
 unique_name_in_owner = true
 text = "›"
 
-[node name="Author" type="VBoxContainer" parent="."]
+[node name="AuthorPage" type="MarginContainer" parent="."]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
+theme_override_constants/margin_right = 12
+
+[node name="Author" type="VBoxContainer" parent="AuthorPage"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme = ExtResource("8")
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="AuthorPage/Author"]
+layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="CombatTabs" type="HBoxContainer" parent="Author"]
-layout_mode = 2
-
-[node name="BattleTab" type="Button" parent="Author/CombatTabs"]
+[node name="BattleIdentity" type="Label" parent="AuthorPage/Author/Header"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "Battles"
-toggle_mode = true
-button_pressed = true
-
-[node name="MonsterTab" type="Button" parent="Author/CombatTabs"]
-layout_mode = 2
-unique_name_in_owner = true
-text = "Monsters"
-
-[node name="LibraryTab" type="Button" parent="Author/CombatTabs"]
-layout_mode = 2
-unique_name_in_owner = true
-text = "Monster Library"
-
-[node name="Header" type="HBoxContainer" parent="Author"]
-layout_mode = 2
-
-[node name="BattleIdentity" type="Label" parent="Author/Header"]
-layout_mode = 2
-unique_name_in_owner = true
+theme_type_variation = &"GrammarTitle"
 text = "Select or create a Battle"
 size_flags_horizontal = 3
+text_overrun_behavior = 3
 
-[node name="NewBattle" type="Button" parent="Author/Header"]
+[node name="CopyBattle" type="Button" parent="AuthorPage/Author/Header"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "New…"
-
-[node name="CopyBattle" type="Button" parent="Author/Header"]
-layout_mode = 2
-unique_name_in_owner = true
+tooltip_text = "Copy this Battle into the next free record."
 text = "Copy…"
 
-[node name="ClearBattle" type="Button" parent="Author/Header"]
+[node name="ClearBattle" type="Button" parent="AuthorPage/Author/Header"]
 layout_mode = 2
 unique_name_in_owner = true
+tooltip_text = "Reset every field and cell of this Battle."
 text = "Clear…"
 
-[node name="UsedBy" type="Button" parent="Author/Header"]
+[node name="UsedBy" type="Button" parent="AuthorPage/Author/Header"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "Used By"
+tooltip_text = "Scripts and encounters that start this Battle."
+text = "Used by"
 
-[node name="Preview" type="Button" parent="Author/Header"]
+[node name="Preview" type="Button" parent="AuthorPage/Author/Header"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "Preview"
+theme_type_variation = &"GrammarPrimary"
+tooltip_text = "Fight this Battle in a Rebuilt preview."
+text = "Preview in Rebuilt"
 
-[node name="References" type="HBoxContainer" parent="Author"]
+[node name="References" type="HBoxContainer" parent="AuthorPage/Author"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 24
 
-[node name="DistanceGroup" type="VBoxContainer" parent="Author/References"]
+[node name="DistanceGroup" type="VBoxContainer" parent="AuthorPage/Author/References"]
 layout_mode = 2
-custom_minimum_size = Vector2(164, 0)
+theme_override_constants/separation = 4
+custom_minimum_size = Vector2(120, 0)
 
-[node name="DistanceLabel" type="Label" parent="Author/References/DistanceGroup"]
-layout_mode = 2
-unique_name_in_owner = true
-text = "DISTANCE"
-
-[node name="Distance" type="LineEdit" parent="Author/References/DistanceGroup"]
+[node name="DistanceLabel" type="Label" parent="AuthorPage/Author/References/DistanceGroup"]
 layout_mode = 2
 unique_name_in_owner = true
+theme_type_variation = &"GrammarFieldLabel"
+text = "Distance"
+
+[node name="Distance" type="LineEdit" parent="AuthorPage/Author/References/DistanceGroup"]
+layout_mode = 2
+unique_name_in_owner = true
+tooltip_text = "How far apart the party and monsters start. 0 places them without spread; 1–30 is usual."
 text = ""
 
-[node name="DistanceHelp" type="Label" parent="Author/References/DistanceGroup"]
+[node name="DistanceHelp" type="Label" parent="AuthorPage/Author/References/DistanceGroup"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "0 no spread · 1–30 usual"
-theme_override_font_sizes/font_size = 10
+theme_type_variation = &"GrammarHint"
+text = "1–30; 0 = no spread"
 
-[node name="BeforeGroup" type="VBoxContainer" parent="Author/References"]
+[node name="BeforeGroup" type="VBoxContainer" parent="AuthorPage/Author/References"]
 layout_mode = 2
-size_flags_horizontal = 3
+theme_override_constants/separation = 4
 
-[node name="BeforeLabel" type="Label" parent="Author/References/BeforeGroup"]
+[node name="BeforeLabel" type="Label" parent="AuthorPage/Author/References/BeforeGroup"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "BEFORE STRING"
+theme_type_variation = &"GrammarFieldLabel"
+text = "Before message"
 
-[node name="Before" parent="Author/References/BeforeGroup" instance=ExtResource("3")]
+[node name="Before" parent="AuthorPage/Author/References/BeforeGroup" instance=ExtResource("3")]
 layout_mode = 2
 unique_name_in_owner = true
 field_key = "messageBefore"
 
-[node name="BeforeHelp" type="Label" parent="Author/References/BeforeGroup"]
+[node name="BeforeHelp" type="Label" parent="AuthorPage/Author/References/BeforeGroup"]
 layout_mode = 2
 unique_name_in_owner = true
-text = ""
-theme_override_font_sizes/font_size = 10
+theme_type_variation = &"GrammarHint"
+text = "Shown before the fight"
 text_overrun_behavior = 3
 
-[node name="AfterGroup" type="VBoxContainer" parent="Author/References"]
+[node name="AfterGroup" type="VBoxContainer" parent="AuthorPage/Author/References"]
 layout_mode = 2
-size_flags_horizontal = 3
+theme_override_constants/separation = 4
 
-[node name="AfterLabel" type="Label" parent="Author/References/AfterGroup"]
+[node name="AfterLabel" type="Label" parent="AuthorPage/Author/References/AfterGroup"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "AFTER STRING"
+theme_type_variation = &"GrammarFieldLabel"
+text = "After message"
 
-[node name="After" parent="Author/References/AfterGroup" instance=ExtResource("3")]
+[node name="After" parent="AuthorPage/Author/References/AfterGroup" instance=ExtResource("3")]
 layout_mode = 2
 unique_name_in_owner = true
 field_key = "messageAfter"
 
-[node name="AfterHelp" type="Label" parent="Author/References/AfterGroup"]
+[node name="AfterHelp" type="Label" parent="AuthorPage/Author/References/AfterGroup"]
 layout_mode = 2
 unique_name_in_owner = true
-text = ""
-theme_override_font_sizes/font_size = 10
+theme_type_variation = &"GrammarHint"
+text = "Shown after victory"
 text_overrun_behavior = 3
 
-[node name="MacroGroup" type="VBoxContainer" parent="Author/References"]
+[node name="MacroGroup" type="VBoxContainer" parent="AuthorPage/Author/References"]
 layout_mode = 2
-size_flags_horizontal = 3
+theme_override_constants/separation = 4
 
-[node name="MacroLabel" type="Label" parent="Author/References/MacroGroup"]
+[node name="MacroLabel" type="Label" parent="AuthorPage/Author/References/MacroGroup"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "ROUND MACRO"
+theme_type_variation = &"GrammarFieldLabel"
+text = "Round script"
 
-[node name="Macro" parent="Author/References/MacroGroup" instance=ExtResource("3")]
+[node name="Macro" parent="AuthorPage/Author/References/MacroGroup" instance=ExtResource("3")]
 layout_mode = 2
 unique_name_in_owner = true
 field_key = "battleMacro"
 
-[node name="MacroHelp" type="Label" parent="Author/References/MacroGroup"]
+[node name="MacroHelp" type="Label" parent="AuthorPage/Author/References/MacroGroup"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "Runs each round · negative XAP"
-theme_override_font_sizes/font_size = 10
+theme_type_variation = &"GrammarHint"
+text = "Runs at the start of each round"
 text_overrun_behavior = 3
 
-[node name="Body" type="HSplitContainer" parent="Author"]
+[node name="Body" type="HSplitContainer" parent="AuthorPage/Author"]
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_vertical = 3
 theme_override_constants/separation = 12
-theme_override_constants/autohide = 0
-theme_override_styles/split_bar_background = SubResource("PaletteDivider")
-script = ExtResource("8")
 
-[node name="PalettePanel" type="VBoxContainer" parent="Author/Body"]
+[node name="PalettePane" type="PanelContainer" parent="AuthorPage/Author/Body"]
+layout_mode = 2
+theme_type_variation = &"GrammarPane"
+
+[node name="PalettePanel" type="VBoxContainer" parent="AuthorPage/Author/Body/PalettePane"]
 layout_mode = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 0)
+custom_minimum_size = Vector2(320, 0)
+theme_override_constants/separation = 8
+
+[node name="Tools" type="HBoxContainer" parent="AuthorPage/Author/Body/PalettePane/PalettePanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SelectTool" type="Button" parent="AuthorPage/Author/Body/PalettePane/PalettePanel/Tools"]
+layout_mode = 2
+unique_name_in_owner = true
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
-
-[node name="Tools" type="HBoxContainer" parent="Author/Body/PalettePanel"]
-layout_mode = 2
-
-[node name="SelectTool" type="Button" parent="Author/Body/PalettePanel/Tools"]
-layout_mode = 2
-unique_name_in_owner = true
+tooltip_text = "Select a cell to inspect, replace, move or clear its occupant."
 text = "Select"
 toggle_mode = true
 
-[node name="PaintTool" type="Button" parent="Author/Body/PalettePanel/Tools"]
+[node name="PaintTool" type="Button" parent="AuthorPage/Author/Body/PalettePane/PalettePanel/Tools"]
 layout_mode = 2
 unique_name_in_owner = true
+size_flags_horizontal = 3
+tooltip_text = "Paint cells with the chosen monster brush."
 text = "Paint"
 toggle_mode = true
 
-[node name="EraseTool" type="Button" parent="Author/Body/PalettePanel/Tools"]
+[node name="EraseTool" type="Button" parent="AuthorPage/Author/Body/PalettePane/PalettePanel/Tools"]
 layout_mode = 2
 unique_name_in_owner = true
+size_flags_horizontal = 3
+tooltip_text = "Erase occupants by clicking or dragging."
 text = "Erase"
 toggle_mode = true
 
-[node name="PaletteHeading" type="Label" parent="Author/Body/PalettePanel"]
+[node name="PaletteTitle" type="HBoxContainer" parent="AuthorPage/Author/Body/PalettePane/PalettePanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PaletteHeading" type="Label" parent="AuthorPage/Author/Body/PalettePane/PalettePanel/PaletteTitle"]
 layout_mode = 2
 unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_type_variation = &"GrammarSection"
 text = "SCENARIO MONSTERS"
 
-[node name="MonsterSet" type="OptionButton" parent="Author/Body/PalettePanel"]
+[node name="MonsterSet" type="OptionButton" parent="AuthorPage/Author/Body/PalettePane/PalettePanel/PaletteTitle"]
 layout_mode = 2
 unique_name_in_owner = true
+tooltip_text = "Difficulty set used to preview monsters. It is not saved with the Battle."
 
-[node name="SetHelp" type="Label" parent="Author/Body/PalettePanel"]
+[node name="SearchRow" type="HBoxContainer" parent="AuthorPage/Author/Body/PalettePane/PalettePanel"]
 layout_mode = 2
-unique_name_in_owner = true
-text = "Preview set · not a Battle field"
-theme_override_font_sizes/font_size = 10
+theme_override_constants/separation = 6
 
-[node name="PaletteSearch" type="LineEdit" parent="Author/Body/PalettePanel"]
+[node name="PaletteSearch" type="LineEdit" parent="AuthorPage/Author/Body/PalettePane/PalettePanel/SearchRow"]
 clear_button_enabled = true
 layout_mode = 2
 unique_name_in_owner = true
+size_flags_horizontal = 3
 placeholder_text = "Find scenario monsters…"
 
-[node name="ShowUnavailable" type="CheckBox" parent="Author/Body/PalettePanel"]
+[node name="ShowUnavailable" type="CheckBox" parent="AuthorPage/Author/Body/PalettePane/PalettePanel/SearchRow"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "Show unavailable"
+tooltip_text = "Also list monsters that cannot be placed, with the reason."
+text = "Show unplaceable"
 
-[node name="PaletteStatus" type="Label" parent="Author/Body/PalettePanel"]
+[node name="PaletteStatus" type="Label" parent="AuthorPage/Author/Body/PalettePane/PalettePanel"]
 layout_mode = 2
 unique_name_in_owner = true
+theme_type_variation = &"GrammarMuted"
 text = "No scenario monsters"
-theme_override_font_sizes/font_size = 10
 
-[node name="PaletteEmpty" type="Label" parent="Author/Body/PalettePanel"]
+[node name="PaletteEmpty" type="Label" parent="AuthorPage/Author/Body/PalettePane/PalettePanel"]
 layout_mode = 2
 unique_name_in_owner = true
+theme_type_variation = &"GrammarMuted"
 autowrap_mode = 2
 visible = false
 
-[node name="MonsterPalette" parent="Author/Body/PalettePanel" instance=ExtResource("7")]
+[node name="MonsterPalette" parent="AuthorPage/Author/Body/PalettePane/PalettePanel" instance=ExtResource("7")]
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_vertical = 3
 
-[node name="PalettePages" type="HBoxContainer" parent="Author/Body/PalettePanel"]
+[node name="PaletteActions" type="HBoxContainer" parent="AuthorPage/Author/Body/PalettePane/PalettePanel/MonsterPalette" index="2"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ForceFriends" type="CheckBox" parent="AuthorPage/Author/Body/PalettePane/PalettePanel/MonsterPalette/PaletteActions"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+tooltip_text = "Painted monsters fight on the party's side."
+text = "Friendly brush"
+
+[node name="OpenPaletteMonster" type="Button" parent="AuthorPage/Author/Body/PalettePane/PalettePanel/MonsterPalette/PaletteActions"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+tooltip_text = "Open the brush monster in the Monster Editor."
+text = "Open monster"
+
+[node name="PalettePages" type="HBoxContainer" parent="AuthorPage/Author/Body/PalettePane/PalettePanel"]
+visible = false
 layout_mode = 2
 
-[node name="PalettePrevious" type="Button" parent="Author/Body/PalettePanel/PalettePages"]
+[node name="PalettePrevious" type="Button" parent="AuthorPage/Author/Body/PalettePane/PalettePanel/PalettePages"]
 visible = false
 layout_mode = 2
 unique_name_in_owner = true
 text = "‹"
 
-[node name="PalettePage" type="Label" parent="Author/Body/PalettePanel/PalettePages"]
+[node name="PalettePage" type="Label" parent="AuthorPage/Author/Body/PalettePane/PalettePanel/PalettePages"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "Page 1"
 size_flags_horizontal = 3
 horizontal_alignment = 1
 
-[node name="PaletteNext" type="Button" parent="Author/Body/PalettePanel/PalettePages"]
+[node name="PaletteNext" type="Button" parent="AuthorPage/Author/Body/PalettePane/PalettePanel/PalettePages"]
 visible = false
 layout_mode = 2
 unique_name_in_owner = true
 text = "›"
 
-[node name="OpenPaletteMonster" type="Button" parent="Author/Body/PalettePanel"]
+[node name="GridPane" type="PanelContainer" parent="AuthorPage/Author/Body"]
 layout_mode = 2
-unique_name_in_owner = true
-text = "Open Monster"
+size_flags_horizontal = 3
+theme_type_variation = &"GrammarPane"
 
-[node name="ForceFriends" type="CheckBox" parent="Author/Body/PalettePanel"]
-layout_mode = 2
-unique_name_in_owner = true
-text = "Force Friends brush"
-alignment = 1
-
-[node name="EmptyCellHelp" type="Label" parent="Author/Body/PalettePanel"]
-layout_mode = 2
-unique_name_in_owner = true
-text = "Monster 0 is the empty-cell value."
-theme_override_font_sizes/font_size = 10
-
-[node name="Workspace" type="HBoxContainer" parent="Author/Body"]
+[node name="GridPanel" type="VBoxContainer" parent="AuthorPage/Author/Body/GridPane"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 
-[node name="GridPanel" type="VBoxContainer" parent="Author/Body/Workspace"]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-
-[node name="GridHeader" type="HBoxContainer" parent="Author/Body/Workspace/GridPanel"]
+[node name="GridHeader" type="HBoxContainer" parent="AuthorPage/Author/Body/GridPane/GridPanel"]
 layout_mode = 2
 
-[node name="GridHeading" type="Label" parent="Author/Body/Workspace/GridPanel/GridHeader"]
+[node name="GridHeading" type="Label" parent="AuthorPage/Author/Body/GridPane/GridPanel/GridHeader"]
 layout_mode = 2
 unique_name_in_owner = true
+theme_type_variation = &"GrammarSection"
 text = "BATTLE GRID"
 size_flags_horizontal = 3
 
-[node name="OccupantCount" type="Label" parent="Author/Body/Workspace/GridPanel/GridHeader"]
+[node name="OccupantCount" type="Label" parent="AuthorPage/Author/Body/GridPane/GridPanel/GridHeader"]
 layout_mode = 2
 unique_name_in_owner = true
+theme_type_variation = &"GrammarMuted"
 text = "0 / 100 occupants"
 
-[node name="BattleCanvas" type="Control" parent="Author/Body/Workspace/GridPanel"]
+[node name="BattleCanvas" type="Control" parent="AuthorPage/Author/Body/GridPane/GridPanel"]
 tooltip_text = "Arrows select; Enter acts; Delete erases; Escape cancels dragging."
 layout_mode = 2
 unique_name_in_owner = true
@@ -369,40 +405,61 @@ size_flags_vertical = 3
 mouse_filter = 0
 script = ExtResource("2")
 
-[node name="GridHelp" type="Label" parent="Author/Body/Workspace/GridPanel"]
-visible = false
+[node name="GridHelp" type="Label" parent="AuthorPage/Author/Body/GridPane/GridPanel"]
 layout_mode = 2
 unique_name_in_owner = true
-text = ""
-theme_override_font_sizes/font_size = 10
+theme_type_variation = &"GrammarHint"
+text = "Click a cell to select · drag to paint with the brush · Delete clears · arrows move the selection"
+text_overrun_behavior = 3
 
-[node name="Placement" type="VBoxContainer" parent="Author/Body/Workspace"]
+[node name="PlacementPane" type="PanelContainer" parent="AuthorPage/Author/Body"]
+layout_mode = 2
+size_flags_vertical = 0
+custom_minimum_size = Vector2(280, 0)
+metadata/max_width = 560.0
+theme_type_variation = &"GrammarPane"
+
+[node name="Placement" type="VBoxContainer" parent="AuthorPage/Author/Body/PlacementPane"]
 tooltip_text = "Large monsters use their lower-right anchor. Erase targets the top visible occupant."
 layout_mode = 2
-custom_minimum_size = Vector2(250, 0)
+custom_minimum_size = Vector2(260, 0)
 theme_override_constants/separation = 8
 
-[node name="PlacementIdentity" type="Label" parent="Author/Body/Workspace/Placement"]
+[node name="PlacementHeading" type="Label" parent="AuthorPage/Author/Body/PlacementPane/Placement"]
+layout_mode = 2
+theme_type_variation = &"GrammarSection"
+text = "SELECTED CELL"
+
+[node name="PlacementIdentity" type="Label" parent="AuthorPage/Author/Body/PlacementPane/Placement"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "No occupant selected"
+theme_override_font_sizes/font_size = 16
+text = "No cell selected"
 
-[node name="PlacementValue" type="Label" parent="Author/Body/Workspace/Placement"]
+[node name="PlacementValue" type="Label" parent="AuthorPage/Author/Body/PlacementPane/Placement"]
 layout_mode = 2
 unique_name_in_owner = true
 text = ""
 autowrap_mode = 2
 
-[node name="PlacementState" type="Label" parent="Author/Body/Workspace/Placement"]
+[node name="PlacementState" type="Label" parent="AuthorPage/Author/Body/PlacementPane/Placement"]
 layout_mode = 2
 unique_name_in_owner = true
+theme_type_variation = &"GrammarMuted"
 text = ""
 autowrap_mode = 2
 
-[node name="Pictures" type="HBoxContainer" parent="Author/Body/Workspace/Placement"]
+[node name="PictureFrame" type="PanelContainer" parent="AuthorPage/Author/Body/PlacementPane/Placement"]
+layout_mode = 2
+unique_name_in_owner = true
+
+[node name="PictureColumns" type="VBoxContainer" parent="AuthorPage/Author/Body/PlacementPane/Placement/PictureFrame"]
 layout_mode = 2
 
-[node name="Facing" type="TextureRect" parent="Author/Body/Workspace/Placement/Pictures"]
+[node name="Pictures" type="HBoxContainer" parent="AuthorPage/Author/Body/PlacementPane/Placement/PictureFrame/PictureColumns"]
+layout_mode = 2
+
+[node name="Facing" type="TextureRect" parent="AuthorPage/Author/Body/PlacementPane/Placement/PictureFrame/PictureColumns/Pictures"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(96, 96)
@@ -411,7 +468,7 @@ expand_mode = 1
 stretch_mode = 5
 texture_filter = 1
 
-[node name="Reverse" type="TextureRect" parent="Author/Body/Workspace/Placement/Pictures"]
+[node name="Reverse" type="TextureRect" parent="AuthorPage/Author/Body/PlacementPane/Placement/PictureFrame/PictureColumns/Pictures"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(96, 96)
@@ -420,62 +477,77 @@ expand_mode = 1
 stretch_mode = 5
 texture_filter = 1
 
-[node name="PictureLabels" type="HBoxContainer" parent="Author/Body/Workspace/Placement"]
+[node name="PictureLabels" type="HBoxContainer" parent="AuthorPage/Author/Body/PlacementPane/Placement/PictureFrame/PictureColumns"]
 layout_mode = 2
 
-[node name="FacingLabel" type="Label" parent="Author/Body/Workspace/Placement/PictureLabels"]
+[node name="FacingLabel" type="Label" parent="AuthorPage/Author/Body/PlacementPane/Placement/PictureFrame/PictureColumns/PictureLabels"]
 layout_mode = 2
 size_flags_horizontal = 3
 horizontal_alignment = 1
+theme_type_variation = &"GrammarHint"
 text = "Facing"
-theme_override_font_sizes/font_size = 11
 
-[node name="ReverseLabel" type="Label" parent="Author/Body/Workspace/Placement/PictureLabels"]
+[node name="ReverseLabel" type="Label" parent="AuthorPage/Author/Body/PlacementPane/Placement/PictureFrame/PictureColumns/PictureLabels"]
 layout_mode = 2
 size_flags_horizontal = 3
 horizontal_alignment = 1
+theme_type_variation = &"GrammarHint"
 text = "Reverse"
-theme_override_font_sizes/font_size = 11
 
-[node name="AppearanceReason" type="Label" parent="Author/Body/Workspace/Placement"]
+[node name="AppearanceReason" type="Label" parent="AuthorPage/Author/Body/PlacementPane/Placement"]
 layout_mode = 2
 unique_name_in_owner = true
 visible = false
 autowrap_mode = 2
 
-[node name="MonsterFacts" type="Label" parent="Author/Body/Workspace/Placement"]
+[node name="MonsterFacts" type="Label" parent="AuthorPage/Author/Body/PlacementPane/Placement"]
 layout_mode = 2
 unique_name_in_owner = true
+theme_type_variation = &"GrammarMuted"
 text = ""
 autowrap_mode = 2
 
-[node name="ReplaceOccupant" type="Button" parent="Author/Body/Workspace/Placement"]
+[node name="CellActions" type="GridContainer" parent="AuthorPage/Author/Body/PlacementPane/Placement"]
 layout_mode = 2
 unique_name_in_owner = true
+columns = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="ReplaceOccupant" type="Button" parent="AuthorPage/Author/Body/PlacementPane/Placement/CellActions"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+tooltip_text = "Replace this occupant with the brush monster."
 text = "Replace…"
 
-[node name="MoveOccupant" type="Button" parent="Author/Body/Workspace/Placement"]
+[node name="MoveOccupant" type="Button" parent="AuthorPage/Author/Body/PlacementPane/Placement/CellActions"]
 layout_mode = 2
 unique_name_in_owner = true
+size_flags_horizontal = 3
+tooltip_text = "Pick an empty cell to move this occupant to."
 text = "Move…"
 
-[node name="SelectedFriends" type="CheckBox" parent="Author/Body/Workspace/Placement"]
+[node name="SelectedFriends" type="CheckBox" parent="AuthorPage/Author/Body/PlacementPane/Placement/CellActions"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "Force Friends"
-alignment = 1
+size_flags_horizontal = 3
+tooltip_text = "This occupant fights on the party's side."
+text = "Friendly"
 
-[node name="ClearCell" type="Button" parent="Author/Body/Workspace/Placement"]
+[node name="ClearCell" type="Button" parent="AuthorPage/Author/Body/PlacementPane/Placement/CellActions"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "Clear Cell"
+size_flags_horizontal = 3
+text = "Clear cell"
 
-[node name="OpenSelectedMonster" type="Button" parent="Author/Body/Workspace/Placement"]
+[node name="OpenSelectedMonster" type="Button" parent="AuthorPage/Author/Body/PlacementPane/Placement"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "Open Monster"
+tooltip_text = "Open this occupant in the Monster Editor."
+text = "Open monster"
 
-[node name="PlacementExplanation" type="Label" parent="Author/Body/Workspace/Placement"]
+[node name="PlacementExplanation" type="Label" parent="AuthorPage/Author/Body/PlacementPane/Placement"]
 visible = false
 layout_mode = 2
 unique_name_in_owner = true
@@ -483,30 +555,64 @@ text = ""
 autowrap_mode = 2
 theme_override_font_sizes/font_size = 11
 
-[node name="Footer" type="HBoxContainer" parent="Author"]
+[node name="Footer" type="PanelContainer" parent="AuthorPage/Author"]
 layout_mode = 2
+theme_type_variation = &"GrammarFooter"
 
-[node name="DraftStatus" type="Label" parent="Author/Footer"]
+[node name="FooterRow" type="HBoxContainer" parent="AuthorPage/Author/Footer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DraftStatus" type="Label" parent="AuthorPage/Author/Footer/FooterRow"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "No Battle selected"
 size_flags_horizontal = 3
 autowrap_mode = 2
 
-[node name="Recovery" type="Button" parent="Author/Footer"]
+[node name="Recovery" type="Button" parent="AuthorPage/Author/Footer/FooterRow"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "Check status"
 
-[node name="Discard" type="Button" parent="Author/Footer"]
+[node name="Discard" type="Button" parent="AuthorPage/Author/Footer/FooterRow"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "Discard"
+text = "Revert"
 
-[node name="Apply" type="Button" parent="Author/Footer"]
+[node name="Apply" type="Button" parent="AuthorPage/Author/Footer/FooterRow"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "Apply"
+theme_type_variation = &"GrammarPrimary"
+tooltip_text = "Apply this Battle (Ctrl+Enter)."
+text = "Apply battle"
+
+[node name="BattleEmptyState" type="VBoxContainer" parent="AuthorPage"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 0
+theme = ExtResource("8")
+theme_override_constants/separation = 8
+
+[node name="EmptyTitle" type="Label" parent="AuthorPage/BattleEmptyState"]
+layout_mode = 2
+theme_type_variation = &"GrammarTitle"
+text = "No battles yet"
+
+[node name="EmptyHint" type="Label" parent="AuthorPage/BattleEmptyState"]
+layout_mode = 2
+theme_type_variation = &"GrammarHint"
+text = "A battle places scenario monsters on a 13×13 field."
+
+[node name="EmptyActions" type="HBoxContainer" parent="AuthorPage/BattleEmptyState"]
+layout_mode = 2
+
+[node name="CreateFirstBattle" type="Button" parent="AuthorPage/BattleEmptyState/EmptyActions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"GrammarPrimary"
+text = "+ New battle"
 
 [node name="ReferencePicker" parent="." instance=ExtResource("4")]
 unique_name_in_owner = true

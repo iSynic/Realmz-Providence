@@ -15,7 +15,7 @@
 [ext_resource type="PackedScene" path="res://src/media_preview_window.tscn" id="11"]
 [ext_resource type="PackedScene" path="res://src/music_audition.tscn" id="12"]
 
-[node name="PersonalAssets" type="HBoxContainer"]
+[node name="PersonalAssets" type="HSplitContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -110,9 +110,10 @@ visible = false
 [node name="InspectorInset" type="MarginContainer" parent="."]
 layout_mode = 2
 script = ExtResource("9")
+metadata/max_width = 560.0
 
 [node name="Selection" type="VBoxContainer" parent="InspectorInset"]
-custom_minimum_size = Vector2(240, 0)
+custom_minimum_size = Vector2(280, 0)
 layout_mode = 2
 theme_override_constants/separation = 12
 
@@ -196,9 +197,6 @@ unique_name_in_owner = true
 [node name="SoundPreview" type="AudioStreamPlayer" parent="."]
 unique_name_in_owner = true
 
-[node name="OpenPreview" type="Button" parent="InspectorInset/Selection"]
-unique_name_in_owner = true
-text = "Open Preview"
 [node name="PreviewScaleLabel" type="Label" parent="InspectorInset/Selection"]
 layout_mode = 2
 text = "Preview size"
@@ -229,20 +227,35 @@ toggle_mode = true
 button_pressed = true
 disabled = true
 
-[node name="Copy" type="Button" parent="InspectorInset/Selection"]
+[node name="Rights" type="Label" parent="InspectorInset/Selection"]
+layout_mode = 2
+text = "Your reusable original. Scenario copies stay unchanged when you edit this entry."
+autowrap_mode = 3
+
+[node name="SelectionActions" type="VBoxContainer" parent="InspectorInset/Selection"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="OpenPreview" type="Button" parent="InspectorInset/Selection/SelectionActions"]
+unique_name_in_owner = true
+text = "Open Preview"
+
+[node name="Copy" type="Button" parent="InspectorInset/Selection/SelectionActions"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Copy to Scenario…"
 disabled = true
 
-[node name="UseStock" type="Button" parent="InspectorInset/Selection"]
+[node name="UseStock" type="Button" parent="InspectorInset/Selection/SelectionActions"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Use in Item…"
 disabled = true
 visible = false
 
-[node name="EditResource" type="Button" parent="InspectorInset/Selection"]
+[node name="EditResource" type="Button" parent="InspectorInset/Selection/SelectionActions"]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false
@@ -250,7 +263,7 @@ custom_minimum_size = Vector2(0, 34)
 text = "Edit Resource…"
 disabled = true
 
-[node name="ReplaceScenario" type="Button" parent="InspectorInset/Selection"]
+[node name="ReplaceScenario" type="Button" parent="InspectorInset/Selection/SelectionActions"]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false
@@ -259,12 +272,7 @@ text = "Replace…"
 disabled = true
 tooltip_text = "Replacing artwork pixels is not implemented yet."
 
-[node name="Rights" type="Label" parent="InspectorInset/Selection"]
-layout_mode = 2
-text = "Your reusable original. Scenario copies stay unchanged when you edit this entry."
-autowrap_mode = 3
-
-[node name="AddToLibrary" type="Button" parent="InspectorInset/Selection"]
+[node name="AddToLibrary" type="Button" parent="InspectorInset/Selection/SelectionActions"]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false
@@ -273,19 +281,19 @@ text = "Add to My Library…"
 disabled = true
 tooltip_text = "Saving scenario artwork to My Library is not connected yet."
 
-[node name="TextLimitation" type="Label" parent="InspectorInset/Selection"]
+[node name="TextLimitation" type="Label" parent="InspectorInset/Selection/SelectionActions"]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false
 autowrap_mode = 3
 
-[node name="ScenarioUses" type="Label" parent="InspectorInset/Selection"]
+[node name="ScenarioUses" type="Label" parent="InspectorInset/Selection/SelectionActions"]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false
 text = "USED BY"
 
-[node name="FindScenarioUses" type="Button" parent="InspectorInset/Selection"]
+[node name="FindScenarioUses" type="Button" parent="InspectorInset/Selection/SelectionActions"]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false
@@ -294,7 +302,7 @@ text = "View Uses"
 disabled = true
 tooltip_text = "Item-use navigation is not connected in this Inspector yet."
 
-[node name="RemoveScenario" type="Button" parent="InspectorInset/Selection"]
+[node name="RemoveScenario" type="Button" parent="InspectorInset/Selection/SelectionActions"]
 unique_name_in_owner = true
 layout_mode = 2
 visible = false
@@ -303,19 +311,19 @@ text = "Remove…"
 disabled = true
 tooltip_text = "Safe removal with reference checks is not connected in this workspace yet."
 
-[node name="Rename" type="Button" parent="InspectorInset/Selection"]
+[node name="Rename" type="Button" parent="InspectorInset/Selection/SelectionActions"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Rename…"
 disabled = true
 
-[node name="Move" type="Button" parent="InspectorInset/Selection"]
+[node name="Move" type="Button" parent="InspectorInset/Selection/SelectionActions"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Change Collection…"
 disabled = true
 
-[node name="Remove" type="Button" parent="InspectorInset/Selection"]
+[node name="Remove" type="Button" parent="InspectorInset/Selection/SelectionActions"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Remove from My Library…"
@@ -402,3 +410,5 @@ grow_vertical = 2
 
 [node name="MediaPreview" parent="." instance=ExtResource("11")]
 unique_name_in_owner = true
+
+[connection signal="grid_changed" from="BrowseInset/Browse/GalleryGutter/Gallery" to="BrowseInset/Browse/Paging" method="fit_grid"]

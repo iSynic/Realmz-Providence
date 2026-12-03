@@ -22,6 +22,7 @@ mod projects;
 mod read_only_probe;
 mod rebuilt_inspection;
 mod rules_inspection;
+mod safe_script_inspection;
 mod scenario_inspection;
 mod sound_inspection;
 #[cfg(test)]

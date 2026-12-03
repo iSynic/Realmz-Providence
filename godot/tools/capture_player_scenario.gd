@@ -15,9 +15,9 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(_out)
 	_editor = load("res://src/editor_shell.tscn").instantiate(); root.add_child(_editor)
 	for _frame in 4: await process_frame
-	while _editor._operations.busy: await _editor._operations.completed
+	await _editor._operations.wait_until_idle()
 	await _editor._project_session.open_project(OS.get_environment("PROVIDENCE_CAPTURE_PROJECT"))
-	while _editor._operations.busy: await _editor._operations.completed
+	await _editor._operations.wait_until_idle()
 	var routes := ["player-maps.map-records","scenario.startup","scenario.restrictions","scenario.contact","scenario.registration"]
 	if not OS.get_environment("PROVIDENCE_CAPTURE_ROUTE").is_empty(): routes = [OS.get_environment("PROVIDENCE_CAPTURE_ROUTE")]
 	for route in routes:
@@ -25,7 +25,7 @@ func _run() -> void:
 		await _editor._navigation.select_route(route)
 		await _settle()
 		assert(_editor._navigation._tabs.current_tab == ProvidenceRouteCatalog.tab_for_route(route), "Capture route did not activate: " + route)
-		while _editor._operations.busy: await _editor._operations.completed
+		await _editor._operations.wait_until_idle()
 		var view: Control = _editor._workbenches.player_maps if route.begins_with("player-") else _editor._workbenches.scenario_sections[ProvidenceRouteCatalog.tab_for_route(route)-26]
 		await _capture(route, "populated", view)
 		if route == "player-maps.map-records": await _player_map_states(view)
@@ -41,7 +41,7 @@ func _run() -> void:
 				await _capture(route,"recorded-evidence",view)
 		elif route == "scenario.startup":
 			view.find_child("ChooseStartupLand",true,false).pressed.emit()
-			while _editor._operations.busy: await _editor._operations.completed
+			await _editor._operations.wait_until_idle()
 			for _frame in 4: await process_frame
 			await _capture(route,"target-picker",view)
 			view._picker.cancel()
@@ -80,7 +80,7 @@ func _player_map_states(view: Control) -> void:
 	await view.controller.validate_and_preview()
 	await _capture("player-maps.map-records","terrain-draft",view)
 	view.get_node("%ChooseMarker").pressed.emit()
-	while _editor._operations.busy: await _editor._operations.completed
+	await _editor._operations.wait_until_idle()
 	await _capture("player-maps.map-records","marker-picker",view)
 	view.get_node("ResourcePicker").cancel()
 	view.get_node("%PlayerMapShow").value = -201
@@ -121,7 +121,7 @@ func _restriction_states(view: Control) -> void:
 
 func _settle() -> void:
 	await create_timer(0.4).timeout
-	while _editor._operations.busy: await _editor._operations.completed
+	await _editor._operations.wait_until_idle()
 	await process_frame
 
 

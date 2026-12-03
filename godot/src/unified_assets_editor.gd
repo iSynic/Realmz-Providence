@@ -5,6 +5,8 @@ signal scenario_changed(projection: Dictionary)
 signal item_selection_cancelled
 signal save_requested
 signal save_as_requested
+## The breadcrumb changes when the scope or the Browse kind does.
+signal location_changed(breadcrumb: String)
 var _bridge
 var scenario_importer: Callable
 var _scope := "personal"
@@ -15,7 +17,7 @@ var _stale := true
 var _pending_scope := false
 var _staging := false
 var _generation := 0
-@onready var _header_parts: Array[Node] = [$Header, $Body/Content/Scopes, %WorkspaceStatus]
+@onready var _header_parts: Array[Node] = [$Header, %WorkspaceStatus]
 var _media_commands := preload("res://src/media_command_controller.gd").new()
 
 
@@ -37,10 +39,10 @@ func _bind_workbench() -> void:
 	_bind_export_controls()
 	%ReconcileMedia.pressed.connect(_reconcile_media)
 	%AllCollections.pressed.connect(func(): await show_scope("personal"))
-	%AllMedia.pressed.connect(%Gallery.show_kind.bind("all"))
-	%MonsterArtwork.pressed.connect(func(): await %Gallery.show_kind("combat-icon"))
-	for entry in [[%Pictures, "picture"], [%Icons, "icon"], [%Sounds, "sound"], [%SpecialLand, "special-land-tile"], [%TextResources, "all-text"], [%Music, "music"]]:
-		entry[0].pressed.connect(%Gallery.show_kind.bind(entry[1]))
+	for entry in _browse_rows():
+		entry[0].pressed.connect(show_kind.bind(entry[1]))
+	%NewTextEmpty.pressed.connect(func(): %NewText.pressed.emit())
+	%Gallery.catalog_ready.connect(func(counts: Dictionary): preload("res://src/asset_kind_counts.gd").present(_browse_rows(), counts, _scope, selected_asset_kind()); _present_kind())
 	%LibraryUndo.pressed.connect(_library_history.bind("undo"))
 	%LibraryRedo.pressed.connect(_library_history.bind("redo"))
 	%SaveAssetProject.pressed.connect(func(): save_requested.emit())
@@ -53,9 +55,6 @@ func _bind_workbench() -> void:
 		scenario_changed.emit(projection)
 		await %Gallery.select_created_text(identity))
 	%NewCollection.pressed.connect(func(): await %MediaDialog.open_review("new-collection", _bridge, _media_commands, {"scope": "personal", "origin": %NewCollection}))
-	%Scenario.pressed.connect(func(): await show_scope("scenario"))
-	%Stock.pressed.connect(func(): await show_scope("stock"))
-	%Library.pressed.connect(func(): await show_scope("personal"))
 	%Personal.pressed.connect(func(): await show_scope("personal"); _select_collection(%Personal); await %Gallery.show_collection("personal"))
 	%Bag.pressed.connect(func(): _supplied("bag-item", "Bag of Holding"))
 	%Vault.pressed.connect(func(): _supplied("vault-icon", "Vault of Arcana"))
@@ -137,6 +136,46 @@ func attach_session(bridge) -> void:
 
 func mark_stale() -> void:
 	_stale = true
+
+
+## Opens the selected asset's review (replace, transfer or remove) as if its
+## gallery action had been chosen; media pages use it for Replace.
+func review_selected(action: String) -> void:
+	var context: Dictionary = %Gallery.selection_context()
+	if not context.is_empty(): await _open_media_review(action, context)
+
+
+func show_kind(kind: String) -> void:
+	await %Gallery.show_kind(kind)
+	_present_kind()
+
+
+# The Browse list is the only kind filter the author sees; the gallery's own
+# selector stays as its internal state.
+func _browse_rows() -> Array:
+	return [[%AllMedia, "all"], [%Pictures, "picture"], [%Icons, "icon"], [%MonsterArtwork, "combat-icon"], [%Portraits, "portrait"], [%MapTilesets, "tileset"], [%Sounds, "sound"],
+		[%SpecialLand, "special-land-tile"], [%TextResources, "all-text"], [%TextOnly, "text-resource"], [%TextStyles, "text-style-resource"], [%Music, "music"]]
+
+
+func _present_kind() -> void:
+	var kind := selected_asset_kind()
+	for entry in _browse_rows(): entry[0].set_pressed_no_signal(entry[1] == kind)
+	var text_kind := route_scope() == "text"
+	%TextEmpty.visible = text_kind and %Gallery.visible and %Gallery.get_node("%Gallery").item_count == 0 and %Gallery.get_node("%Search").text.is_empty()
+	for inset in ["BrowseInset", "InspectorInset"]: %Gallery.get_node(inset).visible = not %TextEmpty.visible
+	%NewTextEmpty.disabled = %NewText.disabled
+	if %Gallery.get_node("%ItemTarget").item.is_empty() and _scope == "scenario":
+		%Title.text = "Text Resources" if text_kind else "Scenario Assets"
+	location_changed.emit(breadcrumb())
+
+
+## Scenario text is its own route even though it shares this browser.
+func route_scope() -> String:
+	return "text" if _scope == "scenario" and selected_asset_kind() in ["all-text", "text-resource", "text-style-resource"] else _scope
+
+
+func breadcrumb() -> String:
+	return "  ASSETS  /  " + {"stock": "REFERENCE LIBRARIES", "personal": "MY LIBRARY", "text": "TEXT RESOURCES"}.get(route_scope(), "SCENARIO ASSETS")
 
 
 func current_scope() -> String:
@@ -257,9 +296,9 @@ func show_scope(scope: String) -> void:
 	_scope = scope
 	%ExportAssets.show()
 	_select_collection(%AllCollections if scope == "personal" else null)
-	%Scenario.set_pressed_no_signal(scope == "scenario")
-	%Stock.set_pressed_no_signal(scope == "stock")
-	%Library.set_pressed_no_signal(scope == "personal")
+	# The route tab chooses Scenario or Stock; the sidebar chooses My Library.
+	if %Gallery.get_node("%ItemTarget").item.is_empty():
+		%Title.text = {"scenario": "Scenario Assets", "stock": "Reference Libraries"}.get(scope, "My Library")
 	_configure_collections(scope)
 	%Import.visible = scope != "stock"
 	%NewText.visible = scope == "scenario"
@@ -361,9 +400,7 @@ func _supplied(kind: String, label: String) -> void:
 	%Import.disabled = _bridge == null
 	%Import.tooltip_text = ""
 	_configure_collections("personal")
-	%Scenario.set_pressed_no_signal(false)
-	%Stock.set_pressed_no_signal(false)
-	%Library.set_pressed_no_signal(true)
+	if %Gallery.get_node("%ItemTarget").item.is_empty(): %Title.text = label
 	%WorkspaceStatus.hide()
 	%PersonalCollections.hide()
 	%MoreCollections.hide()
@@ -387,11 +424,11 @@ func _configure_item_selection() -> void:
 	%Supplied.get_node("%CopyToScenario").hide()
 	%Gallery.get_node("%ItemTarget").show_zoom(_scope == "personal")
 	%Supplied.get_node("%ItemTarget").show_zoom(true)
-	for name in ["PreviewHost", "PreviewScaleLabel", "PreviewScale", "UseStock"]:
+	for name in ["PreviewHost", "PreviewScaleLabel", "PreviewScale"]:
 		%Gallery.get_node("InspectorInset/Selection/" + name).hide()
 	for name in ["Matte", "PreviewLabel", "Zoom", "UseInItem"]:
 		%Supplied.get_node("InspectorInset/Selection/" + name).hide()
-	for name in ["Rename", "Remove", "Move", "Copy", "ReplaceScenario", "AddToLibrary", "RemoveScenario", "ScenarioUses", "FindScenarioUses"]:
+	for name in ["UseStock", "Rename", "Remove", "Move", "Copy", "ReplaceScenario", "AddToLibrary", "RemoveScenario", "ScenarioUses", "FindScenarioUses"]:
 		%Gallery.get_node("%" + name).hide()
 
 

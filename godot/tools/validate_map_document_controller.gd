@@ -66,14 +66,16 @@ func _run() -> void:
 	assert(_bridge.calls == ["map.catalog", "map.open", "map.render-atlas"] and _frames > 4)
 	assert(_controller.identity == "land:0" and _land.get_node("%LandMapCanvas")._tiles.size() == 8100)
 	await _check_refresh()
+	await _check_recall_waits_for_layout()
 	await _check_failures()
 	await _check_removed_map_fallback()
 	await _check_teardown()
 	await _check_paged_catalog()
+	_check_chooser_note()
 	_bridge.stop()
 	for view in [_land, dungeon, inspector, sidebar]: view.free()
 	_operations.free()
-	print("PROVIDENCE_MAP_DOCUMENT_CONTROLLER_OK worker-load bounded-catalog all-pages atomic-later-failure revision-bound semantic-history removed-map-fallback view-retained fallback-colors known-rejection unknown teardown")
+	print("PROVIDENCE_MAP_DOCUMENT_CONTROLLER_OK worker-load bounded-catalog all-pages atomic-later-failure revision-bound semantic-history removed-map-fallback chooser-note view-retained fallback-colors known-rejection unknown teardown")
 	quit()
 
 
@@ -81,6 +83,57 @@ func _scene(name: String) -> Control:
 	var view: Control = load("res://src/" + name + ".tscn").instantiate()
 	root.add_child(view)
 	return view
+
+
+# Land Layout keeps its hint until both a map and a cell are chosen; a chooser reserves no
+# list height under New Land.
+func _check_chooser_note() -> void:
+	var sidebar := _scene("map_context_sidebar")
+	var note: Label = sidebar.get_node("%ContextNote")
+	var split: VSplitContainer = sidebar.get_node("MapSplit")
+	sidebar.present_world_context(false)
+	sidebar.present_chooser("layout", "land:0")
+	assert(note.visible and sidebar.get_node("MapSplit/MapBrowser").custom_minimum_size.y == 0)
+	sidebar.present_chooser("layout", "land:0", true)
+	assert(not note.visible, "A chosen map and cell hide the Layout hint.")
+	assert(split.dragger_visibility == SplitContainer.DRAGGER_HIDDEN, "An empty lower pane offers no split grip.")
+	sidebar.present_chooser("layout", "land:0", false)
+	assert(note.visible and split.dragger_visibility == SplitContainer.DRAGGER_VISIBLE, "Clearing the cell restores the Layout hint.")
+	sidebar.present_chooser("special", "land:0")
+	assert(not note.visible)
+	sidebar.present_chooser("", "land:0")
+	assert(sidebar.get_node("MapSplit/MapBrowser").custom_minimum_size.y == 156)
+	sidebar.free()
+
+
+# A remembered view waits through resizes that still leave the canvas empty.
+func _check_recall_waits_for_layout() -> void:
+	var holder := Control.new()
+	root.add_child(holder)
+	var canvas := ProvidenceMapCanvas.new()
+	holder.add_child(canvas)
+	canvas.size = Vector2.ZERO
+	_controller._views[_controller.identity] = {"zoom": 2.0, "pan": [0.0, 0.0]}
+	_controller._recall_when_laid_out(canvas, _controller.identity, true)
+	canvas.size = Vector2(0, 40)
+	await process_frame
+	assert(is_equal_approx(float(canvas.read_navigation_state().zoom), 1.0), "An empty canvas must not take the remembered view")
+	canvas.size = Vector2(400, 400)
+	await process_frame
+	assert(is_equal_approx(float(canvas.read_navigation_state().zoom), 2.0), "The remembered view must apply once the canvas is laid out")
+	# Opening map B before map A's canvas is laid out cancels A's recall.
+	var first: String = _controller.identity
+	var later := ProvidenceMapCanvas.new()
+	holder.add_child(later)
+	later.size = Vector2.ZERO
+	_controller._recall_when_laid_out(later, first, true)
+	_controller.identity = "land:99"
+	later.size = Vector2(400, 400)
+	await process_frame
+	_controller.identity = first
+	assert(is_equal_approx(float(later.read_navigation_state().zoom), 1.0), "Opening another map must cancel the pending recall")
+	_controller._views.erase(_controller.identity)
+	holder.free()
 
 
 func _check_refresh() -> void:

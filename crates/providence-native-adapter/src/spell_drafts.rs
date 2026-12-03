@@ -10,6 +10,7 @@ use providence_core::{
         EditorCommand, EditorSession, SpellCopySource, SpellRecordDraft,
         spell_authoring::new_scenario_spell,
     },
+    validation::{DraftFieldIssue, FieldSegment},
 };
 use providence_storage::ProjectStore;
 use serde_json::{Value, json};
@@ -118,7 +119,7 @@ fn apply(
         required_value(params, "draft")?.clone(),
     ))
     .map_err(|e| format!("Invalid spell draft: {e}"))?;
-    let issues = draft_issues(session, store, &draft)?;
+    let (issues, field_issues) = draft_issues(session, store, &draft)?;
     if let Some(source) = &draft.copy_source {
         crate::spell_catalog::copy_definition(session, stock, source)?;
     }
@@ -143,7 +144,7 @@ fn apply(
     if method == "spell.draft.prepare" {
         return Ok(
             json!({"revision":session.revision(),"valid":issues.is_empty(),"issues":issues,
-            "recordIndex":draft.record_index,"nameBytes":draft.definition.name.chars().count(),"nameLimit":255}),
+            "fieldIssues":field_issues,"recordIndex":draft.record_index,"nameBytes":draft.definition.name.chars().count(),"nameLimit":255}),
         );
     }
     if !issues.is_empty() {
@@ -161,21 +162,32 @@ fn apply(
     Ok(json!({"change":change,"document":document}))
 }
 
+// Messages keep the complete set; field issues key the subset that one draft field owns.
 fn draft_issues(
     session: &EditorSession,
     store: &ProjectStore,
     draft: &SpellRecordDraft,
-) -> Result<Vec<String>, String> {
-    let mut issues = session.spell_draft_issues(draft);
+) -> Result<(Vec<String>, Vec<DraftFieldIssue>), String> {
+    let mut fields = session.spell_draft_field_issues(draft);
+    let mut issues: Vec<String> = fields.iter().map(|issue| issue.message.clone()).collect();
     if issues.is_empty()
         && let Err(error) = session.check_spell_draft(draft)
     {
         issues.push(error.to_string());
     }
     if providence_core::codecs::validate_scenario_spell_name(&draft.definition).is_ok() {
-        validate_names(session, store, draft, &mut issues)?;
+        let mut names = Vec::new();
+        validate_names(session, store, draft, &mut names)?;
+        let name = vec![FieldSegment::from("definition"), FieldSegment::from("name")];
+        fields.extend(
+            names
+                .iter()
+                .map(|m| DraftFieldIssue::new(name.clone(), m.clone())),
+        );
+        issues.extend(names);
     }
-    Ok(issues)
+    fields.retain(|issue| !issue.field.is_empty());
+    Ok((issues, fields))
 }
 
 pub(crate) fn binary_source(

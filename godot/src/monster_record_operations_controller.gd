@@ -36,7 +36,10 @@ func open_review(action: String) -> void:
 	_generation += 1
 	_review.clear()
 	_dialog.set_meta("owner", "record")
-	_dialog.begin(action, _context.destination, -1, _view.get_viewport().gui_get_focus_owner())
+	# A set the monster lacks has no record to copy unchanged; only generation can add it.
+	var options: Array = preload("res://src/monster_operation_review.gd").OPTIONS.get(action, [])
+	if not _context.get("setAvailable", true): options = options.filter(func(option): return option[0] != "copy-all-sets")
+	_dialog.begin_options(options, _context.destination, -1, "", _view.get_viewport().gui_get_focus_owner())
 
 
 func prepare(kind: String, target: Variant) -> void:

@@ -31,6 +31,7 @@ mod dungeon_feature_commands;
 mod economy_import;
 mod encounter_import;
 mod extra_code_commands;
+mod history_steps;
 mod icon_media;
 mod identity;
 mod image_files;
@@ -49,6 +50,7 @@ mod library_integrity;
 mod magic_brush;
 mod map_artwork;
 mod map_creation;
+mod map_display_hints;
 mod map_overlays;
 mod map_paint_commands;
 mod map_region;
@@ -111,6 +113,7 @@ mod scenario_metadata;
 mod scenario_music;
 mod scenario_preflight;
 mod scenario_security;
+mod scenario_view;
 mod session_routes;
 mod session_summary;
 mod shared_host;
@@ -191,6 +194,10 @@ struct Response {
     error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     outcome_unknown: Option<bool>,
+    /// Structured refusal data, such as `{code, ownerId}` for steps changed
+    /// since they were opened; `error` stays the readable text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    error_detail: Option<Value>,
 }
 
 fn main() -> ExitCode {
@@ -358,25 +365,67 @@ fn dispatch_result(
     session_routes::dispatch(session, method, params)
 }
 
+/// The shared apply path for routed record commands. A draft that names its
+/// `baseRevision`, the revision it was read at, is refused when any record the
+/// command writes changed after that base, rather than replacing that change.
 fn execute(
     session: &mut EditorSession,
     params: &Value,
     command: EditorCommand,
 ) -> Result<Value, String> {
     let expected_revision = Revision(required_u64(params, "expectedRevision")?);
+    let base = record_base(params, expected_revision)?;
     let request = ExpectedRevisionCommand {
         expected_revision,
         command,
     };
-    let projection = if let Some(raw) = params.get("_historyAttribution") {
-        let attribution = serde_json::from_value(raw.clone())
-            .map_err(|e| format!("invalid history attribution: {e}"))?;
-        session.execute_attributed(request, attribution)
-    } else {
-        session.execute(request)
+    let attribution = params
+        .get("_historyAttribution")
+        .map(|raw| {
+            serde_json::from_value(raw.clone())
+                .map_err(|e| format!("invalid history attribution: {e}"))
+        })
+        .transpose()?;
+    let projection = match (base, attribution) {
+        (Some(base), Some(attribution)) => {
+            session.execute_attributed_from_base(request, base, attribution)
+        }
+        (Some(base), None) => session.execute_from_base(request, base),
+        (None, Some(attribution)) => session.execute_attributed(request, attribution),
+        (None, None) => session.execute(request),
     }
     .map_err(|error| error.to_string())?;
     serde_json::to_value(projection).map_err(|error| error.to_string())
+}
+
+fn record_base(params: &Value, expected: Revision) -> Result<Option<Revision>, String> {
+    let Some(raw) = params.get("baseRevision").filter(|value| !value.is_null()) else {
+        return Ok(None);
+    };
+    let base = raw
+        .as_u64()
+        .ok_or("invalid-input: baseRevision must be a nonnegative integer")?;
+    if base > expected.0 {
+        return Err("invalid-input: baseRevision cannot be newer than expectedRevision".into());
+    }
+    Ok(Some(Revision(base)))
+}
+
+/// A record edit that names its base may arrive after other clients changed
+/// different records: the session checks its own records against the base
+/// instead of the whole revision. Commands with external effects, history
+/// navigation and session controls still need the current revision.
+pub(crate) fn based_record_edit(method: &str, params: &Value, current: Revision) -> bool {
+    let routed_edit = providence_session_client::capabilities::by_method(method)
+        .is_some_and(|route| route.mutation && !route.external_effect);
+    let Some(expected) = params["expectedRevision"].as_u64() else {
+        return false;
+    };
+    let base = params["baseRevision"].as_u64();
+    routed_edit
+        && !method.starts_with("history.")
+        && !method.starts_with("session.")
+        && base.is_some_and(|base| base <= expected && expected < current.0)
 }
 
 #[cfg(test)]

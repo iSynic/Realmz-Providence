@@ -15,6 +15,11 @@ pub const REBUILT_V6_SCHEMA_SHA256: &str =
     "5f7cbc80444bca4630f2989cfef4339a7c5ea6fe4c3af687f41c43280c33e439";
 pub const REBUILT_V7_SCHEMA_SHA256: &str =
     "b6af98b0541dd1bb34e06ca6644c6eb4e898d6da93ceffd4b182ef65339c6750";
+pub const REBUILT_V8_SCHEMA_SHA256: &str =
+    "457c22de21989bc25495743511ace917adad63ab4a8cb9f8997b70219ad71a1c";
+/// V9 extends v8 with each Monster's exact Classic side byte (`classicTraitor`).
+pub const REBUILT_V9_SCHEMA_SHA256: &str =
+    "7ee35491006ce6092e5e7527035327b9129467bcf46436bf30d4493be75ee3bb";
 
 pub const REBUILT_V3_REQUIRED_DOCUMENTS: [&str; 4] = [
     "content.json",
@@ -22,14 +27,18 @@ pub const REBUILT_V3_REQUIRED_DOCUMENTS: [&str; 4] = [
     "scenario.json",
     "assets/index.json",
 ];
-pub const REBUILT_V3_SUPPORTED_CAPABILITIES: [&str; 8] = [
+pub const REBUILT_V3_SUPPORTED_CAPABILITIES: [&str; 12] = [
     "realmz.core.classic-rules-v1",
     "realmz.presentation.battle-atlas-v1",
     "realmz.presentation.content-addressed-media-v1",
     "realmz.presentation.tileset-atlases-v1",
     "realmz.scenario.classic-vm-v1",
+    "realmz.scenario.companions-v1",
     "realmz.scenario.deferred-references-v1",
+    "realmz.scenario.rule-hooks-v1",
     "realmz.scenario.safe-actions-v1",
+    "realmz.scenario.safe-exploration-v1",
+    "realmz.scenario.status-effects-v1",
     "realmz.world.topology-v2",
 ];
 

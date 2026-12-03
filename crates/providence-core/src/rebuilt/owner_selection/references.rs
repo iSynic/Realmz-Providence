@@ -1,7 +1,11 @@
 use super::{
     RebuiltV3ReachableOwnerError, RebuiltV3RuntimeCatalogKind, RebuiltV3RuntimeCatalogReference,
 };
-use crate::{model::StableId, rebuilt::RebuiltV3ScenarioDocument};
+use crate::{
+    model::StableId,
+    rebuilt::RebuiltV3ScenarioDocument,
+    safe_script::{RebuiltSafeExpression, RebuiltSafeInstruction},
+};
 use std::collections::BTreeSet;
 
 pub(super) fn derive_catalog_references(
@@ -19,7 +23,60 @@ pub(super) fn derive_catalog_references(
             collect_instruction(&program.id, instruction, &mut references)?;
         }
     }
+    for action in &scenario.scenario_actions {
+        collect_safe_action(action, &mut references);
+    }
     Ok(references.into_iter().collect())
+}
+
+fn collect_safe_action(
+    action: &crate::safe_script::RebuiltScenarioAction,
+    references: &mut BTreeSet<RebuiltV3RuntimeCatalogReference>,
+) {
+    for (index, instruction) in action.program.instructions.iter().enumerate() {
+        let RebuiltSafeInstruction::Operation {
+            capability,
+            arguments,
+            ..
+        } = instruction
+        else {
+            continue;
+        };
+        if capability == "core.economy.grant-treasure"
+            && let Some(RebuiltSafeExpression::Literal {
+                value: serde_json::Value::String(target),
+            }) = arguments.get("treasureId")
+            && let Some(native_id) = target
+                .strip_prefix("classic.treasure.")
+                .and_then(|raw| raw.parse::<i16>().ok())
+        {
+            add_reference(
+                references,
+                &action.id,
+                10,
+                format!("instructions[{index}].arguments.treasureId"),
+                RebuiltV3RuntimeCatalogKind::Treasure,
+                native_id,
+            );
+        }
+        if capability == "core.service.open-shop"
+            && let Some(RebuiltSafeExpression::Literal {
+                value: serde_json::Value::String(target),
+            }) = arguments.get("shopId")
+            && let Some(native_id) = target
+                .strip_prefix("classic.shop.")
+                .and_then(|raw| raw.parse::<i16>().ok())
+        {
+            add_reference(
+                references,
+                &action.id,
+                6,
+                format!("instructions[{index}].arguments.shopId"),
+                RebuiltV3RuntimeCatalogKind::Shop,
+                native_id,
+            );
+        }
+    }
 }
 
 fn collect_instruction(

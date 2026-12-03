@@ -27,14 +27,14 @@ pub(crate) struct StartupError {
 }
 
 impl StartupError {
-    fn usage(message: String) -> Self {
+    pub(crate) fn usage(message: String) -> Self {
         Self {
             message,
             exit_code: ExitCode::from(2),
         }
     }
 
-    fn load(message: String) -> Self {
+    pub(crate) fn load(message: String) -> Self {
         Self {
             message,
             exit_code: ExitCode::FAILURE,
@@ -48,8 +48,9 @@ pub(crate) fn start(arguments: &mut impl Iterator<Item = String>) -> Result<Star
         Some("serve-library") => open_library(arguments),
         Some("serve") => open_snapshot(arguments),
         Some("serve-project") => open_project(arguments),
+        Some("serve-scenario-view") => crate::scenario_view::open(arguments),
         _ => Err(StartupError::usage(
-            "Usage: providence-native-adapter build-identity | serve-demo | serve <snapshot.json> | serve-project <project-directory> [--application-library-root <directory>] [--monster-library-root <directory>] [--reference-catalog-root <directory>] [--personal-library-root <directory>]".into(),
+            "Usage: providence-native-adapter build-identity | serve-demo | serve <snapshot.json> | serve-project <project-directory> | serve-scenario-view <classic-scenario-directory> --scratch <new-directory> [--application-data-directory <directory>] [--application-library-root <directory>] [--monster-library-root <directory>] [--reference-catalog-root <directory>] [--personal-library-root <directory>]".into(),
         )),
     }
 }

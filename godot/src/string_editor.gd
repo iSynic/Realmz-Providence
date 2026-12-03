@@ -37,6 +37,7 @@ var _navigation_guard: Callable
 var _search_timer: Timer
 var _search_generation := 0
 var _loaded_query := ""
+var _loaded_near_limit := false
 var _feedback_timer: Timer
 var _find_ready := false
 var _find_current := false
@@ -58,7 +59,9 @@ func _ready() -> void:
 	_message_list.item_selected.connect(_select_requested)
 	%StringEditorTab.pressed.connect(_request_family.bind("message"))
 	%OptionLabelsTab.pressed.connect(_request_family.bind("option-label"))
-	%ExportCheckTab.pressed.connect(func(): route_requested.emit("text.spell-check"))
+	%EmptyNewString.pressed.connect(func(): %NewString.pressed.emit())
+	%EmptyImportText.pressed.connect(func(): %ImportText.pressed.emit())
+	%OpenScenarioActions.pressed.connect(func(): request_navigation(func(): route_requested.emit("scripts.scenario-actions"),"opening Scenario Actions"))
 	%PreviousMessagePage.pressed.connect(request_navigation.bind(_load_offset.bind(-128),"loading the previous page"))
 	%NextMessagePage.pressed.connect(request_navigation.bind(_load_offset.bind(128),"loading the next page"))
 	%NewString.pressed.connect(request_navigation.bind(controller.allocate.bind(false),"creating a string"))
@@ -71,6 +74,10 @@ func _ready() -> void:
 	%LinkedSounds.item_activated.connect(open_sound_owner)
 	%OpenSoundOwner.pressed.connect(_open_selected_sound)
 	%MessageUsedBy.item_selected.connect(func(_index): _render_controls())
+	var cap: Control = %EditorSpacer.get_parent()
+	cap.resized.connect(func(): preload("res://src/width_cap.gd").fit(%EditorSpacer, cap.size.x, 1100.0))
+	%ClearNearLimit.pressed.connect(func(): %FindLong.button_pressed = false)
+	_render_near_limit()
 	%OpenSelectedUse.pressed.connect(_open_selected_use)
 	%AllCallers.pressed.connect(func(): request_navigation(func(): discovery_requested.emit("incoming"),"viewing all callers"))
 	%TraceCallers.pressed.connect(func(): request_navigation(func(): discovery_requested.emit("trace"),"tracing callers"))
@@ -110,6 +117,7 @@ func reset_document() -> void:
 	_mode = "message"
 	%OptionLabelsTab.visible = false
 	set_query("")
+	clear_near_limit()
 	_clear_record()
 	_messages.clear()
 	_message_list.clear()
@@ -137,6 +145,7 @@ func _clear_record() -> void:
 func receive_page(page: Dictionary, opened: Dictionary, focus_editor: bool) -> void:
 	_catalog_loaded = true
 	_loaded_query = query()
+	_loaded_near_limit = %FindLong.button_pressed
 	var scroll := _message_list.get_v_scroll_bar().value
 	_messages = page.get("items",[])
 	_message_page_offset = int(page.get("offset",0))
@@ -145,6 +154,7 @@ func receive_page(page: Dictionary, opened: Dictionary, focus_editor: bool) -> v
 	_message_list.clear()
 	for row in _messages:
 		_message_list.add_item(_catalog_text(row))
+		_message_list.set_item_problem(_message_list.item_count-1,_row_problem(row) != "")
 		_message_list.set_item_tooltip(_message_list.item_count-1,str(row.text))
 	if opened.has("record"): receive_record(opened,focus_editor)
 	else:
@@ -168,7 +178,7 @@ func receive_record(opened: Dictionary, focus_editor: bool) -> void:
 	_new = false
 	_message_editor.text = str(record.text)
 	_message_editor.editable = true
-	%MessageIdentity.text = "%s %03d" % ["OPTION LABEL" if _mode == "option-label" else "STRING",int(record.nativeId)]
+	%MessageIdentity.text = _title(int(record.nativeId))
 	%GoToString.value = int(record.nativeId)
 	_feedback = opened.get("feedback",{})
 	receive_uses(opened.get("uses",{}))
@@ -193,9 +203,9 @@ func begin_new(native_id: int, text: String) -> void:
 	_new = true
 	_message_editor.text = text
 	_message_editor.editable = true
-	%MessageIdentity.text = "NEW %s %03d" % ["OPTION LABEL" if _mode == "option-label" else "STRING",native_id]
+	%MessageIdentity.text = "New " + _title(native_id)
 	receive_uses({"items":[],"total":0})
-	%DocumentStatus.text = "Local draft · Apply creates this record; Discard cancels it."
+	%DocumentStatus.text = "Local draft · Apply creates this record; Revert cancels it."
 	_text_changed()
 	_message_editor.grab_focus()
 
@@ -207,7 +217,7 @@ func acknowledge(draft: Dictionary) -> void:
 	_new = false
 	_navigation.document_changed()
 	apply_visible_text(_selected_identity,str(draft.text),false)
-	%MessageIdentity.text = "%s %03d" % ["OPTION LABEL" if _mode == "option-label" else "STRING",int(draft.nativeId)]
+	%MessageIdentity.text = _title(int(draft.nativeId))
 	%DocumentStatus.text = "Applied · Save persists this project to disk."
 	_render_controls()
 
@@ -215,7 +225,7 @@ func apply_visible_text(identity: String, text: String, replace_editor := true) 
 	for index in _messages.size():
 		if str(_messages[index].identity) == identity:
 			_messages[index].text = text
-			_message_list.set_item_text(index,_catalog_text(_messages[index]))
+			_refresh_row(index)
 	if identity == _selected_identity:
 		_selected_message.text = text
 		if replace_editor: _message_editor.text = text
@@ -228,17 +238,23 @@ func receive_uses(page: Dictionary) -> void:
 	_uses_offset = int(page.get("offset",0))
 	%MessageUsedBy.clear()
 	for row in _uses: %MessageUsedBy.add_item(preload("res://src/story_reference_label.gd").describe(row))
-	%UsesStatus.text = "%d callers · %d–%d shown" % [_uses_total,0 if _uses.is_empty() else _uses_offset+1,_uses_offset+_uses.size()]
+	%UsesStatus.text = "" if _uses_total == 0 else "%d caller%s" % [_uses_total,"" if _uses_total == 1 else "s"] + (" · %d–%d shown" % [_uses_offset+1,_uses_offset+_uses.size()] if _uses_total > 128 else "")
+	for button in [%OpenSelectedUse,%AllCallers,%TraceCallers,find_child("ViewFlow",true,false)]: button.visible = _uses_total > 0
 	%PreviousUses.disabled = _uses_offset <= 0
 	%NextUses.disabled = _uses_offset + 128 >= _uses_total
 	%SoundContext.text = "Sound: calling script" if _mode == "message" else "Outcomes: calling script"
 	%SoundContext.visible = _uses_total > 0
+	# An unused string needs one line of guidance, not an empty reserved list.
+	%MessageUsedBy.visible = _uses_total > 0
+	%UsedByEmpty.visible = _uses_total == 0
+	%UsedBySection.size_flags_vertical = Control.SIZE_EXPAND_FILL if _uses_total > 0 else Control.SIZE_FILL
+	for button in [%PreviousUses,%NextUses]: button.visible = _uses_total > 128
 	_render_controls()
 
 func _text_changed() -> void:
 	_feedback_generation += 1
 	_feedback = {}
-	%ByteStatus.text = "Checking Classic encoding…" if not _selected_message.is_empty() else ""
+	%ByteStatus.text = "Checking…" if not _selected_message.is_empty() else ""
 	if _feedback_timer != null and not _selected_message.is_empty(): _feedback_timer.start()
 	_render_controls()
 
@@ -246,18 +262,24 @@ func feedback_current(text: String, kind: String, generation: int) -> bool:
 	return generation == _feedback_generation and text == draft_text() and kind == _mode
 
 func receive_feedback(response: Dictionary) -> void:
-	if response.get("ok",false): _feedback = response.result.feedback; _render_feedback()
-	else: %ByteStatus.text = "Encoding could not be checked. " + str(response.get("error","Retry when ready."))
+	if response.get("ok",false):
+		_feedback = response.result.feedback
+		_render_feedback()
+		for index in _messages.size():
+			if str(_messages[index].identity) == _selected_identity and str(_messages[index].text) == draft_text(): _refresh_row(index)
+	else: %ByteStatus.text = "Could not check this text. " + str(response.get("error","Retry when ready."))
 	_render_controls()
 
 func _render_feedback() -> void:
 	var count := int(_feedback.get("encodedBytes",0))
 	var limit := 24 if _mode == "option-label" else 255
-	%ByteStatus.text = "%d / %d Classic bytes · %s" % [count,limit,"Representable in MacRoman" if _feedback.get("valid",false) else "Correct encoding or length before Apply"]
 	var issues: Array = _feedback.get("issues",[])
+	var verdict := "Ready for Classic"
+	if count > limit: verdict = "Too long by %d" % (count - limit)
+	elif not issues.is_empty(): verdict = "Can't show \"%s\" (line %d, column %d)" % [str(issues[0].character),int(issues[0].line),int(issues[0].column)]
+	%ByteStatus.text = "%d / %d characters · %s" % [count,limit,verdict]
+	%ByteStatus.theme_type_variation = &"HelpText" if _feedback.get("valid",false) else &"ProblemText"
 	%SelectCharacter.visible = not issues.is_empty()
-	if not issues.is_empty():
-		%ByteStatus.text += " · %s at line %d, column %d" % [str(issues[0].character),int(issues[0].line),int(issues[0].column)]
 	_render_controls()
 
 func show_loading() -> void:
@@ -287,6 +309,9 @@ func set_operation_state(busy: bool, unknown: bool) -> void:
 func _render_controls() -> void:
 	if not is_node_ready(): return
 	_message_editor.editable = not _unknown and not _selected_message.is_empty()
+	# With nothing selected the text box is a read-only placeholder: it takes no focus or focus ring.
+	_message_editor.focus_mode = Control.FOCUS_NONE if _selected_message.is_empty() else Control.FOCUS_ALL
+	if _selected_message.is_empty() and _message_editor.has_focus(): _message_editor.release_focus()
 	for button in [%AllCallers,%TraceCallers,%SelectCharacter]: button.disabled = _busy or _unknown or _selected_message.is_empty()
 	for button in [%AllCallers,%TraceCallers]:
 		button.disabled = button.disabled or _new
@@ -304,6 +329,9 @@ func _render_controls() -> void:
 	%ClearString.disabled = _busy or _unknown or _selected_message.is_empty()
 	%ApplyString.disabled = _busy or _unknown or not has_unapplied_changes() or not _feedback.get("valid",false)
 	%DiscardString.disabled = _busy or _unknown or not has_unapplied_changes()
+	if not _unknown and not _busy:
+		if has_unapplied_changes(): %DocumentStatus.text = "● Unapplied changes"
+		elif %DocumentStatus.text in ["Saved strings", "● Unapplied changes"]: %DocumentStatus.text = "No unapplied changes"
 	%OpenSoundOwner.disabled = _busy or _unknown or _sound_refs.is_empty()
 	%OpenSelectedUse.disabled = _busy or _unknown or %MessageUsedBy.get_selected_items().is_empty()
 	%NewString.text = "+ New Label" if _mode == "option-label" else "+ New String"
@@ -312,7 +340,25 @@ func _render_controls() -> void:
 	%ExportText.visible = _mode == "message"
 	%OptionLabelsTab.disabled = _mode == "option-label"
 	%StringEditorTab.disabled = _mode == "message"
+	%TextAuthoringTabs.visible = %OptionLabelsTab.visible
+	%StringEditorHeader.text = "%s (%d)" % ["OPTION LABELS" if _mode == "option-label" else "STRINGS",_message_total]
+	_render_empty_state()
 	apply_state_changed.emit()
+
+func _render_empty_state() -> void:
+	var empty := _catalog_loaded and _message_total == 0 and query().is_empty() and near_limit_minimum() == 0 and _selected_message.is_empty() and _mode == "message"
+	# The near-limit filter can empty the list on its own; keep a way back beside the list.
+	%NearLimitEmpty.visible = _catalog_loaded and _message_total == 0 and near_limit_minimum() > 0
+	if %NearLimitEmpty.visible: _render_near_limit()
+	%EmptyState.visible = empty
+	# An empty scenario lets the explanation own the page instead of an empty list and pager.
+	for node in [%SidebarPanel,%MessageHeader,%Actions]: node.visible = not empty
+	# When Near limit finds nothing, the empty editor and its number box would only invite typing.
+	var nothing_open: bool = %NearLimitEmpty.visible and _selected_message.is_empty()
+	for node in [%TextRow,%EncodingRow,%UsedBySection,%GoFind]: node.visible = not empty and not nothing_open
+	%NearLimitEditorHint.visible = nothing_open
+	%EmptyNewString.disabled = %NewString.disabled
+	%EmptyImportText.disabled = %ImportText.disabled
 
 func _select_requested(index: int) -> void:
 	restore_list_selection()
@@ -324,6 +370,7 @@ func _request_family(kind: String) -> void:
 func _switch_family(kind: String) -> void:
 	if kind == _mode: return
 	_mode = kind
+	_render_near_limit()
 	_navigation.invalidate()
 	_clear_record()
 	set_query("")
@@ -332,6 +379,7 @@ func _switch_family(kind: String) -> void:
 func set_family(kind: String) -> void:
 	if _mode != kind:
 		_mode = kind
+		_render_near_limit()
 		_navigation.invalidate()
 		_clear_record()
 
@@ -345,15 +393,20 @@ func search(_query: String) -> void:
 func _search_when_ready() -> void:
 	var generation := _search_generation
 	var selected_query := query()
+	var selected_near_limit: bool = %FindLong.button_pressed
 	while _busy and is_inside_tree():
 		await get_tree().process_frame
 		if generation != _search_generation: return
 	if not is_inside_tree() or generation != _search_generation: return
-	if has_unapplied_changes(): set_query(_loaded_query)
-	request_navigation(_apply_search.bind(selected_query),"filtering Strings")
+	# Until the author settles the draft, the list keeps showing the filters it was loaded with.
+	if has_unapplied_changes():
+		set_query(_loaded_query)
+		%FindLong.set_pressed_no_signal(_loaded_near_limit)
+	request_navigation(_apply_search.bind(selected_query,selected_near_limit),"filtering Strings")
 
-func _apply_search(text: String) -> void:
+func _apply_search(text: String, near_limit := false) -> void:
 	set_query(text)
+	%FindLong.set_pressed_no_signal(near_limit)
 	await reload("",0,false)
 
 func reload(identity := "", offset := -1, focus_editor := true) -> bool:
@@ -398,7 +451,7 @@ func restore_navigation_state(state: Dictionary) -> bool:
 	return await _navigation.restore(state)
 
 func apply_theme(mode := "dark", density := "balanced") -> void:
-	var controls := preload("res://src/story_text_theme.gd").new()
+	var controls := preload("res://src/text_workbench_theme.gd").new()
 	controls.mode = mode; controls.density = density; theme = controls
 	_interchange.theme = controls
 func focus_search() -> void: _message_search.grab_focus()
@@ -416,6 +469,7 @@ func selected_identity() -> String: return _selected_identity
 func current_selection() -> String: return _selected_identity
 func discovery_selection() -> Dictionary:
 	return {"kind":_mode,"nativeId":str(_selected_message.get("nativeId","")),"identity":_selected_identity,"scope":"scenario"}
+func owns_apply_action() -> bool: return true
 func apply_label() -> String: return "Apply Label" if _mode == "option-label" else "Apply String"
 func can_apply_draft() -> bool:
 	return not _busy and not _unknown and has_unapplied_changes() and _feedback.get("valid",false)
@@ -450,7 +504,7 @@ func used_by() -> Array: return _uses.duplicate(true)
 func row_at(index: int) -> Dictionary: return _messages[index].duplicate(true) if index >= 0 and index < _messages.size() else {}
 func use_reference(index: int) -> Dictionary: return _uses[index].duplicate(true) if index >= 0 and index < _uses.size() else {}
 func command_state(command: String) -> String:
-	return "working" if command in ["message.list","message.open","message.update","message.create","text.apply-draft","text.find","text.find-long","text.import-review","text.import-apply","text.export-file","option-label.update","option-label.create","option-label.duplicate","reference.used-by"] else "visible-disabled"
+	return "working" if command in ["message.list","message.open","message.update","message.create","text.apply-draft","text.find","text.import-review","text.import-apply","text.export-file","option-label.update","option-label.create","option-label.duplicate","reference.used-by"] else "visible-disabled"
 func route_identity() -> String: return "text.messages"
 func set_query(text: String) -> void:
 	_search_generation += 1
@@ -488,5 +542,41 @@ func set_find_state(ready: bool, current: bool) -> void:
 	_find_current = current
 	_render_controls()
 func operation_busy() -> bool: return _busy
+# "String 001": the same numbering Export Check uses.
+func _title(native_id: int) -> String:
+	return "%s %03d" % ["Option Label" if _mode == "option-label" else "String",native_id]
+
+# "Near limit" lists only strings within reach of the Classic limit (labels hold 24 characters).
+func near_limit_minimum() -> int:
+	return 0 if not %FindLong.button_pressed else 22 if _mode == "option-label" else 240
+
+func clear_near_limit() -> void: %FindLong.set_pressed_no_signal(false)
+
+func _render_near_limit() -> void:
+	var minimum := 22 if _mode == "option-label" else 240
+	%FindLong.text = "Near limit (%d+)" % minimum
+	var kind := "labels" if _mode == "option-label" else "strings"
+	# With a search as well, say that both filters are applied.
+	%NearLimitEmptyText.text = "No %s of %d+ characters match \"%s\"." % [kind,minimum,query()] if not query().is_empty() else "No %s of %d+ characters." % [kind,minimum]
+
 func _catalog_text(row: Dictionary) -> String:
-	return "%03d  %s\n     %d characters · %s" % [int(row.nativeId),str(row.text).replace("\n"," "),str(row.text).length(),"Scenario string" if row.get("authored",false) else "Imported string"]
+	var characters := int(row.get("characters",str(row.text).length()))
+	var problem := _row_problem(row)
+	return "%03d  %s\n     %d characters%s" % [int(row.nativeId),str(row.text).replace("\n"," "),characters," · " + problem if not problem.is_empty() else ""]
+
+func _refresh_row(index: int) -> void:
+	var row: Dictionary = _messages[index]
+	row.characters = str(row.text).length()
+	if str(row.identity) == _selected_identity and _feedback.has("replacementCharacters"):
+		row.unsupportedCharacters = int(_feedback.replacementCharacters)
+		row.firstUnsupported = str(_feedback.issues[0].character) if not _feedback.get("issues",[]).is_empty() else null
+	_message_list.set_item_text(index,_catalog_text(row))
+	_message_list.set_item_problem(index,_row_problem(row) != "")
+
+# Counts come from the whole string (the adapter previews only 160 characters).
+func _row_problem(row: Dictionary) -> String:
+	var characters := int(row.get("characters",str(row.text).length()))
+	var limit := 24 if _mode == "option-label" else 255
+	if characters > limit: return "Too long by %d" % (characters - limit)
+	if int(row.get("unsupportedCharacters",0)) > 0: return "Can't show \"%s\"" % str(row.get("firstUnsupported","")) if row.get("firstUnsupported") != null else "Can't show"
+	return ""

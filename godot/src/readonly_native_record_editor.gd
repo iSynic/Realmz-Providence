@@ -78,17 +78,22 @@ func _reload(operation: ProvidenceEditorOperation, bridge, preferred_native_id: 
 	var result := response.get("result", {}) as Dictionary
 	_accept_list_result(result)
 	_summaries = (result.get("items", []) as Array).duplicate(true)
-	_record_status.text = "%d %s RECORDS%s" % [
-		int(result.get("total", _summaries.size())),
-		_record_label().to_upper(),
-		" · first 128 shown" if bool(result.get("truncated", false)) else "",
-	]
+	_record_status.text = _list_heading(int(result.get("total", _summaries.size())), bool(result.get("truncated", false)))
 	_render_record_list()
+	_show_empty_state(not _has_any_records())
+	var index := _index_for_native_id(preferred_native_id)
+	# A search that hides the preferred record keeps it open instead of opening another one.
+	if index < 0 and preferred_native_id >= 0 and _has_any_records():
+		_records.deselect_all()
+		var kept := await _open_native_id(operation, preferred_native_id)
+		if kept.get("ok", false) or kept.get("outcomeUnknown", false): return kept
+		if _records.item_count == 0:
+			clear_selection()
+			return kept
 	if _records.item_count == 0:
 		clear_selection()
-		_reason.text = "No %s records are present in this project." % _native_family()
+		_reason.text = "No %s records yet." % _record_label().to_lower()
 		return response
-	var index := _index_for_native_id(preferred_native_id)
 	if index < 0:
 		index = 0
 	_records.select(index)
@@ -299,6 +304,14 @@ func _record_label() -> String:
 	return "Record"
 
 
+func _has_any_records() -> bool:
+	return not _summaries.is_empty()
+
+
+func _show_empty_state(_empty: bool) -> void:
+	pass
+
+
 func _identity_prefix() -> String:
 	return "record"
 
@@ -309,6 +322,10 @@ func _native_family() -> String:
 
 func _record_bytes() -> int:
 	return 0
+
+
+func _list_heading(total: int, truncated: bool) -> String:
+	return "%d %s RECORDS%s" % [total, _record_label().to_upper(), " · first 128 shown" if truncated else ""]
 
 
 func _summary_label(_summary: Dictionary) -> String:

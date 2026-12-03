@@ -29,7 +29,7 @@ func initialize(view: ProvidenceMapInspector, map: ProvidenceMapDocumentControll
 	_fallback_references = fallback_references
 	view.repair_reference_requested.connect(repair_reference)
 	view.visibility_changed.connect(_visibility_changed)
-	operations.completed.connect(_operation_completed)
+	operations.busy_changed.connect(_busy_changed)
 	map.refresh_selection = refresh_selection
 
 
@@ -84,11 +84,11 @@ func _visibility_changed() -> void:
 	if not _operations.busy: await _read_queued_selection()
 
 
-func _operation_completed(_response: Dictionary) -> void:
-	# Completion is emitted before the command caller resumes. Let its projection
+func _busy_changed(busy: bool, _label: String) -> void:
+	# Idle is announced before the command caller resumes. Let its projection
 	# publish first. A one-shot connection disappears with this owner; a suspended
 	# coroutine would instead resume against a released RefCounted during shutdown.
-	if not _queued or _refresh_scheduled or not _operations.is_inside_tree(): return
+	if busy or not _queued or _refresh_scheduled or not _operations.is_inside_tree(): return
 	_refresh_scheduled = true
 	_operations.get_tree().process_frame.connect(_resume_queued_selection, CONNECT_ONE_SHOT)
 
@@ -186,6 +186,6 @@ func dispose() -> void:
 	_generation += 1
 	_bridge = null; _map = null
 	_context = Callable(); _fallback_references = Callable()
-	if is_instance_valid(_operations): _operations.completed.disconnect(_operation_completed)
+	if is_instance_valid(_operations): _operations.busy_changed.disconnect(_busy_changed)
 	for relay in [projection_applied, status_changed, failed]:
 		for connection in relay.get_connections(): relay.disconnect(connection.callable)

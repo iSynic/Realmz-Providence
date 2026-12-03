@@ -18,6 +18,8 @@ struct PreparedStage {
     token: String,
     stage: AuthoringStage,
     paint_resource_revision: Option<u64>,
+    /// Names the change set's Undo entry for every client.
+    label: String,
 }
 struct StepContext<'a> {
     store: &'a ProjectStore,
@@ -36,6 +38,7 @@ impl PreparedChanges {
     ) -> Result<Value, String> {
         let steps = bounded_steps(params)?;
         step_context::check(params, steps)?;
+        let label = crate::history_steps::change_set_label(params, steps)?;
         let paint_resource_revision = stamp_revision(store, steps)?;
         let mut stage = session
             .begin_authoring_stage(session.revision())
@@ -75,6 +78,7 @@ impl PreparedChanges {
             token,
             stage,
             paint_resource_revision,
+            label,
         });
         while self.stages.len() > 8 {
             self.stages.pop_front();
@@ -87,7 +91,7 @@ impl PreparedChanges {
         store: &ProjectStore,
         params: &Value,
         _generation: &str,
-        attribution: providence_core::session::HistoryAttribution,
+        mut attribution: providence_core::session::HistoryAttribution,
     ) -> Result<Value, String> {
         let token = params["previewToken"]
             .as_str()
@@ -115,6 +119,7 @@ impl PreparedChanges {
         if Revision(expected) != session.revision() {
             return Err("revision-conflict: prepare changes again".into());
         }
+        attribution.label = prepared.label;
         let result = session
             .commit_authoring_stage_attributed(prepared.stage, attribution)
             .map_err(|e| e.to_string())?;
@@ -188,9 +193,19 @@ fn apply_step(
         capability.method,
         arguments,
     )
-    .map_err(|e| format!("step {index} ({name}) failed; no changes committed: {e}"))?;
+    .map_err(|e| step_failure(index, name, e))?;
     results.insert(name.to_string(), result);
     Ok(())
+}
+
+/// A stale record base keeps its code first so a caller can tell it from an
+/// authoring error and read the record again.
+fn step_failure(index: usize, name: &str, error: String) -> String {
+    if error.starts_with(providence_core::session::RECORD_BASE_CHANGED) {
+        format!("{error} Step {index} ({name}) failed; no changes committed.")
+    } else {
+        format!("step {index} ({name}) failed; no changes committed: {error}")
+    }
 }
 
 fn step_preview(

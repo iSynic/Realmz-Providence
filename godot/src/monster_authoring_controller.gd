@@ -84,6 +84,7 @@ func _accept_saved(operation: ProvidenceEditorOperation, response: Dictionary, r
 		saved = fresh.result
 	_view.accept_saved_document(submitted, saved)
 	if _view.draft_domain() == "library":
+		await _view.refresh_copy_target(operation)
 		var history := await operation.request("monster-library.describe", {})
 		if history.get("ok", false): _view.library.set_history_state(history.result)
 

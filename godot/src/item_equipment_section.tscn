@@ -37,7 +37,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Equipping/Body/EquipmentGrid/StrengthBonusField"]
 layout_mode = 2
-text = "STRENGTH"
+text = "Strength"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Equipping/Body/EquipmentGrid/StrengthBonusField"]
@@ -59,7 +59,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Equipping/Body/EquipmentGrid/HandsField"]
 layout_mode = 2
-text = "HANDS"
+text = "Hands"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Equipping/Body/EquipmentGrid/HandsField"]
@@ -81,7 +81,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Equipping/Body/EquipmentGrid/LuckBonusField"]
 layout_mode = 2
-text = "LUCK"
+text = "Luck"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Equipping/Body/EquipmentGrid/LuckBonusField"]
@@ -103,7 +103,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Equipping/Body/EquipmentGrid/MovementBonusField"]
 layout_mode = 2
-text = "MOVEMENT"
+text = "Movement"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Equipping/Body/EquipmentGrid/MovementBonusField"]
@@ -125,7 +125,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Equipping/Body/EquipmentGrid/ArmorBonusField"]
 layout_mode = 2
-text = "ARMOR"
+text = "Armor"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Equipping/Body/EquipmentGrid/ArmorBonusField"]
@@ -147,7 +147,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Equipping/Body/EquipmentGrid/MagicResistanceBonusField"]
 layout_mode = 2
-text = "MAGIC RESISTANCE"
+text = "Magic resistance"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Equipping/Body/EquipmentGrid/MagicResistanceBonusField"]
@@ -169,7 +169,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Equipping/Body/EquipmentGrid/SpellPointBonusField"]
 layout_mode = 2
-text = "SPELL POINTS"
+text = "Spell points"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Equipping/Body/EquipmentGrid/SpellPointBonusField"]
@@ -191,7 +191,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Equipping/Body/EquipmentGrid/WeightField"]
 layout_mode = 2
-text = "WEIGHT"
+text = "Weight"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Equipping/Body/EquipmentGrid/WeightField"]
@@ -234,7 +234,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Damage/Body/DamageGrid/DamageBonusField"]
 layout_mode = 2
-text = "DAMAGE"
+text = "Damage"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Damage/Body/DamageGrid/DamageBonusField"]
@@ -256,7 +256,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Damage/Body/DamageGrid/BluntField"]
 layout_mode = 2
-text = "BLUNT"
+text = "Blunt"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Damage/Body/DamageGrid/BluntField"]
@@ -278,7 +278,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Damage/Body/DamageGrid/VersusSmallField"]
 layout_mode = 2
-text = "VERSUS SMALL"
+text = "Versus small"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Damage/Body/DamageGrid/VersusSmallField"]
@@ -300,7 +300,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Damage/Body/DamageGrid/VersusLargeField"]
 layout_mode = 2
-text = "VERSUS LARGE"
+text = "Versus large"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Damage/Body/DamageGrid/VersusLargeField"]
@@ -322,7 +322,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Damage/Body/DamageGrid/HeatField"]
 layout_mode = 2
-text = "HEAT"
+text = "Heat"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Damage/Body/DamageGrid/HeatField"]
@@ -344,7 +344,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Damage/Body/DamageGrid/ColdField"]
 layout_mode = 2
-text = "COLD"
+text = "Cold"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Damage/Body/DamageGrid/ColdField"]
@@ -366,7 +366,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Damage/Body/DamageGrid/ElectricField"]
 layout_mode = 2
-text = "ELECTRIC"
+text = "Electric"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Damage/Body/DamageGrid/ElectricField"]
@@ -388,7 +388,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Damage/Body/DamageGrid/VersusUndeadField"]
 layout_mode = 2
-text = "VERSUS UNDEAD"
+text = "Versus undead"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Damage/Body/DamageGrid/VersusUndeadField"]
@@ -410,7 +410,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Damage/Body/DamageGrid/VersusDemonDevilField"]
 layout_mode = 2
-text = "VERSUS DEMON / DEVIL"
+text = "Versus demon / devil"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Damage/Body/DamageGrid/VersusDemonDevilField"]
@@ -432,7 +432,7 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Panels/Damage/Body/DamageGrid/VersusEvilField"]
 layout_mode = 2
-text = "VERSUS EVIL"
+text = "Versus evil"
 theme_type_variation = &"ItemFieldLabel"
 
 [node name="ValueRow" type="HBoxContainer" parent="Panels/Damage/Body/DamageGrid/VersusEvilField"]

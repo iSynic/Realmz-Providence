@@ -9,6 +9,9 @@ class Bridge extends "res://src/native_bridge.gd":
 	var fail_method := ""
 	var unknown := false
 	var calls: Array = []
+	var named := ""
+	var residue := false
+	var deleted: Array = []
 	func _request(method: String, params: Dictionary) -> Dictionary:
 		OS.delay_msec(25)
 		calls.append(method)
@@ -24,6 +27,17 @@ class Bridge extends "res://src/native_bridge.gd":
 			for hook in params.hooks: targets[hook] = null if params.hooks[hook] == null else str(params.hooks[hook]).get_slice(":", 1).to_int()
 			revision += 1
 			return {"ok": true, "result": {"revision": revision, "changedEntities": ["project"]}}
+		if method == "extra-action-point.list":
+			var rows: Array = []
+			for id in [12, 13]: rows.append({"nativeId": id, "usedBy": 0, "populatedActions": 0, "enhancedSteps": 0, "descriptor": named if id == 13 else ""})
+			return {"ok": true, "result": {"items": rows, "total": rows.size(), "offset": 0, "revision": revision}}
+		if method == "extra-action-point.open":
+			return {"ok": true, "result": {"extraActionPoint": {"identity": params.identity, "classicDoorId": 0, "postActionLevel": 0,
+				"postActionX": 0, "postActionY": 0, "chancePercent": 40.0 if residue else 100.0}}}
+		if method == "extra-action-point.delete":
+			assert(params.confirmed == true)
+			deleted.append(params.source)
+			return {"ok": true, "result": {"revision": revision, "changedEntities": [params.source]}}
 		return {"ok": false, "error": "Unexpected request"}
 
 var _bridge := Bridge.new()
@@ -60,6 +74,7 @@ func _run() -> void:
 	await _check_late_typing()
 	await _check_failures()
 	await _check_lifetimes()
+	await _check_delete_offer()
 	_controller.dispose()
 	_bridge.stop()
 	tabs.free()
@@ -133,6 +148,65 @@ func _check_lifetimes() -> void:
 	await process_frame
 	assert(_pending.get("connectionChanged", false) and _view.read_state().start == null)
 	assert(_projections == 3)
+
+
+# A record + New made is offered for deletion after Revert only while no hook
+# names it, and only the confirmation dialog deletes it, after a fresh read.
+func _check_delete_offer() -> void:
+	_controller.attach_session(_bridge)
+	assert((await _controller.reload()).ok)
+	var offers: HBoxContainer = _view.get_node("%DeleteOffers")
+	var dialog: ConfirmationDialog = _view.get_node("%DeleteConfirm")
+	_view.accept_created("quit", 12, "")
+	_view.accept_created("shop", 13, "")
+	_view.discard_draft()
+	await process_frame
+	var labels := offers.get_children().filter(func(child): return not child.is_queued_for_deletion()).map(func(button): return button.text)
+	assert(offers.visible and labels == ["Delete Extra Action Point 012…", "Delete Extra Action Point 013…"], str(labels))
+	var kept: Button = offers.get_child(0)
+	_view._render()
+	assert(offers.get_child(0) == kept and is_instance_valid(kept), "A render keeps the offer buttons, and their focus")
+	_set_target("quit", 12)
+	assert((await _drafts.commit()).ok)
+	assert(not offers.visible, "Assigning and applying the record withdraws its offer")
+	_view.discard_draft()
+	_view.accept_created("shop", 13, "")
+	_view.discard_draft()
+	_bridge.named = "Crown safe return"
+	_view.delete_created_requested.emit(13)
+	await _operations.completed
+	await process_frame
+	assert(not dialog.visible and _bridge.deleted.is_empty(), "A record that gained a name is kept")
+	_bridge.named = ""
+	# The project, not just this draft, may name it; the adapter sends its number as a float.
+	_bridge.targets.temple = 13.0
+	assert(not await _offer_kept(13), "A record an applied hook names is kept")
+	_bridge.targets.temple = null
+	_bridge.residue = true
+	assert(not await _offer_kept(13), "A record with settings is kept")
+	_bridge.residue = false
+	_view.accept_created("shop", 13, "")
+	_view.discard_draft()
+	_view.delete_created_requested.emit(13)
+	await _operations.completed
+	await process_frame
+	assert(dialog.visible and dialog.dialog_text.contains("Extra Action Point 013") and _bridge.deleted.is_empty(), "Delete waits for the dialog")
+	dialog.confirmed.emit()
+	dialog.hide()
+	await _operations.completed
+	await process_frame
+	assert(_bridge.deleted == ["extra-action-point:13"] and not offers.visible)
+
+
+# Offers `id` again and asks to delete it; true when the dialog opened.
+func _offer_kept(id: int) -> bool:
+	_view.accept_created("shop", id, "")
+	_view.discard_draft()
+	_view.delete_created_requested.emit(id)
+	await _operations.completed
+	await process_frame
+	var dialog: ConfirmationDialog = _view.get_node("%DeleteConfirm")
+	return dialog.visible or not _bridge.deleted.is_empty()
 
 
 func _accept(response: Dictionary) -> bool:

@@ -113,18 +113,19 @@ fn version_35_segmented_project_gets_exact_retained_backup_and_no_inferred_selec
     let mut root: Value =
         serde_json::from_slice(&fs::read(store.snapshot_path()).unwrap()).unwrap();
     root["snapshotFormatVersion"] = json!(35);
-    root["segments"]
-        .as_object_mut()
-        .unwrap()
-        .remove("classicRuleSelection");
-    root["segments"]
-        .as_object_mut()
-        .unwrap()
-        .remove("terrainMappings");
-    root["segments"]
-        .as_object_mut()
-        .unwrap()
-        .remove("importInterpretationVersion");
+    for key in [
+        "classicRuleSelection",
+        "terrainMappings",
+        "importInterpretationVersion",
+        "authoringTarget",
+        "scenarioActions",
+        "stateDefinitions",
+        "enhancedTimelines",
+        "statusEffects",
+        "recordScriptHooks",
+    ] {
+        root["segments"].as_object_mut().unwrap().remove(key);
+    }
     root["segments"]["formatVersion"] =
         serde_json::to_value(store.put_blob(b"35").unwrap()).unwrap();
     let original = serde_json::to_vec_pretty(&root).unwrap();

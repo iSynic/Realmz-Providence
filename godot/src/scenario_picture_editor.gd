@@ -7,13 +7,10 @@ signal picture_update_requested(identity: String, label: String, resource_id: in
 signal picture_remove_requested(identity: String)
 signal compile_requested
 signal selection_changed(picture: Dictionary)
-signal sound_route_requested
-signal icon_route_requested
-signal library_scope_requested(scope: String)
-signal special_land_route_requested
 
 const MIN_PICTURE_ID := 30000
 const MAX_PICTURE_ID := 30128
+const Frame = preload("res://src/scenario_media_frame.gd")
 
 var _pictures: Array = []
 var _revision := 0
@@ -44,6 +41,17 @@ var _pending_path := ""
 var _pending_image: Image
 var commit_handler: Callable
 var import_handler: Callable
+var _frame := Frame.new()
+
+
+func owns_apply_action() -> bool:
+	return true
+
+
+## The Assets workspace supplies the openers for Used By rows and the Replace
+## review, which lives in the Scenario Assets browser.
+func configure_asset_links(item_opener: Callable, source_opener: Callable, replace: Callable, find_uses := Callable()) -> void:
+	_frame.configure_links(item_opener, source_opener, replace, find_uses)
 
 
 func selected_identity() -> String:
@@ -55,7 +63,7 @@ func present_selection() -> void:
 
 
 func draft_metadata() -> Dictionary:
-	return {"identity": _selected_identity, "label": _name.text, "resourceId": int(_resource_id.value)}
+	return {"identity": _selected_identity, "label": _name.text, "resourceId": _number()}
 
 
 func accept_saved_metadata(metadata: Dictionary) -> void:
@@ -63,6 +71,7 @@ func accept_saved_metadata(metadata: Dictionary) -> void:
 	# Advance the applied baseline without overwriting typing made after submission.
 	for key in ["label", "resourceId", "landlook", "baseTile"]:
 		if metadata.has(key): _selected_picture[key] = metadata[key]
+	_update_draft()
 
 
 func read_state() -> Dictionary:
@@ -103,7 +112,6 @@ func set_pictures(result: Dictionary, revision: int, preferred_identity: String 
 	var previous := preferred_identity if not preferred_identity.is_empty() else _selected_identity
 	_pictures = (result.get("items", []) as Array).duplicate(true)
 	_revision = revision
-	_count.text = "%d PICT RESOURCE%s" % [_pictures.size(), "" if _pictures.size() == 1 else "S"]
 	_render_gallery(previous)
 
 
@@ -113,23 +121,22 @@ func set_document(result: Dictionary) -> void:
 	_selected_identity = str(_selected_picture.get("identity", ""))
 	_name.text = str(_selected_picture.get("label", ""))
 	var imported_id := int(_selected_picture.get("resourceId", MIN_PICTURE_ID))
-	_resource_id.min_value = minf(_resource_id.min_value, imported_id)
-	_resource_id.max_value = maxf(_resource_id.max_value, imported_id)
-	_resource_id.value = imported_id
-	_dimensions.text = "%d × %d source image" % [
-		int(_selected_picture.get("width", 0)),
-		int(_selected_picture.get("height", 0)),
-	]
+	_resource_id.min_value = minf(_resource_id.min_value, imported_id * _number_sign())
+	_resource_id.max_value = maxf(_resource_id.max_value, imported_id * _number_sign())
+	_set_number(imported_id)
+	_dimensions.text = "%d × %d" % [int(_selected_picture.get("width", 0)), int(_selected_picture.get("height", 0))]
 	_source.text = "Source blob  %s" % _short_hash(str(result.get("sourceBlob", "")))
 	_payload.text = "%s bytes  ·  %s" % [
 		_format_number(int(result.get("classicPayloadBytes", 0))),
 		_short_hash(str(result.get("classicPayloadBlob", ""))),
 	]
 	_scope.text = "Scenario.rsrc  ·  PICT %d" % int(_selected_picture.get("resourceId", 0))
-	_status.text = "Ready for Classic compile"
+	_status.text = "Ready for export"
 	_status.add_theme_color_override("font_color", Color("77d6a1"))
-	_apply.disabled = false
 	_remove.disabled = false
+	_frame.present_selection(true)
+	_frame.present_uses(result.get("useTargets", []), int(result.get("usedByTotal", 0)))
+	_update_draft()
 	selection_changed.emit(_selected_picture.duplicate(true))
 
 
@@ -157,19 +164,24 @@ func set_thumbnail_base64(identity: String, base64: String, mime_type: String) -
 
 func set_compile_available(available: bool, reason: String = "") -> void:
 	_compile.disabled = not available
-	_compile.tooltip_text = reason if not available else "Validate and compile Scenario.rsrc deterministically."
+	_compile.tooltip_text = reason if not available else "Check every scenario resource and build the scenario's resource file."
 
 
 func has_unapplied_changes() -> bool:
 	if _selected_picture.is_empty():
 		return false
-	return _name.text != str(_selected_picture.get("label", "")) or int(_resource_id.value) != int(_selected_picture.get("resourceId", 0))
+	return _name.text != str(_selected_picture.get("label", "")) or _number() != int(_selected_picture.get("resourceId", 0))
 
 
 func discard_draft() -> void:
 	if not _selected_picture.is_empty():
 		_name.text = str(_selected_picture.get("label", ""))
-		_resource_id.value = int(_selected_picture.get("resourceId", MIN_PICTURE_ID))
+		_set_number(int(_selected_picture.get("resourceId", MIN_PICTURE_ID)))
+	_update_draft()
+
+
+func _update_draft() -> void:
+	_frame.present_draft(has_unapplied_changes())
 
 
 func commit_selected() -> void:
@@ -180,7 +192,7 @@ func commit_selected() -> void:
 		payload.label = str(payload.label).strip_edges()
 		await commit_handler.call(payload)
 	else:
-		picture_update_requested.emit(_selected_identity, _name.text.strip_edges(), int(_resource_id.value))
+		picture_update_requested.emit(_selected_identity, _name.text.strip_edges(), _number())
 
 
 func import_for_smoke(path: String, label: String, resource_id: int, image: Image, dither := true) -> void:
@@ -216,16 +228,26 @@ func _bind_surface() -> void:
 	_remove.pressed.connect(_confirm_remove)
 	_compile.pressed.connect(func(): compile_requested.emit())
 	_surface.get_node("%ImportPicture").pressed.connect(_show_import_file_dialog)
-	_connect_route_actions()
+	_frame.bind(_surface, _surface.get_node("%ScenarioPictureFilters"), _surface.get_node("%PictureGalleryAndInspector"), _apply, _copy(), selected_identity, _show_import_file_dialog)
+	_frame.filter_changed.connect(func(): _render_gallery(_selected_identity))
+	_surface.get_node("%Revert").pressed.connect(discard_draft)
+	_name.text_changed.connect(func(_text: String): _update_draft())
+	_resource_id.value_changed.connect(func(_value: float): _update_draft())
 
 
-func _connect_route_actions() -> void:
-	_surface.get_node("%ScenarioAssets").pressed.connect(func(): library_scope_requested.emit("scenario"))
-	_surface.get_node("%CustomLibrary").pressed.connect(func(): library_scope_requested.emit("personal"))
-	_surface.get_node("%ReferenceAssets").pressed.connect(func(): library_scope_requested.emit("stock"))
-	_surface.get_node("%SoundsRoute").pressed.connect(func(): sound_route_requested.emit())
-	_surface.get_node("%IconsRoute").pressed.connect(func(): icon_route_requested.emit())
-	_surface.get_node("%SpecialLandRoute").pressed.connect(func(): special_land_route_requested.emit())
+func _copy() -> Dictionary:
+	return {"singular": "picture", "plural": "pictures", "record": "picture",
+		"emptyTitle": "No scenario pictures yet",
+		"emptyBody": "Pictures appear in scripts, encounters and the splash screen. Import an image to add one.",
+		"emptyAction": "Import picture…"}
+
+
+func _caption(row: Dictionary) -> String:
+	return "%d · %s" % [int(row.get("resourceId", 0)), str(row.get("label", "Untitled"))]
+
+
+func _tooltip(row: Dictionary) -> String:
+	return "%s\nPicture %d · %d × %d" % [str(row.get("label", "")), int(row.get("resourceId", 0)), int(row.get("width", 0)), int(row.get("height", 0))]
 
 
 func _build_import_dialogs() -> void:
@@ -259,12 +281,14 @@ func _render_gallery(preferred_identity: String) -> void:
 	for value in _pictures:
 		var picture := value as Dictionary
 		var haystack := "%s %s" % [str(picture.get("label", "")), str(picture.get("resourceId", ""))]
-		if not query.is_empty() and not haystack.to_lower().contains(query):
+		if not query.is_empty() and not haystack.to_lower().contains(query) or not _frame.matches(picture):
 			continue
-		var index := _gallery.add_item("PICT %d · %s" % [int(picture.get("resourceId", 0)), str(picture.get("label", "Untitled picture"))], _placeholder_texture(picture))
+		var index := _gallery.add_item(_caption(picture), _placeholder_texture(picture))
+		_gallery.set_item_tooltip(index, _tooltip(picture))
 		_gallery.set_item_metadata(index, picture.duplicate(true))
 		if str(picture.get("identity", "")) == preferred_identity:
 			selection = index
+	_frame.present_catalog(_pictures, _gallery.item_count)
 	if _gallery.item_count == 0:
 		_clear_selection()
 		return
@@ -304,7 +328,7 @@ func _prepare_import(path: String) -> void:
 	_pending_path = path
 	_pending_image = image
 	_import_name.text = path.get_file().get_basename().replace("_", " ").replace("-", " ").capitalize()
-	_import_id.value = _next_picture_id()
+	_import_id.value = _next_picture_id() * _number_sign()
 	_import_dialog.dialog_text = "%s  ·  %d × %d" % [path.get_file(), image.get_width(), image.get_height()]
 	_import_dialog.popup_centered(Vector2i(640, 360))
 
@@ -312,7 +336,7 @@ func _prepare_import(path: String) -> void:
 func _confirm_import() -> void:
 	if _pending_image == null or _pending_image.is_empty():
 		return
-	await _emit_picture_import(_pending_path, _import_name.text.strip_edges(), int(_import_id.value), _pending_image, _import_dither.button_pressed)
+	await _emit_picture_import(_pending_path, _import_name.text.strip_edges(), int(_import_id.value) * _number_sign(), _pending_image, _import_dither.button_pressed)
 
 
 func _emit_picture_import(path: String, label: String, resource_id: int, image: Image, dither: bool) -> void:
@@ -347,22 +371,35 @@ func _confirm_remove() -> void:
 	confirmation.popup_centered(Vector2i(560, 240))
 
 
+## Special land stores Classic's negative ids; its authors see positive numbers.
+func _number_sign() -> int:
+	return 1
+
+
+func _number() -> int:
+	return int(_resource_id.value) * _number_sign()
+
+
+func _set_number(id: int) -> void:
+	_resource_id.value = id * _number_sign()
+
+
 func _clear_selection() -> void:
 	_selected_identity = ""
 	_selected_picture = {}
 	_name.text = ""
-	_resource_id.value = MIN_PICTURE_ID
+	_set_number(MIN_PICTURE_ID)
 	_dimensions.text = "—"
 	_payload.text = "—"
 	_source.text = "—"
 	_scope.text = "Scenario.rsrc"
-	_status.text = "No picture selected"
+	_status.text = "—"
 	_status.add_theme_color_override("font_color", Color("9eb1c2"))
 	_preview.texture = null
-	_empty_preview.text = "No picture selected"
+	_empty_preview.text = "No preview"
 	_empty_preview.visible = true
-	_apply.disabled = true
 	_remove.disabled = true
+	_frame.present_selection(false)
 	present_selection()
 
 

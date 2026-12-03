@@ -137,7 +137,7 @@ fn battle_copy_is_pure_then_atomic_durable_and_undoable_after_reopen() {
             &mut reopened,
             &store,
             "history.undo",
-            json!({"expectedRevision": 1})
+            json!({"expectedRevision": 1,"confirmOtherClient":true})
         )["ok"],
         true
     );
@@ -147,7 +147,7 @@ fn battle_copy_is_pure_then_atomic_durable_and_undoable_after_reopen() {
             &mut reopened,
             &store,
             "history.redo",
-            json!({"expectedRevision": 2})
+            json!({"expectedRevision": 2,"confirmOtherClient":true})
         )["ok"],
         true
     );

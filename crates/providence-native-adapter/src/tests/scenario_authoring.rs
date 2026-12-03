@@ -334,6 +334,8 @@ fn startup_validation_and_apply_reject_the_same_retained_filename_collision() {
     )
     .unwrap();
     assert_eq!(checked["valid"], false);
+    assert_eq!(checked["field"], "startup.markerFilename");
+    assert_eq!(checked["code"], "in-use");
     assert!(
         dispatch_result(
             &mut fixture.session,
@@ -351,6 +353,107 @@ fn startup_validation_and_apply_reject_the_same_retained_filename_collision() {
             json!({"expectedRevision":1,"startup":draft})
         )
         .is_err()
+    );
+}
+
+#[test]
+fn scenario_validation_errors_name_their_field() {
+    let mut session = EditorSession::new(demo_snapshot());
+    let startup = |name: &str, marker: &str, check: &str, map: &str| {
+        json!({"expectedRevision":0,"startup":{"name":name,"markerFilename":marker,"creatorUserCheck":check,
+            "recommendedPartyLevels":1,"maximumPartyLevels":10,
+            "startLocation":{"map":map,"coordinate":{"x":1,"y":2}}}})
+    };
+    let long = "x".repeat(300);
+    for (params, field, code) in [
+        (startup("", "Marker", "", "land:0"), "startup.name", "empty"),
+        (
+            startup(&long, "Marker", "", "land:0"),
+            "startup.name",
+            "unstorable",
+        ),
+        (
+            startup("Name", &long, "", "land:0"),
+            "startup.markerFilename",
+            "unstorable",
+        ),
+        (
+            startup("Name", "Global", "", "land:0"),
+            "startup.markerFilename",
+            "reserved",
+        ),
+        (
+            startup("Name", "Data XYZ", "", "land:0"),
+            "startup.markerFilename",
+            "reserved",
+        ),
+        (
+            startup("Name", "", "", "land:0"),
+            "startup.markerFilename",
+            "empty",
+        ),
+        (
+            startup("Name", "Act: II", "", "land:0"),
+            "startup.markerFilename",
+            "unportable",
+        ),
+        (
+            startup("Name", "Marker.", "", "land:0"),
+            "startup.markerFilename",
+            "unportable",
+        ),
+        (
+            startup("Name", "Marker", "→", "land:0"),
+            "startup.creatorUserCheck",
+            "unstorable",
+        ),
+        (
+            startup("Name", "Marker", "", "land:404"),
+            "startLocation.map",
+            "missing-map",
+        ),
+    ] {
+        let checked = dispatch_result(&mut session, "scenario-startup.validate", params).unwrap();
+        assert_eq!(
+            (checked["field"].as_str(), checked["code"].as_str()),
+            (Some(field), Some(code)),
+            "{checked}"
+        );
+    }
+    let restrictions = json!({"expectedRevision":0,"restrictions":{"maxPartySize":6,"maxLevel":0,
+        "description":"→","bannedRaces":[],"bannedCastes":[]}});
+    let checked =
+        dispatch_result(&mut session, "scenario-restrictions.validate", restrictions).unwrap();
+    assert_eq!(checked["field"], "campaign.restrictions.description");
+    for (key, field) in [
+        ("title", "campaign.contact.title"),
+        ("version", "campaign.version"),
+        ("date", "campaign.contact.date"),
+        ("author", "campaign.author"),
+        ("email", "campaign.contact.email"),
+        ("web", "campaign.contact.web"),
+        ("fee", "campaign.contact.fee"),
+        ("description", "campaign.description"),
+    ] {
+        let mut contact = json!({"title":"","version":"","date":"","author":"","email":"","web":"","fee":"","description":""});
+        contact[key] = json!("→");
+        let checked = dispatch_result(
+            &mut session,
+            "scenario-contact.validate",
+            json!({"expectedRevision":0,"contact":contact}),
+        )
+        .unwrap();
+        assert_eq!(checked["field"], field, "{checked}");
+    }
+    let valid = dispatch_result(
+        &mut session,
+        "scenario-startup.validate",
+        startup("Name", "Marker", "", "land:0"),
+    )
+    .unwrap();
+    assert_eq!(
+        (valid["valid"].as_bool(), valid["field"].is_null()),
+        (Some(true), true)
     );
 }
 

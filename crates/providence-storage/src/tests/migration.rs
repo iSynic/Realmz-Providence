@@ -1,5 +1,49 @@
 use super::*;
 
+fn strip_v39_v40_segments(manifest: &mut PortableSnapshotManifest) {
+    for key in [
+        "authoringTarget",
+        "scenarioActions",
+        "stateDefinitions",
+        "enhancedTimelines",
+        "statusEffects",
+        "recordScriptHooks",
+    ] {
+        manifest.segments.remove(key);
+    }
+}
+
+#[test]
+fn version_thirty_nine_migrates_losslessly_to_v40_preserving_safe_actions() {
+    let temporary = tempfile::tempdir().unwrap();
+    let mut project = snapshot("Safe action project");
+    project.authoring_target = providence_core::model::AuthoringTarget::RebuiltEnhanced;
+    let store = ProjectStore::create(temporary.path(), &project).unwrap();
+    let mut manifest = store
+        .portable_snapshot_manifest(&fs::read(store.snapshot_path()).unwrap())
+        .unwrap()
+        .unwrap();
+    manifest.snapshot_format_version = 39;
+    manifest.segments.remove("statusEffects");
+    manifest.segments.remove("recordScriptHooks");
+    manifest
+        .segments
+        .insert("formatVersion".into(), store.put_blob(b"39").unwrap());
+    fs::write(
+        store.snapshot_path(),
+        serde_json::to_vec(&manifest).unwrap(),
+    )
+    .unwrap();
+    let (_, migrated) = ProjectStore::open(temporary.path()).unwrap();
+    assert_eq!(migrated.format_version, SNAPSHOT_FORMAT_VERSION);
+    assert_eq!(
+        migrated.authoring_target,
+        providence_core::model::AuthoringTarget::RebuiltEnhanced
+    );
+    assert!(migrated.status_effects.is_empty());
+    assert!(migrated.record_script_hooks.is_empty());
+}
+
 #[test]
 fn version_thirty_seven_preserves_authored_state_and_requires_source_interpretation_review() {
     let temporary = tempfile::tempdir().unwrap();
@@ -11,6 +55,7 @@ fn version_thirty_seven_preserves_authored_state_and_requires_source_interpretat
         .unwrap();
     manifest.snapshot_format_version = 37;
     manifest.segments.remove("importInterpretationVersion");
+    strip_v39_v40_segments(&mut manifest);
     manifest
         .segments
         .insert("formatVersion".into(), store.put_blob(b"37").unwrap());
@@ -43,6 +88,7 @@ fn version_thirty_one_segmented_snapshot_reopens_without_inventing_quest_labels(
     manifest.segments.remove("classicRuleSelection");
     manifest.segments.remove("terrainMappings");
     manifest.segments.remove("importInterpretationVersion");
+    strip_v39_v40_segments(&mut manifest);
     manifest
         .segments
         .insert("formatVersion".into(), store.put_blob(b"31").unwrap());
@@ -76,6 +122,7 @@ fn version_thirty_one_history_reuses_the_migrated_base_snapshot() {
     base_manifest.segments.remove("classicRuleSelection");
     base_manifest.segments.remove("terrainMappings");
     base_manifest.segments.remove("importInterpretationVersion");
+    strip_v39_v40_segments(&mut base_manifest);
     base_manifest
         .segments
         .insert("formatVersion".into(), store.put_blob(b"31").unwrap());
@@ -119,6 +166,7 @@ fn version_thirty_two_segmented_snapshot_reopens_without_inventing_resource_remo
     manifest.segments.remove("classicRuleSelection");
     manifest.segments.remove("terrainMappings");
     manifest.segments.remove("importInterpretationVersion");
+    strip_v39_v40_segments(&mut manifest);
     manifest
         .segments
         .insert("formatVersion".into(), store.put_blob(b"32").unwrap());
@@ -156,6 +204,7 @@ fn version_thirty_three_segmented_snapshot_reopens_without_inventing_script_desc
     manifest.segments.remove("classicRuleSelection");
     manifest.segments.remove("terrainMappings");
     manifest.segments.remove("importInterpretationVersion");
+    strip_v39_v40_segments(&mut manifest);
     manifest
         .segments
         .insert("formatVersion".into(), store.put_blob(b"33").unwrap());
@@ -197,6 +246,7 @@ fn version_thirty_four_migration_preserves_descriptors_and_exact_original_startu
     manifest.segments.remove("classicRuleSelection");
     manifest.segments.remove("terrainMappings");
     manifest.segments.remove("importInterpretationVersion");
+    strip_v39_v40_segments(&mut manifest);
     manifest
         .segments
         .insert("formatVersion".into(), store.put_blob(b"34").unwrap());

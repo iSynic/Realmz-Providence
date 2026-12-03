@@ -97,7 +97,7 @@ pub fn pack_reference_library(root: &Path) -> Result<usize, StoreError> {
         names.push(name);
     }
     names.sort();
-    let temporary = NamedTempFile::new_in(root)?;
+    let temporary = NamedTempFile::new_in(crate::extended_length_path(root))?;
     let mut writer = ZipWriter::new(temporary.reopen()?);
     let options = SimpleFileOptions::default()
         .compression_method(CompressionMethod::Stored)
@@ -113,7 +113,7 @@ pub fn pack_reference_library(root: &Path) -> Result<usize, StoreError> {
     writer.finish().map_err(zip_error)?.sync_all()?;
     let packed = root.join(PACKED_BLOBS_FILE);
     temporary
-        .persist_noclobber(&packed)
+        .persist_noclobber(crate::extended_length_path(&packed))
         .map_err(|error| StoreError::Io(error.error))?;
     let staged = root.join("blobs.packing");
     fs::rename(root.join("blobs"), &staged)?;

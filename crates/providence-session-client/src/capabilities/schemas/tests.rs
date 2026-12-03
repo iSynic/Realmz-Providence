@@ -323,3 +323,85 @@ fn terrain_generation_inputs_are_closed_bounded_and_reviewed_before_apply() {
     assert!(validate(&apply_schema, &apply).is_err());
     assert!(by_method("terrain-generation.apply").unwrap().stageable);
 }
+
+#[test]
+fn rebuilt_enhanced_and_phase3_contracts_enforce_enums_bounds_and_closed_shapes() {
+    let (schema, mut params) = arguments(
+        "authoring-target.set",
+        json!({"operationId":"switch-target","target":"rebuilt-enhanced"}),
+    );
+    assert!(validate(&schema, &params).is_ok());
+    params["target"] = json!("unknown-target");
+    assert!(validate(&schema, &params).is_err());
+
+    let (schema, mut params) = arguments(
+        "status-effect.upsert",
+        json!({
+            "operationId":"upsert-bear",
+            "effect":{
+                "id":"dire_bear_form",
+                "name":"Dire Bear Form",
+                "kind":"form",
+                "tags":["shapeshift","magic"],
+                "durationUnit":"rounds",
+                "defaultDuration":6,
+                "stackMode":"refresh",
+                "maxStacks":1,
+                "impliesConditions":["runs-away","confused"],
+                "formOverlay":{
+                    "portraitResource":"cicn:257",
+                    "combatIconResource":"cicn:9000",
+                    "suppressEquipment":true,
+                    "lockedSlots":["weapon","shield"],
+                    "statOverrides":{"brawn":26},
+                    "attackOverrides":[{"name":"Claw","attacks":2,"diceCount":1,"diceSides":8,"damageBonus":4}],
+                    "grantedSpells":["classic.spell.1101"],
+                    "suppressedSpellSchools":["sorcerer"]
+                },
+                "modifiers":[{"stat":"armor","op":"add","value":3,"perStack":false}],
+                "hooks":{"onExpire":"bear_form_expire"}
+            }
+        }),
+    );
+    assert!(validate(&schema, &params).is_ok());
+    params["effect"]["impliesConditions"] = json!(["invented-condition"]);
+    assert!(validate(&schema, &params).is_err());
+    params["effect"]["impliesConditions"] = json!([]);
+    params["effect"]["formOverlay"]["lockedSlots"] = json!(["main_hand"]);
+    assert!(validate(&schema, &params).is_err());
+    params["effect"]["formOverlay"]["lockedSlots"] = json!(["weapon"]);
+    params["effect"]["unownedField"] = json!(true);
+    assert!(validate(&schema, &params).is_err());
+
+    let (schema, mut params) = arguments(
+        "script-hooks.set",
+        json!({
+            "operationId":"bind-hooks",
+            "ownerKind":"spell",
+            "ownerId":"classic.spell.1101",
+            "hooks":{"onCast":"cast_dire_bear"}
+        }),
+    );
+    assert!(validate(&schema, &params).is_ok());
+    params["ownerKind"] = json!("quest");
+    assert!(validate(&schema, &params).is_err());
+
+    let (schema, mut params) = arguments(
+        "enhanced-timeline.upsert",
+        json!({
+            "operationId":"upsert-timeline",
+            "timeline":{
+                "ownerId":"extra-action-point:69",
+                "steps":[{"kind":"call-scenario-action","action_id":"shrine_demo","arguments":{}}]
+            }
+        }),
+    );
+    assert!(validate(&schema, &params).is_ok());
+    params["timeline"]["steps"][0]["kind"] = json!("unknown-step");
+    assert!(validate(&schema, &params).is_err());
+
+    assert!(by_method("status-effect.upsert").unwrap().stageable);
+    assert!(by_method("script-hooks.set").unwrap().stageable);
+    assert!(by_method("scenario-action.apply-code").unwrap().stageable);
+    assert!(!by_method("status-effect.list").unwrap().stageable);
+}

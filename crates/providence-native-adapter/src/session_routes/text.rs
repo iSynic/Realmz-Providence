@@ -94,14 +94,20 @@ fn message_list(session: &mut EditorSession, params: Value) -> Result<Value, Str
         .unwrap_or_default()
         .trim()
         .to_lowercase();
+    // A "near limit" filter lists only strings at least this many characters long.
+    let minimum = params
+        .get("minimumCharacters")
+        .and_then(Value::as_u64)
+        .unwrap_or(0) as usize;
     let matches = session
         .snapshot()
         .messages
         .iter()
         .filter(|message| {
-            query.is_empty()
+            (query.is_empty()
                 || message.native_id.0.to_string().contains(&query)
-                || message.text.to_lowercase().contains(&query)
+                || message.text.to_lowercase().contains(&query))
+                && message.text.chars().count() >= minimum
         })
         .collect::<Vec<_>>();
     let total = matches.len();
@@ -116,9 +122,12 @@ fn message_list(session: &mut EditorSession, params: Value) -> Result<Value, Str
     } else {
         offset.min((total - 1) / limit * limit)
     };
-    let items = matches.into_iter().skip(offset).take(limit).map(|row| json!({
-        "identity":row.identity,"nativeId":row.native_id,"text":row.text.chars().take(160).collect::<String>(),"authored":row.authored
-    })).collect::<Vec<_>>();
+    let items = matches
+        .into_iter()
+        .skip(offset)
+        .take(limit)
+        .map(message_list_row)
+        .collect::<Vec<_>>();
     Ok(json!({
         "revision": session.revision(),
         "items": items,
@@ -128,6 +137,23 @@ fn message_list(session: &mut EditorSession, params: Value) -> Result<Value, Str
         "truncated": offset.saturating_add(limit) < total,
         "optionLabelsPresent": providence_core::text_authoring::option_labels_present(session.snapshot()),
     }))
+}
+
+/// A list row previews 160 characters, but its counts and export problems describe the whole string.
+fn message_list_row(row: &providence_core::model::ScenarioMessage) -> Value {
+    let feedback = providence_core::text_authoring::message_draft_feedback(&row.text);
+    json!({
+        "identity": row.identity,
+        "nativeId": row.native_id,
+        "text": row.text.chars().take(160).collect::<String>(),
+        "authored": row.authored,
+        "characters": row.text.chars().count(),
+        "encodedBytes": feedback.encoded_bytes,
+        "limit": feedback.limit,
+        "tooLong": feedback.too_long,
+        "unsupportedCharacters": feedback.replacement_characters,
+        "firstUnsupported": feedback.issues.first().map(|issue| issue.character.to_string()),
+    })
 }
 
 fn message_open(session: &mut EditorSession, params: Value) -> Result<Value, String> {

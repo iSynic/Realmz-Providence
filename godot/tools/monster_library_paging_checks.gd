@@ -27,6 +27,7 @@ class PagedBridge:
 static func verify(tree: SceneTree, check: Callable) -> void:
 	var bridge := PagedBridge.new()
 	var inventory := load("res://src/monster_library_inventory.tscn").instantiate() as Control
+	inventory.max_rows = 128 # one adapter page per view, so the pager carries the cross-page cases
 	tree.root.add_child(inventory)
 	inventory.attach(bridge)
 	await inventory.select_entry("entry:0")

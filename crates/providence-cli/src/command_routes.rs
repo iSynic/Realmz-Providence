@@ -59,6 +59,8 @@ type CommandHandler = fn(Arguments<'_>) -> ExitCode;
 
 const COMMANDS: &[(&str, CommandHandler)] = &[
     ("build-identity", build_identity_command),
+    ("host-catalog", host_catalog_command),
+    ("check-scripts", check_scripts_command),
     ("verify-foundation", verify_foundation_command),
     ("project-new", project_new_command),
     ("store-init", store_init_command),
@@ -648,5 +650,16 @@ fn inspect_simple_catalog_command(arguments: Arguments<'_>) -> ExitCode {
     match (arguments.next(), arguments.next()) {
         (Some(encounters), Some(messages)) => inspect_simple_catalog(&encounters, &messages),
         _ => usage_error("inspect-simple-catalog requires <Data ED path> <Data SD2 path>"),
+    }
+}
+
+fn host_catalog_command(_arguments: Arguments<'_>) -> ExitCode {
+    crate::safe_script_inspection::print_host_catalog()
+}
+
+fn check_scripts_command(arguments: Arguments<'_>) -> ExitCode {
+    match arguments.next() {
+        Some(path) => crate::safe_script_inspection::check_scripts(std::path::Path::new(&path)),
+        None => usage_error("check-scripts requires <snapshot JSON path>"),
     }
 }

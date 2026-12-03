@@ -23,7 +23,12 @@ pub(super) fn definition(
         magic_resistance: monster.magic_resistance,
         required_weapon: monster.required_weapon,
         magic_to_hit: monster.magic_to_hit,
+        // Castle's signed `traiter` byte is a team: 0 is the party's side and every other
+        // value is hostile (combatsetup.c counts nonzero as enemies; friend-or-foe tests
+        // compare values, so teams 1 and 2 fight each other). The boolean keeps only the
+        // party split; `retain_classic_sides` decides whether the exact byte must travel too.
         traitor: monster.traitor != 0,
+        classic_traitor: Some(monster.traitor),
         size: monster.size,
         type_flags: monster.type_flags.clone(),
         attack_count: monster.attack_count,
@@ -51,6 +56,7 @@ pub(super) fn definition(
         spell_points: monster.spell_points,
         experience: monster.experience,
         death_macro: monster.death_macro,
+        script_hooks: None,
     }
 }
 
@@ -131,4 +137,18 @@ fn item_ids(monster: &MonsterRecord) -> Vec<String> {
 
 pub(super) fn signed_magnitude(value: i16) -> u32 {
     i32::from(value).unsigned_abs()
+}
+
+/// Keeps every exact side only when the boolean would merge distinct teams: a catalog whose
+/// sides are all 0 or 1 publishes exactly as before, and any other side makes every Monster
+/// carry its byte so a v9 reader never infers one.
+pub(super) fn retain_classic_sides(monsters: Vec<&mut RebuiltV3MonsterDefinition>) {
+    if monsters
+        .iter()
+        .all(|monster| matches!(monster.classic_traitor, None | Some(0 | 1)))
+    {
+        for monster in monsters {
+            monster.classic_traitor = None;
+        }
+    }
 }

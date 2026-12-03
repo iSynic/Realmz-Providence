@@ -5,6 +5,7 @@ use providence_storage::ProjectStore;
 use serde_json::{Value, json};
 use std::{fs, io::Cursor, path::Path};
 
+mod monster_sides;
 mod player_maps;
 
 fn stored_request(

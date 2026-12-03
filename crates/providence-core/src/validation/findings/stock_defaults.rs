@@ -1,6 +1,7 @@
 use crate::{
-    model::{ItemRuleDefinition, ProjectOrigin, ProjectSnapshot, SpellDefinition, StableId},
+    model::{ItemRuleDefinition, ProjectSnapshot, SpellDefinition, StableId},
     references::{ReferenceDescriptor, TargetKind},
+    standard_record_callers::{StandardRecordCallers, copies_application_catalog},
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,13 +17,7 @@ pub(super) fn unused_defaults(
     references: &[ReferenceDescriptor],
     stock: StandardCatalog<'_>,
 ) -> BTreeSet<StableId> {
-    if !matches!(snapshot.origin, ProjectOrigin::Authored) {
-        return BTreeSet::new();
-    }
-    let called = references
-        .iter()
-        .map(|reference| (&reference.target_kind, reference.target_id.as_str()))
-        .collect::<BTreeSet<_>>();
+    let callers = StandardRecordCallers::new(references);
     let items = stock
         .items
         .iter()
@@ -33,32 +28,24 @@ pub(super) fn unused_defaults(
         .iter()
         .map(|row| (&row.id, row))
         .collect::<BTreeMap<_, _>>();
-    let has_source = |path: &str| {
-        snapshot
-            .classic_sources
-            .iter()
-            .any(|row| row.native_path == path)
-    };
     let mut unused = BTreeSet::new();
     // Explicit scenario imports and changed definitions remain actionable even
     // without callers. Only copied application defaults qualify here.
-    if !has_source("Data ID") {
+    if copies_application_catalog(snapshot, "Data ID") {
         for row in &snapshot.item_rules {
             let item = &row.definition;
             if items.get(&item.id).is_some_and(|stock| **stock == *item)
-                && !called.contains(&(&TargetKind::Item, item.id.0.as_str()))
-                && !called.contains(&(&TargetKind::Item, item.classic_id.to_string().as_str()))
+                && !callers.names(&TargetKind::Item, &item.id, item.classic_id)
             {
                 unused.insert(item.id.clone());
             }
         }
     }
-    if !has_source("Data S") {
+    if copies_application_catalog(snapshot, "Data S") {
         for row in &snapshot.standard_spells {
             let spell = &row.definition;
             if spells.get(&spell.id).is_some_and(|stock| **stock == *spell)
-                && !called.contains(&(&TargetKind::Spell, spell.id.0.as_str()))
-                && !called.contains(&(&TargetKind::Spell, spell.classic_id.to_string().as_str()))
+                && !callers.names(&TargetKind::Spell, &spell.id, spell.classic_id)
             {
                 unused.insert(spell.id.clone());
             }

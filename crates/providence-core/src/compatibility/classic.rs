@@ -32,6 +32,13 @@ fn classify_classic_slice_internal(
     application_media: Option<&ApplicationMediaCatalog>,
 ) -> TargetCompatibility {
     let (mut blockers, mut warnings) = reference_readiness::classic(snapshot, application_media);
+    if snapshot.authoring_target == crate::model::AuthoringTarget::RebuiltEnhanced {
+        blockers.push(blocker(
+            "classic.target.rebuilt-enhanced-only",
+            "This project targets Rebuilt Enhanced (Safe Scenario Actions / extended timelines) and publishes as a .realmz2 package rather than Classic Realmz binary folders.",
+            None,
+        ));
+    }
     imported_instruction::classify_opcode_92(snapshot, &mut blockers, &mut warnings);
     finding_groups::runtime_conditions(snapshot, &mut blockers, &mut warnings);
     blockers.extend(classic_global_macro_blockers(snapshot));

@@ -10,6 +10,7 @@ mod discovery_tests;
 mod economy;
 mod encounter_authoring;
 mod encounter_catalog;
+mod encounter_result_copy;
 mod encounters;
 mod extra_action_points;
 mod global_macro_catalog;
@@ -27,13 +28,16 @@ mod pictures;
 mod player_maps;
 mod project;
 mod random_rectangles;
+pub(crate) mod record_timelines;
 mod references;
 mod rules;
+mod safe_actions;
 mod scenario;
 mod scenario_validation;
 mod sounds;
 mod special_land;
 mod spells;
+mod status_effects;
 mod story_labels;
 mod string_navigation;
 mod terrain;
@@ -73,6 +77,12 @@ const FAMILY_HANDLERS: &[(&str, SessionHandler)] = &[
     ("option-label", story_labels::dispatch),
     ("quest", story_labels::dispatch),
     ("quest-label", story_labels::dispatch),
+    ("authoring-target", safe_actions::dispatch),
+    ("scenario-action", safe_actions::dispatch),
+    ("state-variable", safe_actions::dispatch),
+    ("enhanced-timeline", safe_actions::dispatch),
+    ("status-effect", status_effects::dispatch),
+    ("script-hooks", status_effects::dispatch),
     ("monster", monsters::dispatch),
     ("monster-description", monsters::dispatch),
     ("monster-reference", monsters::dispatch),

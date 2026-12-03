@@ -71,7 +71,19 @@ pub(crate) fn project_asset_list(session: &EditorSession, params: &Value) -> Res
         "limit": limit,
         "total": total,
         "truncated": offset.saturating_add(limit) < total,
+        "kindCounts": kind_counts(&session.snapshot().assets),
     }))
+}
+
+/// Browse facets: one count per asset kind over the whole unfiltered scenario
+/// scope, independent of the page, query, kind and status filters, so the
+/// counts beside every Browse row add up to All.
+fn kind_counts(assets: &[AssetDescriptor]) -> Value {
+    let mut counts = std::collections::BTreeMap::<&str, usize>::new();
+    for asset in assets {
+        *counts.entry(asset.kind.as_str()).or_default() += 1;
+    }
+    json!(counts)
 }
 
 fn compare_assets(left: &&AssetDescriptor, right: &&AssetDescriptor) -> std::cmp::Ordering {
@@ -241,10 +253,12 @@ fn asset_matches_query(asset: &AssetDescriptor, query: &str) -> bool {
 }
 
 fn preview_command(asset: &AssetDescriptor) -> Option<&'static str> {
+    if crate::icon_media::previews_as_icon(asset) {
+        return Some("icon.preview");
+    }
     match asset.kind.as_str() {
         "picture" => Some("picture.preview"),
         "sound" => Some("sound.preview"),
-        "icon" => Some("icon.preview"),
         "special-land-tile" => Some("special-land.preview"),
         "text-resource" => Some("text-resource.open"),
         _ => None,

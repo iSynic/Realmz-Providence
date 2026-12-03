@@ -194,7 +194,7 @@ func _choose_artwork(panel: Control, scope: String, current_icon: int) -> int:
 
 func _persist_and_restore(editor: ProvidenceItemEditor, original: Dictionary, applied_definition: Dictionary, assets_before: Dictionary, path: String) -> void:
 	await _shell._project_session.save()
-	assert(_shell._status.text.begins_with("Saved revision"))
+	assert(_shell._status.text == "Saved")
 	_shell._bridge.stop()
 	await _shell._project_session.open_project(path)
 	await _shell._navigation.select_tab(4)
@@ -206,7 +206,7 @@ func _persist_and_restore(editor: ProvidenceItemEditor, original: Dictionary, ap
 	assert(assets_restored.get("ok", false) and assets_restored.result.items == assets_before.result.items)
 	assert(assets_restored.result.total == assets_before.result.total)
 	await _shell._project_session.save()
-	assert(_shell._status.text.begins_with("Saved revision"))
+	assert(_shell._status.text == "Saved")
 	_shell._bridge.stop()
 	await _shell._project_session.open_project(path)
 	await _shell._navigation.select_tab(4)

@@ -109,6 +109,7 @@ func _check_workbench() -> void:
 	_check(workbench.form.visible and workbench.browser.detail.is_empty(), "Missing set did not clear record")
 	_check(not workbench.form.get_node("Content/SetPanel/MonsterSetToolbar/Sets/Normal").disabled, "Missing set trapped navigation")
 	_check(contexts[-1].is_empty(), "Missing set retained Inspector context")
+	await _check_empty_and_missing_sets(workbench, bridge)
 	workbench.form.set_requested.emit(0)
 	_check(not workbench.browser.detail.is_empty(), "Could not recover Normal after missing Mega")
 	await workbench._show_library({"projectRevision": 7, "protected": true, "entry": {
@@ -130,7 +131,7 @@ func _check_workbench() -> void:
 	_check(workbench.form.visible and not workbench.preview.visible, "Custom entry did not use the complete record form")
 	_check(workbench.draft.document.entry.identity == "library:custom:8", "Custom identity was replaced by scenario ID")
 	_check(workbench.form.get_node("Content/MonsterRecordActions/Restore").visible, "Override restore action is missing")
-	_check(not workbench.form.get_node("Content/SetPanel").visible, "Scenario sets leaked into Library template")
+	_check(not workbench.form.get_node("%Normal").visible and not workbench.form.get_node("%Variants").visible and workbench.form.get_node("%HideFromBestiary").visible and workbench.form.get_node("%HideFromBestiary").tooltip_text.contains("scenario copies of this entry"), "Scenario sets leaked into Library template, or its bestiary control moved or named a Normal set")
 	for button in workbench.form.get_node("Content/MonsterRecordActions").get_children():
 		if button is Button: _check(button.disabled, "Unconnected Custom Library mutation is enabled")
 	_check(workbench.custom_library.set_projection({"protected": false, "entry": {
@@ -153,6 +154,39 @@ func _check_workbench() -> void:
 	workbench.queue_free()
 	await process_frame
 	await _check_route_refresh()
+
+
+# The empty card already offers the Library, so an empty scenario's sidebar drops its button.
+func _check_empty_library_button(workbench: Control) -> void:
+	var catalog: Dictionary = workbench.browser.catalog
+	workbench.library.visible = false
+	workbench.browser.catalog = {"total": 0}
+	workbench._sync_empty_copy()
+	_check(not workbench.get_node("%Inventories/AddFromLibrary").visible and not workbench.scenario.get_node("%ScenarioSearch").visible and workbench.status.text == "No monsters yet", "An empty scenario repeated the Library button or kept a search in its sidebar")
+	workbench.browser.catalog = catalog
+	workbench._sync_empty_copy()
+	_check(workbench.get_node("%Inventories/AddFromLibrary").visible and workbench.scenario.get_node("%ScenarioSearch").visible, "A populated scenario lost its Library button or search")
+	workbench.library.visible = true
+
+
+# A missing set survives navigation restore without skipping the Library page, and Add variant
+# opens Variants without the copy-unchanged option a missing record cannot offer.
+func _check_empty_and_missing_sets(workbench: Control, bridge) -> void:
+	_check_empty_library_button(workbench)
+	var snapshot: Dictionary = workbench.selection_snapshot()
+	snapshot.libraryPage.query = "Restored Library query"
+	await workbench.restore_selection(snapshot)
+	_check(workbench.form.get_node("%MissingSet").visible and not workbench.form.get_node("%BodyScroll").visible, "Restoring a missing set reopened the empty record body")
+	_check(workbench.library.navigation_snapshot().query == "Restored Library query", "Restoring a missing set skipped the Library page")
+	var records = preload("res://src/monster_record_operations_controller.gd").new()
+	records.initialize(workbench, workbench.get_node("OperationReview"), null, null, func(): return bridge, func(_selection, _operation): return {"ok": true})
+	workbench.form.get_node("%AddVariant").pressed.emit()
+	await process_frame
+	var review: Window = workbench.get_node("OperationReview")
+	var kinds: Array = []
+	for index in review.get_node("%Operation").item_count: kinds.append(review.get_node("%Operation").get_item_metadata(index))
+	_check(review.visible and kinds.has("generate-variants") and not kinds.has("copy-all-sets"), "Add variant did not open Variants with only the options a missing set allows: %s" % [kinds])
+	review.hide()
 
 
 func _check_workbench_multiple(workbench: Control) -> void:
@@ -190,8 +224,11 @@ func _check_route_refresh() -> void:
 	await route.reload(combined)
 	_check(current.library.current_entry().projectRevision == 9 and current.draft.document.entry.identity == "library:stock:0", "Activation did not restore the selected Library entry at the new revision")
 	route.clear_selection()
-	await route.reload(CombinedBridge.new())
-	_check(current.library.current_entry().is_empty() and current.preview.current_identity().is_empty(), "A replacement project inherited the previous Library selection")
+	var replacement := CombinedBridge.new()
+	replacement.revision = 3
+	await route.reload(replacement)
+	# A fresh project opens on its own first Library entry, read at its own revision.
+	_check(current.library.current_entry().get("entry", {}).get("identity", "") == current.library.first_identity() and current.library.current_entry().projectRevision == 3, "A replacement project did not open on its own first Library entry")
 	route.queue_free()
 	await process_frame
 
@@ -210,7 +247,8 @@ func _run() -> void:
 	_check(bridge.calls[-1].params.limit == 128, "Catalog request lost its bound")
 	_check((await state.load_page(128)).ok and bridge.calls[-1].params.offset == 128, "Page offset was lost")
 	_check((await state.open_record(1)).ok and not state.detail.is_empty(), "Exact Normal selection failed")
-	_check(not (await state.switch_set(-1)).ok, "Missing Mega unexpectedly opened")
+	var missing := await state.switch_set(-1)
+	_check(missing.ok and int(missing.get("missingSet", 0)) == -1 and not bridge.calls[-1].method.contains("open"), "Missing Mega was not reported as an absent set without a read")
 	_check(state.detail.is_empty() and state.native_id == 1, "Missing variant retained old detail or lost identity")
 	_check(state.catalog.items[0].selectedIdentity == null, "Display-label fallback became selected detail")
 	_check((await state.switch_set(0)).ok, "Returning to Normal did not reopen the exact record")
@@ -278,7 +316,7 @@ func _check_inventory_scene() -> void:
 	var badges := rows.get_child(0).get_node("Contents/Facts/SetBadges")
 	_check(badges.visible and badges.get_child_count() == 3, "Scenario row lost the three set badges")
 	_check(badges.get_node("Normal").get_meta("availability") == "available" and badges.get_node("Normal").get_meta("current_set"), "Normal availability/current set did not follow the projection")
-	_check(badges.get_node("Mega").get_meta("availability") == "missing" and badges.get_node("Mega").text.contains("—"), "Missing Mega set is indistinguishable without color")
+	_check(badges.get_node("Mega").get_meta("availability") == "missing" and badges.get_node("Mega").text == "no Mega", "Missing Mega set is indistinguishable without color")
 	badges.set_availability([0], -1)
 	_check(badges.get_node("Mega").get_meta("current_set") and badges.get_node("Mega").get_meta("availability") == "missing", "Current missing set was fabricated as available")
 	badges.set_availability(null, 0)

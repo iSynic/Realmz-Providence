@@ -1,6 +1,8 @@
 use crate::model::{ClassicAction, ProjectSnapshot};
 use serde::Serialize;
 
+mod scenario_actions;
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QuestOccurrence {
@@ -51,6 +53,7 @@ pub(super) fn derive(
             });
         }
     }
+    scenario_actions::derive(s, &mut out);
     for row in &mut out {
         if let Some(record) = records.iter().find(|r| r.identity == row.source) {
             row.source_label = super::labels::source_label(record, &row.field);

@@ -11,6 +11,7 @@ signal save_requested
 signal compile_requested
 signal commands_requested
 signal search_requested
+signal authoring_target_requested
 
 @onready var command_title: Label = %CommandTitle
 @onready var undo_button: Button = %Undo
@@ -20,13 +21,18 @@ signal search_requested
 @onready var commit_button: Button = %CommitEdit
 @onready var commands_button: Button = %Commands
 @onready var search_button: Button = %Search
+@onready var target_button: Button = %AuthoringTarget
 var route_has_commit := true
 var compact_commit := false
+## True while a scenario is open read-only: nothing can be applied or saved.
+var viewing := false
 
 
-func set_project_identity(project_id: String, project_backed: bool) -> void:
+func set_project_identity(project_id: String, project_backed: bool, viewed_scenario := "") -> void:
 	var label: Label = $ProvidenceBrand/ProjectName
 	label.text = "No project open" if project_id.is_empty() else (project_id if project_backed else "Example — " + project_id)
+	viewing = not viewed_scenario.is_empty()
+	if viewing: label.text = "Viewing — %s · read-only" % viewed_scenario.get_file()
 	label.tooltip_text = label.text
 
 
@@ -42,6 +48,7 @@ func present_document(identity: String, view: Control, special_land_world: bool)
 	if not str(chrome.applyLabel).is_empty(): commit_button.text = chrome.applyLabel
 	commit_button.disabled = not chrome.canApply
 	if view.has_method("can_apply_draft"): commit_button.disabled = not view.can_apply_draft()
+	if viewing: commit_button.disabled = true
 	set_route_has_commit(chrome.showApply, chrome.compactApply)
 
 
@@ -53,7 +60,17 @@ func set_location(title: String) -> void:
 func _ready() -> void:
 	resized.connect(_update_compact_layout)
 	resized.connect(queue_redraw)
+	if target_button != null:
+		target_button.pressed.connect(func(): authoring_target_requested.emit())
 	call_deferred("_update_compact_layout")
+
+
+func set_authoring_target(target: String) -> void:
+	if target_button == null: return
+	var enhanced := target == "rebuilt-enhanced"
+	target_button.text = "Rebuilt Enhanced" if enhanced else "Classic"
+	target_button.add_theme_color_override("font_color", Color("#5eead4") if enhanced else Color("#ffd37a"))
+	target_button.tooltip_text = "Target: Rebuilt Enhanced (.realmz2 ready · Classic folder export off)" if enhanced else "Target: Classic Compatible (8 steps · Classic folder & .realmz2 export)"
 
 
 func _update_compact_layout() -> void:
@@ -78,8 +95,12 @@ func set_session_state(connected: bool, busy: bool, recovery: bool, project_back
 	search_button.tooltip_text = "Search Scenario · Ctrl+Shift+F" if not search_button.disabled else (
 		"Reopen the project before searching." if recovery else "Wait for the current operation." if busy else "Open a project to search content and links.")
 	$Validate.disabled = not connected or busy or recovery
-	$Save.disabled = not connected or busy or recovery
+	$Save.disabled = not connected or busy or recovery or viewing
+	$Save.tooltip_text = "A viewed scenario is read-only. Import it into a project to edit and save." if viewing else ""
 	$Compile.disabled = not connected or not project_backed or busy or recovery
+	if target_button != null:
+		target_button.visible = connected
+		target_button.disabled = not connected or busy or recovery
 	if not connected:
 		set_location("No document open")
 		undo_button.disabled = true

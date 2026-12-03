@@ -36,7 +36,7 @@ pub(super) fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
         .unwrap_or(Path::new("."));
     let mut temporary = tempfile::Builder::new()
         .prefix(".providence-stuffit-")
-        .tempfile_in(parent)
+        .tempfile_in(providence_storage::extended_length_path(parent))
         .map_err(|error| error.to_string())?;
     temporary
         .write_all(bytes)
@@ -57,7 +57,7 @@ pub(super) fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     }
     drop(restored);
     temporary
-        .persist_noclobber(path)
+        .persist_noclobber(providence_storage::extended_length_path(path))
         .map_err(|error| format!("Could not publish StuffIt archive: {}", error.error))?;
     #[cfg(unix)]
     std::fs::File::open(parent).and_then(|directory| directory.sync_all()).map_err(|error| format!("Publication outcome unknown: StuffIt archive exists, but directory durability could not be confirmed: {error}"))?;

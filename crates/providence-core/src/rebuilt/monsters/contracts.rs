@@ -1,5 +1,6 @@
 use crate::model::StableId;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,6 +29,11 @@ pub struct RebuiltV3MonsterDefinition {
     pub required_weapon: i8,
     pub magic_to_hit: i8,
     pub traitor: bool,
+    /// Castle's exact signed side byte. A catalog carries it on every Monster only when some
+    /// side is neither 0 nor 1; then `traitor` cannot distinguish rival hostile teams and the
+    /// package needs schema v9. Otherwise it is absent and `traitor` is exact.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classic_traitor: Option<i8>,
     pub size: i8,
     pub type_flags: Vec<i8>,
     pub attack_count: i8,
@@ -51,6 +57,8 @@ pub struct RebuiltV3MonsterDefinition {
     pub spell_points: i16,
     pub experience: i16,
     pub death_macro: i16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub script_hooks: Option<BTreeMap<String, StableId>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

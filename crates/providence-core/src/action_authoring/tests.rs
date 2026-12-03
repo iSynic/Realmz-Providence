@@ -274,6 +274,32 @@ fn target_queries_are_searchable_and_cursor_bounded() {
 }
 
 #[test]
+fn an_exact_target_query_names_one_record_regardless_of_page_size() {
+    let mut snapshot = ProjectSnapshot::new_authored(StableId("project".into()));
+    for id in 0..300 {
+        snapshot.messages.push(ScenarioMessage {
+            identity: StableId(format!("message:{id}")),
+            native_id: NativeRecordId(id),
+            text: format!("Line {id}"),
+            authored: true,
+        });
+    }
+    let query = |search: &str| ActionTargetQuery {
+        kind: ActionTargetKind::Message,
+        search: search.into(),
+        cursor: None,
+        limit: 1,
+        context: ActionTargetContext::default(),
+    };
+    let exact = list_targets(&snapshot, &query("=290")).unwrap();
+    assert_eq!(exact.total, 1);
+    assert_eq!(exact.items[0].value, 290);
+    let substring = list_targets(&snapshot, &query("29")).unwrap();
+    assert!(substring.total > 1 && substring.items[0].value != 290);
+    assert_eq!(list_targets(&snapshot, &query("=999")).unwrap().total, 0);
+}
+
+#[test]
 fn direct_actions_expose_source_backed_choices_signs_and_targets() {
     let snapshot = ProjectSnapshot::new_authored(StableId("direct-actions".into()));
     let describe = |opcode, value| {

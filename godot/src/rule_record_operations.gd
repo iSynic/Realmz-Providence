@@ -24,7 +24,8 @@ func review_record(action: String, destination := -1) -> void:
 	if action == "copy": params.copySource = _view.draft.document.get("copySource")
 	if action == "clear": params.classicId = int(_view.selected_definition().classicId)
 	var method := "rule.clear.review" if action == "clear" else "rule.allocation.review"
-	var response: Dictionary = await _operations.run_workflow(_read_bridge.call(), "Review Rule " + action, func(operation): return await operation.request(method, params))
+	var label := "%s %s" % [{"copy": "Duplicate", "new": "New", "clear": "Clear"}.get(action, action.capitalize()), _view.rule_kind]
+	var response: Dictionary = await _operations.run_workflow(_read_bridge.call(), label, func(operation): return await operation.request(method, params))
 	if context.generation != _generation.call() or context.state != _view.read_state(): return
 	if not response.get("ok", false):
 		if _review.visible: _review.show_failure(str(response.get("error", "This destination is unavailable.")))

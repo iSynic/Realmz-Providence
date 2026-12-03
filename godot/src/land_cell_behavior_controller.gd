@@ -60,7 +60,7 @@ func _matches(origin: Dictionary) -> bool:
 
 func open(focus: Control = null) -> Dictionary:
 	if _map.selected_cell.x < 0 or _map.is_dungeon or _bridge == null or not _pending.is_empty(): return _stale()
-	_focus = focus if focus != null else _default_focus
+	_focus = focus if focus != null and focus.is_visible_in_tree() else _default_focus
 	var origin := {"identity":_map.identity,"x":_map.selected_cell.x,"y":_map.selected_cell.y,"generation":_generation}
 	var params := {"identity":origin.identity,"x":origin.x,"y":origin.y,"expectedRevision":int(_read_context.call().revision)}
 	var response := await _operations.run_workflow(_bridge,"Open cell behavior",func(operation): return await operation.request("land-cell.open",params),null,true)

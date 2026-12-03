@@ -114,6 +114,7 @@ fn a_failure_that_advanced_a_session_requires_reopen_instead_of_a_later_checkpoi
         result: None,
         error: Some("late step failed".into()),
         outcome_unknown: None,
+        error_detail: None,
     };
     let mut advanced = failure(1);
     crate::transport::reject_unacknowledged_mutation(&mut advanced, true);

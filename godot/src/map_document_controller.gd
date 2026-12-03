@@ -16,6 +16,8 @@ var selected_cell := Vector2i(-1, -1)
 var original_tile := 0
 var selected_action_point: Dictionary = {}
 var maps: Array = []
+# The author-facing name of the open map, such as "Land 0 · Oakhaven Vale".
+var title := ""
 var refresh_selection: Callable
 
 var _land: ProvidenceLandEditor
@@ -25,6 +27,8 @@ var _sidebar: ProvidenceMapContextSidebar
 var _bridge: RefCounted
 var _operations: ProvidenceEditorOperation
 var _generation := 0
+# Per-map zoom and pan for this editor session; a map opens at Fit only the first time.
+var _views: Dictionary = {}
 
 
 func initialize(land: ProvidenceLandEditor, dungeon: Control, inspector: ProvidenceMapInspector, sidebar: ProvidenceMapContextSidebar, operations: ProvidenceEditorOperation) -> void:
@@ -39,6 +43,7 @@ func attach_session(bridge: RefCounted) -> void:
 	_generation += 1
 	_land.cancel_paint_stroke()
 	_bridge = bridge
+	_views.clear()
 
 
 func teardown() -> void:
@@ -167,6 +172,7 @@ func _session_changed() -> Dictionary:
 
 func apply_document(result: Dictionary, reset_selection: bool) -> void:
 	var map: Dictionary = result.get("map", {})
+	if reset_selection: _remember_view()
 	identity = str(map.get("identity", ""))
 	_land.document_identity = identity if str(map.get("levelType","land"))=="land" else ""
 	is_dungeon = str(map.get("levelType", "land")) == "dungeon"
@@ -174,7 +180,8 @@ func apply_document(result: Dictionary, reset_selection: bool) -> void:
 	preview_view.get_node("%MapEditorPreview").set_blockers(result.get("losBlockers", []))
 	_sidebar.set_selected_map(identity)
 	_inspector.set_commit_allowed(not is_dungeon, "Dungeon cells use bounded primitive commands in the dedicated Dungeon Editor." if is_dungeon else "Commit this one signed-short land tile.")
-	_land.set_map_title("%s %d  ·  %s  ·  90 × 90" % [str(map.get("levelType", "land")).to_upper(), int(map.get("nativeIndex", 0)), str(map.get("name", "Unnamed Map")).to_upper()])
+	title = "%s %d · %s" % [str(map.get("levelType", "land")).capitalize(), int(map.get("nativeIndex", 0)), str(map.get("name", "Unnamed Map"))]
+	_land.set_map_title(title)
 	_land.name = str(map.get("name", "Land Map"))
 	if reset_selection:
 		selected_cell = Vector2i(-1, -1)
@@ -191,8 +198,41 @@ func apply_document(result: Dictionary, reset_selection: bool) -> void:
 	preview_view.get_node("%RandomRegionOverlay").set_document(identity, (map.get("runtime") if map.get("runtime") is Dictionary else {}).get("randomRectangles", []))
 	_land.set_view_projection({} if is_dungeon else result)
 	_dungeon.set_view_projection(result if is_dungeon else {})
+	if reset_selection: _recall_view()
 	tile_catalog_changed.emit(result.get("tileCatalog", {}))
 	document_opened.emit(map, reset_selection)
+
+
+func _map_canvas() -> ProvidenceMapCanvas:
+	return (_dungeon if is_dungeon else _land).get_node("%DungeonMapCanvas" if is_dungeon else "%LandMapCanvas")
+
+
+func _remember_view() -> void:
+	if identity.is_empty(): return
+	var state := _map_canvas().read_navigation_state()
+	_views[identity] = {"zoom": state.zoom, "pan": state.pan}
+
+
+func _recall_view() -> void:
+	if _views.has(identity): _recall_when_laid_out(_map_canvas(), identity, true)
+
+
+# A canvas without a size would clamp the remembered pan away, so the recall waits through
+# every resize that still leaves it empty. Opening another map meanwhile cancels it.
+func _recall_when_laid_out(canvas: ProvidenceMapCanvas, map_identity: String, clear_cell: bool) -> void:
+	if map_identity != identity or not _views.has(identity): return
+	if canvas.size.x >= 1.0 and canvas.size.y >= 1.0:
+		_restore_view(canvas, clear_cell)
+		return
+	var retry := _recall_when_laid_out.bind(canvas, map_identity, false)
+	if not canvas.resized.is_connected(retry): canvas.resized.connect(retry, CONNECT_ONE_SHOT)
+
+
+func _restore_view(canvas: ProvidenceMapCanvas, clear_cell: bool) -> void:
+	var state := canvas.read_navigation_state()
+	state.merge(_views[identity], true)
+	if clear_cell: state.cell = [-1, -1]
+	canvas.restore_navigation_state(state)
 
 
 func apply_atlas(atlas: Dictionary) -> bool:
@@ -285,8 +325,7 @@ func _apply_history_terrain_delta(projection: Dictionary) -> bool:
 		if selected_cell == Vector2i(int(cell.x), int(cell.y)):
 			original_tile = int(cell.tile)
 	_land.apply_terrain_delta({"terrainCells": cells})
-	_land.get_node("%MapEditorPreview").apply_blocker_delta(cells)
-	_land.get_node("%MapViewOverlay").apply_cell_delta(cells)
+	_land.apply_display_hints(cells)
 	if selected_cell.x >= 0: _land.select_cell(selected_cell.x, selected_cell.y, false)
 	return true
 

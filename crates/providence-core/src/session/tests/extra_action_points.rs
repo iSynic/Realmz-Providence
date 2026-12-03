@@ -257,7 +257,7 @@ fn extra_action_point_creation_materializes_dense_classic_rows_and_is_undoable()
 }
 
 #[test]
-fn certified_foreign_suffix_is_never_used_for_xap_growth() {
+fn native_xap_id_is_not_limited_by_a_hash_specific_extent() {
     let mut snapshot = sample_snapshot();
     snapshot.classic_sources.push(ClassicSourceBlob {
         native_path: "Data ED3".into(),
@@ -266,22 +266,22 @@ fn certified_foreign_suffix_is_never_used_for_xap_growth() {
         ),
         byte_length: 86_040,
     });
-    let before = snapshot.clone();
     let mut session = EditorSession::new(snapshot);
-    let error = session
+    session
         .execute(ExpectedRevisionCommand {
             expected_revision: Revision(0),
             command: EditorCommand::CreateExtraActionPoint {
                 native_id: Some(NativeRecordId(394)),
             },
         })
-        .expect_err("the foreign suffix is preserved source, not free XAP storage");
+        .expect("valid native IDs remain addressable independently of a source hash");
     assert!(
-        error
-            .to_string()
-            .contains("certified foreign Data ED3 suffix")
+        session
+            .snapshot()
+            .extra_action_points
+            .iter()
+            .any(|row| row.native_id.0 == 394)
     );
-    assert_eq!(session.snapshot(), &before);
 }
 
 fn snapshot_with_extra_action_links() -> ProjectSnapshot {

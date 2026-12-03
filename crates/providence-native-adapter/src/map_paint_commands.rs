@@ -61,6 +61,11 @@ pub(super) fn paint_raw_cells(
             })
             .collect::<Vec<_>>()
     );
+    result["displayHints"] = crate::map_display_hints::for_positions(
+        session,
+        map,
+        positions.iter().map(|cell| (cell.x, cell.y)),
+    );
     result["terrainCells"] = json!(
         positions
             .iter()
@@ -94,11 +99,28 @@ pub(super) fn dispatch(
     let mut result = if method == "map.preview-terrain" {
         json!({"revision": session.revision(), "mapIdentity": identity})
     } else {
-        execute(
+        let mut result = execute(
             session,
             params,
-            EditorCommand::PaintLandTerrain { identity, paint },
-        )?
+            EditorCommand::PaintLandTerrain {
+                identity: identity.clone(),
+                paint,
+            },
+        )?;
+        if let Some(map) = session
+            .snapshot()
+            .world
+            .maps
+            .iter()
+            .find(|map| map.identity == identity)
+        {
+            result["displayHints"] = crate::map_display_hints::for_positions(
+                session,
+                map,
+                preview.painted_cells.iter().map(|cell| (cell.x, cell.y)),
+            );
+        }
+        result
     };
     let fields = result
         .as_object_mut()

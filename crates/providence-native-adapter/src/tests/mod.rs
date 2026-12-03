@@ -24,11 +24,13 @@ mod durable_acknowledgement;
 mod economy_import;
 mod empty_record_import;
 mod encounter_import;
+mod encounter_result_timelines;
 mod extra_code_repairs;
 mod global_macro_authoring;
 mod icon_import;
 mod import_repair;
 mod item_drafts;
+mod item_empty_slots;
 mod item_import;
 mod item_stock;
 mod labels;
@@ -48,6 +50,7 @@ mod monster_library;
 mod monster_library_authoring;
 mod monster_library_defaults;
 mod native_record_preservation;
+mod phase3_routes;
 mod picture_import;
 mod player_map_authoring;
 mod player_map_import;
@@ -57,13 +60,16 @@ mod random_regions;
 mod reachability;
 mod readiness;
 mod rebuilt_encounters;
+mod record_bases;
 mod reference_libraries;
 mod rule_authoring;
 mod rule_import;
 mod rule_view_source;
+mod scenario_action_uses;
 mod scenario_authoring;
 mod scenario_metadata;
 mod scenario_preflight;
+mod scenario_view;
 mod shop_browsing;
 mod sound_import;
 mod source_annex_refresh;
@@ -136,8 +142,8 @@ fn empty_runtime_scenario() -> providence_core::rebuilt::RebuiltV3ScenarioDocume
             temple: None,
         },
         programs: Vec::new(),
-        scenario_actions: [],
-        state_definitions: [],
+        scenario_actions: Vec::new(),
+        state_definitions: Vec::new(),
         migrations: [],
         extra_code_tail: None,
     }

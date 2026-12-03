@@ -91,6 +91,9 @@ func _ready() -> void:
 	_source_browser.callers_requested.connect(func(record): _link_selection = record; discovery_requested.emit("incoming"))
 	_inflation.text_changed.connect(_inflation_changed)
 	_stock.item_selected.connect(_stock_selected)
+	_stock.item_clicked.connect(func(index: int, _at: Vector2, _button: int):
+		var metadata: Variant = _stock.get_item_metadata(index)
+		if metadata is Dictionary and metadata.get("add", false) and _item_search.editable: _item_search.grab_focus())
 	_add_stock.pressed.connect(_add_selected_stock)
 	_replace_stock.pressed.connect(_replace_selected_stock)
 	_clear_slot.pressed.connect(_clear_selected_stock)
@@ -109,16 +112,16 @@ func _ready() -> void:
 
 func _summary_label(summary: Dictionary) -> String:
 	var native_id := int(summary.get("nativeId", -1))
-	return "Shop %03d · %d%% · %d active · %d problem%s" % [
-		native_id, int(summary.get("inflation", 0)), int(summary.get("activeItems", 0)),
-		int(summary.get("problems", 0)), "" if int(summary.get("problems", 0)) == 1 else "s",
-	]
+	var problems := int(summary.get("problems", 0))
+	return "Shop %03d · %d%% · %d active%s" % [native_id, int(summary.get("inflation", 0)), int(summary.get("activeItems", 0)),
+		"" if problems == 0 else " · %d problem%s" % [problems, "" if problems == 1 else "s"]]
 
 
 func _render_draft(record: Dictionary) -> void:
 	_link_selection.clear()
 	_rendering = true
-	_identity.text = "SHOP %03d  ·  %s" % [_applied_native_id, str(record.get("identity", ""))]
+	_identity.text = "Shop %03d" % _applied_native_id
+	_identity.tooltip_text = str(record.get("identity", ""))
 	_inflation.text = str(int(record.get("inflation", 0)))
 	_rendering = false
 	_refresh_record_items()
@@ -145,21 +148,34 @@ func _refresh_record_items() -> void:
 			var quantity := int(quantities[slot]) if slot < quantities.size() else 0
 			var metadata := row_artwork(item_id)
 			metadata["slot"] = slot
-			var row := _stock.add_item("QTY %3d   %s · %03d   %s (%d)" % [quantity, CATEGORY_NAMES[category], slot - start, str(metadata.name), item_id])
+			var row := _stock.add_item("%s   ×%d   · %s" % [str(metadata.name), quantity, CATEGORY_NAMES[category]])
 			_stock.set_item_metadata(row, metadata)
+			_stock.set_item_tooltip(row, "Item %d · %s slot %d" % [item_id, CATEGORY_NAMES[category], slot - start])
 			apply_known_row_artwork(_stock, row, metadata)
 			if selected_slots.has(slot): _stock.select(row, false)
 			active += 1
 		category_counts.append(active)
 	var category_text := PackedStringArray()
-	for index in range(CATEGORY_NAMES.size()): category_text.append("%s %d" % [CATEGORY_NAMES[index], category_counts[index]])
+	for index in range(CATEGORY_NAMES.size()):
+		if category_counts[index] > 0: category_text.append("%s %d" % [CATEGORY_NAMES[index], category_counts[index]])
 	_category_summary.text = "  ·  ".join(category_text)
 	if _stock.item_count == 0:
 		_stock.add_item("No active stock before the five category terminators.")
 		_stock.set_item_disabled(0, true)
+	_add_stock_hint_row()
 	_stock.get_v_scroll_bar().set_deferred("value", scroll)
 	_rendering = false
 	_update_quantity_from_selection()
+
+
+# A muted trailing row points at the item pool; it is not a stock slot and cannot be selected.
+func _add_stock_hint_row() -> void:
+	if _draft_record.is_empty(): return
+	var row := _stock.add_item("+ Add item")
+	_stock.set_item_metadata(row, {"slot": -1, "add": true})
+	_stock.set_item_selectable(row, false)
+	_stock.set_item_custom_fg_color(row, Color(0.62, 0.694, 0.761))
+	_stock.set_item_tooltip(row, "Choose an item in Add items, set its quantity, then choose Add to stock.")
 
 
 func _clear_document() -> void:
@@ -175,7 +191,7 @@ func _clear_document() -> void:
 
 func _inflation_changed(_value: String) -> void:
 	if _rendering or _draft_record.is_empty(): return
-	var parsed := _parse_i16(_inflation, "Inflation")
+	var parsed := _parse_i16(_inflation, "Price inflation")
 	if parsed.get("ok", false): _draft_record.inflation = parsed.value
 	_state_serial += 1
 	_draft_serial += 1
@@ -279,16 +295,16 @@ func _confirm_clear_stock() -> void:
 	_update_authoring_state()
 
 
-func _validate_draft() -> Dictionary:
-	if _draft_record.is_empty(): return {}
-	var parsed := _parse_i16(_inflation, "Inflation")
-	return {} if parsed.get("ok", false) else parsed
+func _draft_problems() -> Array:
+	if _draft_record.is_empty(): return []
+	var parsed := _parse_i16(_inflation, "Price inflation")
+	return [] if parsed.get("ok", false) else [parsed]
 
 
 func _synchronize_draft_from_controls() -> void:
 	if _draft_record.is_empty(): return
 	var before := _draft_record.duplicate(true)
-	var parsed := _parse_i16(_inflation, "Inflation")
+	var parsed := _parse_i16(_inflation, "Price inflation")
 	if parsed.get("ok", false): _draft_record.inflation = parsed.value
 	if _draft_record != before and not _form_dirty:
 		_draft_serial += 1
@@ -311,7 +327,10 @@ func _update_economy_actions() -> void:
 	_replace_stock.disabled = not editing or not has_item or not has_slot
 	_clear_slot.disabled = not editing or not has_slot
 	_clear_stock.disabled = not editing
-	_quantity.editable = editing and has_slot
+	# Quantity belongs to a selected stock slot; without one it is hidden rather than shown as 0.
+	preload("res://src/spin_box_read_only.gd").apply(_quantity, not (editing and has_slot))
+	_quantity.visible = has_slot
+	%QuantityLabel.visible = has_slot
 	_update_item_navigation()
 
 
@@ -380,8 +399,6 @@ func _apply_record_artwork(icon_id: int, texture: Texture2D) -> void:
 			apply_known_row_artwork(_stock, row, metadata)
 
 
-func _ready_reason() -> String:
-	return ""
 
 
 func _read_catalog(operation: ProvidenceEditorOperation) -> Dictionary:
@@ -399,8 +416,18 @@ func _accept_list_result(result: Dictionary) -> void:
 
 func _render_record_list() -> void:
 	super._render_record_list()
-	_record_status.text = "%d / %d SHOPS%s" % [_records.item_count, _browser_all_total, " · first 128" if _browser_truncated else ""]
-	if _records.item_count == 0: _record_status.text += " · no matches"
+	var shown := str(_browser_all_total) if _records.item_count == _browser_all_total else "%d of %d" % [_records.item_count, _browser_all_total]
+	_record_status.text = "SHOPS (%s%s)" % [shown, ", first 128" if _browser_truncated else ""]
+	if _records.item_count == 0 and _browser_all_total > 0: _record_status.text += " · no matches"
+
+
+func _has_any_records() -> bool:
+	return _browser_all_total > 0
+
+
+func _show_empty_state(empty: bool) -> void:
+	super._show_empty_state(empty)
+	find_child("Filters", true, false).visible = not empty
 
 
 func _refresh_shop_browser() -> void:

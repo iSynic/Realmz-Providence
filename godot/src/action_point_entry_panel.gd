@@ -58,10 +58,10 @@ func _render() -> void:
 
 
 func _state_text() -> String:
-	if _moved: return "Moving this AP marks the destination on Apply. Apply before changing its marker."
+	if _moved: return "Moving this Action Point marks the new square on Apply. Apply before changing its marker."
 	if not _facts.get("markerEditable", false): return str(_facts.get("markerReason", "Entry marker unavailable."))
 	var pending: Variant = draft_value()
 	if pending != null:
 		return "Draft: marker %s → %s on Apply." % ["present" if _facts.get("entryMarker") == true else "absent", "present" if pending else "absent"]
-	var chance := "Applied state · chance %d%%%s." % [int(_facts.get("chancePercent", 0)), " (dormant)" if not _facts.get("chancePositive", false) else ""]
-	return chance + " Chance and step edits preserve this tile."
+	var shown := "Shown on the map." if _facts.get("entryMarker") == true else "Not shown on the map."
+	return shown + ("" if _facts.get("chancePositive", false) else " Dormant until its chance to run is above 0%.")

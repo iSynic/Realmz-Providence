@@ -91,6 +91,8 @@ func _run() -> void:
 	_check(view.get_node("%CheckAgain").disabled and view._rows.is_empty(), "No-project state retained previous findings")
 	view.free()
 	await process_frame
+	await _check_publish_gate()
+	await _check_gate_bounded_wait()
 	if not _failed:
 		print("PROVIDENCE_ISSUES_WORKBENCH_OK certified-viewports=2 ultrawide=1 themes=3 densities=2 keyboard=verified source=exact")
 	quit(1 if _failed else 0)
@@ -183,3 +185,60 @@ func _check_uncalled_filter(view: Control) -> void:
 	toggle.toggled.emit(true)
 	view.attach(view.state._bridge, 18)
 	_check(not toggle.button_pressed, "Project attachment retained caller filtering")
+
+
+# A clean editing pass must not read as "no problems" while the package is refused.
+func _check_publish_gate() -> void:
+	var view = load("res://src/issues_workbench.tscn").instantiate()
+	root.add_child(view)
+	await _settle()
+	view.state.status = "clean"
+	var routes: Array = []
+	var opened: Array = []
+	view.route_requested.connect(func(route: String): routes.append(route))
+	view.blocker_open_requested.connect(func(reference: Dictionary): opened.append(reference))
+	view.set_publish_gate("unknown", [], "")
+	_check(view.get_node("%CleanState").visible and not view.get_node("%CleanTitle").text.contains("no problems"), "Issues called a scenario clean before its publish check reported")
+	view.set_publish_gate("checking", [], "")
+	_check(not view.get_node("%CleanTitle").text.contains("no problems") and view.get_node("%GoToPublish").disabled, "Issues called a scenario clean before the publish check finished")
+	view.set_publish_gate("blocked", [{"text": "662 · Totem uses Extra Action Point 69, which does not exist.", "source": "classic.item.662", "field": "special[4]"}], "Rebuilt")
+	var rows: VBoxContainer = view.get_node("%BlockerRows")
+	_check(view.get_node("%BlockedState").visible and not view.get_node("%CleanCenter").visible and rows.count() == 1, "Issues hid the record that blocks publishing")
+	_check(view.get_node("%CleanHeading").text == "Issues · 1 blocker", "The blocked Issues heading lost its count")
+	rows.get_child(0).pressed.emit()
+	view.get_node("%OpenReadiness").pressed.emit()
+	# A 300-character sentence trims beside Open record instead of pushing it out of the row.
+	view.size = Vector2(1500, 752)
+	view.set_publish_gate("blocked", [{"text": "Item 662 · " + "Crown of Safe Return uses a missing point. ".repeat(7), "source": "classic.item.662", "field": "special[4]"}], "Rebuilt")
+	await _settle()
+	var long_row: Button = rows.get_child(0)
+	var action: Control = long_row.get_child(0).get_child(-1)
+	_check(long_row.get_global_rect().encloses(action.get_global_rect()) and long_row.size.x <= rows.size.x + 1 and long_row.tooltip_text.begins_with("Item 662"), "A long blocker sentence pushed Open record out of its row")
+	_check(opened == [{"source": "classic.item.662", "field": "special[4]"}] and routes == ["linter.readiness"], "Blocking record or readiness route did not open")
+	view.set_publish_gate("clear", [], "Rebuilt")
+	_check(view.get_node("%CleanTitle").text == "This scenario has no problems" and not view.get_node("%BlockedState").visible, "A publishable scenario lost its clean answer")
+	view.free()
+	await process_frame
+
+
+# An operation that never reports completion must not leave Issues checking forever.
+func _check_gate_bounded_wait() -> void:
+	var gate = preload("res://src/issues_publish_gate.gd").new()
+	var operation := ProvidenceEditorOperation.new()
+	root.add_child(operation)
+	operation.busy = true
+	gate.configure(operation)
+	gate.wait_for_session_ms = 50
+	var statuses: Array = []
+	gate.changed.connect(func(status, _blockers, _target): statuses.append(status))
+	await gate.check(RefCounted.new())
+	_check(statuses == ["checking", "busy"], "A stuck operation must end the publish check wait as busy, got %s" % [statuses])
+	# Open and Save finish without `completed`; their busy change alone must end the wait.
+	var woke := [false]
+	var waiter := func(): await gate._wait_for_session(10000); woke[0] = true
+	waiter.call()
+	await process_frame
+	operation.busy_changed.emit(false, "Open")
+	await process_frame
+	_check(woke[0] and operation.busy_changed.get_connections().is_empty(), "The publish check wait ignored a busy change that had no completion signal")
+	operation.free()

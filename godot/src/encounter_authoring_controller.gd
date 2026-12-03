@@ -26,11 +26,53 @@ func initialize(view: ProvidenceEncounterRecordEditor, operations: ProvidenceEdi
 	view.copy_catalog_handler = copy_catalog
 	view.create_handler = create; view.copy_handler = copy_source
 	if view is ProvidenceRogueEncounterEditor: view.owner_page_handler = owner_page
-	if view is ProvidenceTimedEncounterEditor: view.cell_handler = load_cells
+	if view is ProvidenceTimedEncounterEditor:
+		view.cell_handler = load_cells
+		view.extra_action_point_create_requested.connect(_create_extra_action_point)
+		view.extra_action_point_discard_requested.connect(_discard_extra_action_point)
 	view.target_handler = find_targets; view.message_handler = create_message; view.reconcile_handler = reconcile
 	view.reference_open_requested.connect(navigation.open_script_target)
 	view.sound_preview_requested.connect(navigation.preview_script_sound)
 	view.get_node("FailureDialog/Body/Actions/CloseFailure").pressed.connect(view.close_failure)
+
+
+func view() -> ProvidenceEncounterRecordEditor: return _view
+
+
+## Creates an empty Extra Action Point and links it from the open Timed draft,
+## which stays unapplied, instead of leaving the encounter for Scripts.
+func _create_extra_action_point() -> void:
+	if _operations.busy or _view.draft.is_empty(): return
+	var response := await _operations.run_workflow(_read_bridge.call(), "Create Extra Action Point", _new_extra_action_point)
+	if not response.get("ok", false): _view.show_failure(response)
+
+
+## Removes the Extra Action Point a Timed draft created and unlinked, unless it
+## has changed or gained a use since; the view says which happened. A second
+## + New asks while its own create is still running, so this waits for it.
+func _discard_extra_action_point(native_id: int, created_revision: int) -> void:
+	await _operations.wait_until_idle()
+	var response := await _operations.run_workflow(_read_bridge.call(), "Remove unused Extra Action Point", func(operation: ProvidenceEditorOperation) -> Dictionary:
+		var removed := await operation.request("extra-action-point.discard-unused", {"expectedRevision": int(_read_context.call().revision), "source": "extra-action-point:%d" % native_id, "createdRevision": created_revision})
+		if removed.get("ok", false) and removed.result.get("deleted", false): projection_applied.emit(removed.result.get("change", removed.result))
+		return removed)
+	if response.get("ok", false): (_view as ProvidenceTimedEncounterEditor).report_reverted_extra_action_point(native_id, bool(response.result.get("deleted", false)), str(response.result.get("reason", "")))
+	else: (_view as ProvidenceTimedEncounterEditor).report_reverted_extra_action_point(native_id, false, "")
+
+
+func _new_extra_action_point(operation: ProvidenceEditorOperation) -> Dictionary:
+	var identity := _view.selected_identity()
+	var response := await operation.request("extra-action-point.create", {"expectedRevision": int(_read_context.call().revision)})
+	if not response.get("ok", false): return response
+	var change := (response.result as Dictionary).get("change", response.result) as Dictionary
+	projection_applied.emit(change)
+	var created: Array = (change.get("changedEntities", []) as Array).filter(func(value): return str(value).begins_with("extra-action-point:"))
+	# Create also blanks any skipped numbers below the new point; the new point is the highest.
+	if not created.is_empty() and identity == _view.selected_identity():
+		var native_id: int = created.map(func(value): return int(str(value).get_slice(":", 1))).max()
+		(_view as ProvidenceTimedEncounterEditor).adopt_extra_action_point(native_id, int(change.get("revision", _read_context.call().revision)))
+		await _resolve_references(operation, {})
+	return response
 
 
 func teardown() -> void:
@@ -98,6 +140,8 @@ func commit(submitted: Dictionary) -> void:
 	var response := await _operations.run_workflow(_read_bridge.call(), "Apply encounter", _commit.bind(submitted), null, true)
 	if not response.get("ok", false): _view.show_failure(response)
 	_accept_draft.call(response)
+	# Rows summarize the record (its Extra Action Point, day, returned results).
+	if response.get("ok", false): await refresh_catalog()
 
 
 func _commit(operation: ProvidenceEditorOperation, submitted: Dictionary) -> Dictionary:
@@ -196,7 +240,7 @@ func _resolve_references(operation: ProvidenceEditorOperation, document: Diction
 		if not field is ProvidenceEncounterReferenceField or field.value == field.none_value: continue
 		var key: String = field.field_key
 		var target_id: int = field.value
-		var query := {"kind": field.target_kind, "search": str(field.resolved_value()), "limit": 128, "context": _view.target_context(field)}
+		var query := {"kind": field.target_kind, "search": "=%d" % field.resolved_value(), "limit": 8, "context": _view.target_context(field)}
 		var result := await _target_read(operation, query)
 		if epoch != _generation or identity != _view.selected_identity(): return
 		if not result.get("ok", false): continue
@@ -245,6 +289,8 @@ func reconcile() -> void:
 		elif outcome == "different":
 			var retained: Dictionary = _uncertain_intent.draft if bool(_uncertain_intent.creating) else _view.draft
 			_view.show_comparison(response.result.document, retained)
+			# The author now reviews the draft against the current record.
+			if _operations.record_sync != null: _operations.record_sync.rebase_current(int(response.result.revision))
 		_view.revision = int(response.result.revision)
 		_view.refresh_state()
 	_uncertain_intent.clear()

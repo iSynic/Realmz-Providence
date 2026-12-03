@@ -1,6 +1,9 @@
 class_name ProvidenceExtraActionPointEditor
 extends VBoxContainer
 
+const LegacyLabels = preload("res://src/action_point_legacy_labels.gd")
+const LegacyTree = preload("res://src/legacy_action_tree.gd")
+
 signal discovery_requested(direction: String)
 signal navigation_requested(action: Callable, destination: String)
 
@@ -25,13 +28,20 @@ signal delete_requested(source: String, confirmed: bool)
 signal compile_requested
 signal selection_changed(extra_action_point: Dictionary, references: Array)
 signal apply_state_changed(can_apply: bool)
+signal enhanced_timeline_apply_requested(owner_id: String, timeline: Dictionary)
+signal enhanced_timeline_clear_requested(owner_id: String)
+signal scenario_action_open_requested(action_id: String)
+signal route_requested(identity: String)
+
+
+func owns_apply_action() -> bool:
+	return true
 
 
 func route_identity() -> String:
 	return "scripts.macros"
 
 var _summaries: Array = []
-var _total_records := 0
 var _document: Dictionary = {}
 var _saved_record_draft: Dictionary = {}
 var _references: Array = []
@@ -39,10 +49,7 @@ var _used_by: Array = []
 var _attachments: Array = []
 var _working_actions: Array = []
 var _revision := 0
-var _page_offset := 0
-var _page_limit := 128
-var _catalog_filter := "all"
-var _catalog_counts := {}
+var _catalog := ProvidenceExtraActionPointCatalog.new()
 var _search_generation := 0
 var _updating := false
 var _selected_action_slot := -1
@@ -50,10 +57,6 @@ var commit_handler: Callable
 var _draft_controls_locked := false
 @onready var _list: ItemList = %ExtraActionPointCollection
 @onready var _search: LineEdit = %ExtraActionPointSearch
-@onready var _inventory_summary: Label = %ExtraActionPointInventorySummary
-@onready var _previous_page: Button = %ExtraActionPointPreviousPage
-@onready var _next_page: Button = %ExtraActionPointNextPage
-@onready var _page_status: Label = %ExtraActionPointPageStatus
 @onready var _identity: Label = %ExtraActionPointIdentity
 @onready var _descriptor: LineEdit = %ExtraActionPointDescriptor
 @onready var _door_id: SpinBox = %ClassicDoorId
@@ -80,6 +83,8 @@ var _draft_controls_locked := false
 @onready var _duplicate_button: Button = %DuplicateExtraActionPoint
 @onready var _delete_button: Button = %DeleteExtraActionPoint
 @onready var _delete_confirmation: ConfirmationDialog = %DeleteExtraActionPointConfirmation
+@onready var _enhanced_timeline: PanelContainer = %EnhancedTimelinePanel
+var _draft_footer := ProvidenceScriptDraftFooter.new()
 
 
 func focus_source(identity: String, slot: int, field: String) -> bool:
@@ -98,6 +103,7 @@ func draft_focus_fallback() -> Control:
 
 func _ready() -> void:
 	%DiscardExtraActionPoint.pressed.connect(discard_draft)
+	_draft_footer.bind(%DraftFooter, %DraftState, %GoToIssue, _commit, %DiscardExtraActionPoint, _enhanced_timeline, func(): preload("res://src/editor_draft_apply.gd").focus_error(draft_error(), draft_focus_fallback()))
 	_semantic_steps.target_search_requested.connect(func(query): action_target_search_requested.emit(query))
 	_semantic_steps.form_describe_requested.connect(func(query, request_id, slot): action_form_describe_requested.emit(query, request_id, slot))
 	_semantic_steps.validation_changed.connect(_update_validation)
@@ -106,24 +112,26 @@ func _ready() -> void:
 	_semantic_steps.preview_requested.connect(func(kind, id, identity, status):
 		if kind == "sound": sound_preview_requested.emit(id, identity, status)
 		elif kind == "sound-stop": sound_stop_requested.emit())
-	var filters := _catalog_filters()
-	for filter in filters:
-		var button := get_node("ExtraActionPointEditorSurface/ExtraActionPointMasterDetail/ExtraActionPointMasterPanel/ExtraActionPointMaster/ExtraActionPointFilters/" + filters[filter]) as Button
-		button.pressed.connect(_set_catalog_filter.bind(filter))
+	_catalog.bind(self, has_unapplied_changes)
+	_list.item_selected.connect(_tint_rows)
+	_catalog.query_changed.connect(func(): catalog_query_requested.emit(selected_identity()))
 	_create_button.pressed.connect(func(): create_requested.emit())
+	%EmptyCreate.pressed.connect(func(): create_requested.emit())
+	%EmptyOpenScenarioActions.pressed.connect(func(): route_requested.emit("scripts.scenario-actions"))
 	_duplicate_button.pressed.connect(func(): duplicate_requested.emit(str(_document.get("identity", ""))))
 	_delete_button.pressed.connect(_show_delete_confirmation)
 	_delete_confirmation.confirmed.connect(func(): delete_requested.emit(str(_document.get("identity", "")), true))
 	_descriptor.text_changed.connect(func(_text): _update_validation())
+	# The name stops at 560 px on wide screens; the record buttons stay right.
+	_descriptor.get_parent().resized.connect(func(): _descriptor.custom_minimum_size.x = clampf(_descriptor.get_parent().size.x - 640.0, 160.0, 560.0))
+	if _enhanced_timeline != null:
+		_enhanced_timeline.set_allowed_context("action")
+		_enhanced_timeline.timeline_apply_requested.connect(func(owner_id, timeline): enhanced_timeline_apply_requested.emit(owner_id, timeline))
+		_enhanced_timeline.timeline_clear_requested.connect(func(owner_id): enhanced_timeline_clear_requested.emit(owner_id))
+		_enhanced_timeline.open_scenario_action_requested.connect(func(action_id): scenario_action_open_requested.emit(action_id))
+		_enhanced_timeline.draft_changed.connect(_update_validation)
 	_create_button.disabled = false
-	_actions.set_column_title(0, "Slot")
-	_actions.set_column_title(1, "Action")
-	_actions.set_column_title(2, "Target")
-	_actions.set_column_title(3, "State")
-	_actions.set_column_custom_minimum_width(0, 38)
-	_actions.set_column_custom_minimum_width(1, 104)
-	_actions.set_column_expand(2, true)
-	_actions.set_column_custom_minimum_width(3, 66)
+	LegacyTree.configure(_actions)
 
 
 func selected_identity() -> String:
@@ -133,17 +141,19 @@ func selected_identity() -> String:
 func set_summaries(result: Dictionary, revision: int, preferred_identity: String = "") -> void:
 	var previous_identity := preferred_identity if not preferred_identity.is_empty() else str(_document.get("identity", ""))
 	_summaries = result.get("items", []) as Array
-	_total_records = int(result.get("total", _summaries.size()))
-	_page_offset = int(result.get("offset", 0))
-	_page_limit = int(result.get("limit", _page_limit))
-	_catalog_counts = (result.get("counts", {}) as Dictionary).duplicate(true)
 	_revision = revision
+	_catalog.present(result)
+	# The open record stays listed, marked, when the filter or search no longer
+	# matches it, so an Apply that changes what they select does not close it.
+	var open := selected_identity()
+	var narrowed := _catalog.filter != "all" or not _search.text.strip_edges().is_empty()
+	if narrowed and not open.is_empty() and open == preferred_identity and not _summaries.any(func(row): return str(row.get("identity", "")) == open):
+		_summaries = _summaries + [{"identity": open, "nativeId": int(_document.get("nativeId", 0)), "descriptor": str(_document.get("descriptor", "")), "filteredOut": true}]
 	_render_list(previous_identity)
-	_render_catalog_controls()
 
 
 func list_query() -> Dictionary:
-	return {"offset": 0, "limit": 128, "search": _search.text, "filter": _catalog_filter}
+	return _catalog.query(_search.text)
 
 
 func set_document(result: Dictionary) -> void:
@@ -157,7 +167,6 @@ func set_document(result: Dictionary) -> void:
 	_revision = int(result.get("revision", _revision))
 	_empty_state.hide()
 	_record_header.show()
-	_validation.show()
 	_step_authoring.hide()
 	_semantic_steps.show()
 	_populate_document()
@@ -170,7 +179,32 @@ func set_document(result: Dictionary) -> void:
 	if previous_identity == str(_document.get("identity", "")):
 		preload("res://src/record_navigation.gd").focus_action(_actions, _action_target, previous_slot, false)
 	restore_catalog_selection()
+	_sync_timeline_surface()
 	selection_changed.emit(_document.duplicate(true), _references.duplicate(true))
+
+
+func set_enhanced_timeline_context(target: String, actions: Array) -> void:
+	if _enhanced_timeline == null: return
+	_enhanced_timeline.set_authoring_target(target)
+	_catalog.classic_target = target != "rebuilt-enhanced"
+	%EnhancedHint.visible = not _catalog.classic_target
+	%EmptyOpenScenarioActions.visible = not _catalog.classic_target
+	_catalog.render()
+	_enhanced_timeline.set_available_actions(actions)
+	_sync_timeline_surface()
+
+
+func set_enhanced_timeline(owner_id: String, timeline: Variant) -> void:
+	if _enhanced_timeline == null: return
+	_enhanced_timeline.set_timeline(owner_id, timeline, _document.get("actions", []) as Array)
+	_sync_timeline_surface()
+
+
+func _sync_timeline_surface() -> void:
+	if _enhanced_timeline == null or _semantic_steps == null: return
+	var enhanced := _enhanced_timeline.visible and not _document.is_empty()
+	_semantic_steps.visible = not enhanced and not _document.is_empty()
+	_update_validation()
 
 
 func set_action_catalog(page: Dictionary) -> void:
@@ -194,7 +228,7 @@ func _open_semantic_target(kind: String, native_id: int, identity: String, conte
 
 
 func read_state() -> Dictionary:
-	return {"identity": str(_document.get("identity", "")), "draft": _record_draft(), "query": _search.text, "filter": _catalog_filter, "offset": _page_offset, "slot": _selected_action_slot, "step": _semantic_steps.read_state()}
+	return {"identity": str(_document.get("identity", "")), "draft": _record_draft(), "query": _search.text, "filter": _catalog.filter, "unused": _catalog.show_unused, "offset": _catalog.offset, "slot": _selected_action_slot, "step": _semantic_steps.read_state()}
 
 
 func read_navigation_state() -> Dictionary:
@@ -208,9 +242,10 @@ func prime_navigation_state(state: Dictionary) -> void:
 	_search.set_block_signals(true)
 	_search.text = str(state.get("query", ""))
 	_search.set_block_signals(false)
-	_catalog_filter = str(state.get("filter", "all"))
-	_page_offset = maxi(0, int(state.get("offset", 0)))
-	_render_catalog_controls()
+	_catalog.filter = str(state.get("filter", "all"))
+	_catalog.show_unused = bool(state.get("unused", false))
+	_catalog.offset = maxi(0, int(state.get("offset", 0)))
+	_catalog.render()
 
 
 func restore_navigation_state(state: Dictionary) -> void:
@@ -227,6 +262,7 @@ func restore_catalog_selection() -> void:
 	var scroll := _list.get_v_scroll_bar().value
 	preload("res://src/record_navigation.gd").select_summary(_list, _summaries, str(_document.get("identity", "")))
 	_list.get_v_scroll_bar().value = scroll
+	_tint_rows()
 
 
 func accept_saved_document(document: Dictionary) -> void:
@@ -261,25 +297,37 @@ func trusted_applied_native_id(draft_active := false) -> int:
 
 
 func has_unapplied_changes() -> bool:
-	return not _document.is_empty() and (_semantic_steps.has_unapplied_changes() or not preload("res://src/document_value_equality.gd").equal(_record_draft(), _saved_record_draft))
+	return not _document.is_empty() and (_record_dirty() or _draft_footer.timeline_dirty())
+
+
+func _record_dirty() -> bool:
+	return _semantic_steps.has_unapplied_changes() or not preload("res://src/document_value_equality.gd").equal(_record_draft(), _saved_record_draft)
+
+
+func set_timeline_commit_handler(handler: Callable, applied := Callable()) -> void:
+	_draft_footer.timeline_commit_handler = handler
+	_draft_footer.timeline_applied_handler = applied
 
 
 func discard_draft() -> void:
 	_semantic_steps.discard_draft()
 	_apply_saved_header()
+	_draft_footer.discard_timeline()
 	_update_validation()
 
 
+# One Apply commits the Enhanced timeline and the record draft together. Both
+# paths re-read the list rows inside their own workflow.
 func commit_selected() -> void:
 	if _document.is_empty():
 		return
-	var problem := str(draft_error().get("error", ""))
+	var problem := _draft_footer.first_issue(str(draft_error().get("error", "")))
 	if not problem.is_empty():
 		_validation.text = problem
 		return
+	var record_dirty := _record_dirty()
 	var draft := _record_draft()
-	if commit_handler.is_valid(): await commit_handler.call(draft)
-	else: row_update_requested.emit(draft)
+	await _draft_footer.apply(record_dirty, draft, commit_handler, row_update_requested.emit)
 
 
 func set_compile_available(available: bool, reason: String = "") -> void:
@@ -289,38 +337,39 @@ func set_compile_available(available: bool, reason: String = "") -> void:
 
 func _render_list(preferred_identity: String) -> void:
 	_list.clear()
-	var visible_indexes: Array[int] = []
 	for index in range(_summaries.size()):
 		var summary := _summaries[index] as Dictionary
-		var problem_count := int(summary.get("problems", 0))
-		var suffix := "  ·  %d problem%s" % [problem_count, "" if problem_count == 1 else "s"] if problem_count > 0 else ""
-		var descriptor := str(summary.get("descriptor", "")).strip_edges()
-		_list.add_item("%03d  %s  ·  %d uses%s" % [
-			int(summary.get("nativeId", 0)),
-			descriptor if not descriptor.is_empty() else str(summary.get("label", "Unnamed Extra AP")),
-			int(summary.get("usedBy", 0)),
-			suffix,
-		])
+		var hidden := bool(summary.get("filteredOut", false))
+		if not hidden and not _catalog.visible_in_list(summary): continue
+		_list.add_item(ProvidenceExtraActionPointCatalog.row_text(summary))
 		_list.set_item_metadata(_list.item_count - 1, index)
-		if problem_count > 0:
-			_list.set_item_custom_fg_color(_list.item_count - 1, Color("ff9cad"))
-		visible_indexes.append(index)
-	_inventory_summary.text = "%d shown  |  %d matching  |  %d total" % [_list.item_count, _total_records, int(_catalog_counts.get("all", _total_records))]
+		# Unused slots and scripts nothing calls read quieter than called ones.
+		var tint := Color("ff9cad") if int(summary.get("problems", 0)) > 0 else (Color("6a7886") if hidden or bool(summary.get("likelyPadding", false)) or bool(summary.get("authoredWithoutKnownCaller", false)) or bool(summary.get("runtimeResidue", false)) else Color())
+		_list.set_meta("tint_%d" % (_list.item_count - 1), tint)
 	if _list.item_count == 0:
 		_document.clear()
 		_clear_document()
 		return
 	var visible_index := 0
-	for index in range(visible_indexes.size()):
-		var summary := _summaries[visible_indexes[index]] as Dictionary
+	for row in range(_list.item_count):
+		var summary := _summaries[int(_list.get_item_metadata(row))] as Dictionary
 		if str(summary.get("identity", "")) == preferred_identity:
-			visible_index = index
+			visible_index = row
 			break
 		if preferred_identity.is_empty() and int(summary.get("problems", 0)) > 0:
-			visible_index = index
+			visible_index = row
 			break
 	_list.select(visible_index)
+	_tint_rows()
+	if _document.is_empty(): %EmptyTitle.text = "Opening %s…" % _list.get_item_text(visible_index).get_slice("  ·", 0).strip_edges()
 	_select_summary(visible_index)
+
+
+# A selected row reads in the normal selected text colour; muted tints apply
+# only to rows that are not selected.
+func _tint_rows(_index := -1) -> void:
+	for row in _list.item_count:
+		_list.set_item_custom_fg_color(row, Color() if _list.is_selected(row) else _list.get_meta("tint_%d" % row, Color()))
 
 
 func _select_summary(visible_index: int) -> void:
@@ -363,86 +412,11 @@ func _render_actions() -> void:
 	_apply_action.disabled = true
 	_repair_action.disabled = true
 	_peek_action.disabled = true
-	var native_id := int(_document.get("nativeId", 0))
-	for slot in range(8):
-		var action := _action_for_slot(slot)
-		var raw_opcode := int(action.get("rawOpcode", 0))
-		var opcode := _normalized_opcode(raw_opcode)
-		var target := int(action.get("targetNativeId", 0))
-		var reference := _reference_for_action(slot)
-		var state := str(reference.get("resolution", "not typed"))
-		var target_kind := str(reference.get("targetKind", _target_kind(opcode))).replace("-", " ").capitalize()
-		var item := _actions.create_item(root)
-		item.set_text(0, "%02d" % slot)
-		item.set_text(1, "—" if action.is_empty() else "%d · %s" % [raw_opcode, _opcode_label(opcode)])
-		item.set_text(2, "—" if action.is_empty() else "%s %d" % [target_kind, target])
-		item.set_text(3, "%s · %d…%d" % [
-			"Unused" if action.is_empty() else state.capitalize(),
-			native_id * 40 + 24 + slot * 2,
-			native_id * 40 + 25 + slot * 2,
-		])
-		item.set_metadata(0, {"slot": slot, "rawOpcode": raw_opcode, "target": target})
-		if state != "resolved" and state != "not typed" and not action.is_empty():
-			item.set_custom_color(2, Color("f09a82"))
-			item.set_custom_color(3, Color("f09a82"))
+	LegacyTree.render(_actions, root, _working_actions, _references, int(_document.get("nativeId", 0)))
 
 
 func _render_attachments() -> void:
-	for child in _attachment_panel.get_children():
-		child.queue_free()
-	var heading := Label.new()
-	heading.text = "OPCODE 92 ATTACHMENTS  ·  DATA EDCD PRIMARY + REQUIRED ROW + 1"
-	heading.add_theme_color_override("font_color", Color("d6b875"))
-	_attachment_panel.add_child(heading)
-	if _attachments.is_empty():
-		var empty := Label.new()
-		empty.text = "No opcode 92 slot in this record."
-		empty.add_theme_color_override("font_color", Color("8fa0ad"))
-		_attachment_panel.add_child(empty)
-		return
-	for value in _attachments:
-		var attachment := value as Dictionary
-		var group := VBoxContainer.new()
-		group.name = "Opcode92Slot%d" % int(attachment.get("slot", 0))
-		var label := Label.new()
-		label.text = "Slot %d · random-region shape mutation" % int(attachment.get("slot", 0))
-		group.add_child(label)
-		group.add_child(_extra_code_row_editor("Primary", attachment.get("primary", {}) as Dictionary))
-		group.add_child(_extra_code_row_editor("Companion", attachment.get("secondary", {}) as Dictionary))
-		_attachment_panel.add_child(group)
-
-
-func _extra_code_row_editor(label_text: String, row: Dictionary) -> Control:
-	var line := HBoxContainer.new()
-	var label := Label.new()
-	label.text = "%s row" % label_text
-	label.custom_minimum_size.x = 112
-	line.add_child(label)
-	if row.is_empty():
-		var missing := Label.new()
-		missing.text = "Missing — required for opcode 92"
-		missing.add_theme_color_override("font_color", Color("f09a82"))
-		line.add_child(missing)
-		return line
-	var fields: Array[SpinBox] = []
-	for value in row.get("values", []) as Array:
-		var field := SpinBox.new()
-		field.min_value = -32768
-		field.max_value = 32767
-		field.value = int(value)
-		field.custom_minimum_size.x = 92
-		fields.append(field)
-		line.add_child(field)
-	var save := Button.new()
-	save.text = "Apply EDCD %d" % int(row.get("nativeId", 0))
-	save.pressed.connect(func() -> void:
-		var values: Array = []
-		for field in fields:
-			values.append(int(field.value))
-		extra_code_update_requested.emit({"nativeId": int(row.get("nativeId", 0)), "values": values})
-	)
-	line.add_child(save)
-	return line
+	preload("res://src/extra_code_attachment_rows.gd").render(_attachment_panel, _attachments, extra_code_update_requested.emit)
 
 
 func _select_action() -> void:
@@ -457,9 +431,9 @@ func _select_action() -> void:
 	_action_opcode.value = int(row.get("rawOpcode", 0))
 	_action_target.value = int(row.get("target", 0))
 	_apply_action.disabled = _selected_action_slot < 0
-	var opcode := _normalized_opcode(int(_action_opcode.value))
+	var opcode := LegacyTree.normalized_opcode(int(_action_opcode.value))
 	_repair_action.disabled = _selected_action_slot < 0 or not [1, 4, 39].has(opcode)
-	_repair_action.text = "Retarget → %s" % _repair_label(opcode)
+	_repair_action.text = "Retarget → %s" % LegacyLabels.repair_label(opcode)
 	_peek_action.disabled = _selected_action_slot < 0 or not [1, 4, 39].has(opcode)
 
 
@@ -500,7 +474,7 @@ func _repair_selected_action() -> void:
 func _peek_selected_action() -> void:
 	if _selected_action_slot < 0:
 		return
-	var opcode := _normalized_opcode(int(_action_opcode.value))
+	var opcode := LegacyTree.normalized_opcode(int(_action_opcode.value))
 	var target := int(_action_target.value)
 	match opcode:
 		1:
@@ -547,84 +521,21 @@ func set_draft_controls_locked(locked: bool) -> void:
 func draft_error() -> Dictionary:
 	return _semantic_steps.draft_error()
 
+
 func can_apply_draft() -> bool:
-	return not _document.is_empty() and draft_error().is_empty()
+	return not _document.is_empty() and draft_error().is_empty() and _draft_footer.timeline_issues().is_empty()
+
 
 func _update_validation() -> void:
 	if _updating or _validation == null:
 		return
 	var problem := str(draft_error().get("error", ""))
 	%Callers.disabled = _document.is_empty()
-	_commit.disabled = _draft_controls_locked or _document.is_empty() or not problem.is_empty()
-	%DiscardExtraActionPoint.disabled = _draft_controls_locked or _document.is_empty()
-	_validation.text = problem if not problem.is_empty() else ""
-	_validation.add_theme_color_override("font_color", Color("f09a82") if not problem.is_empty() else Color("7dcaa2"))
+	_draft_footer.render(not _document.is_empty(), has_unapplied_changes(), problem, _draft_controls_locked)
+	# The footer names the problem; the steps editor marks the field itself.
+	_validation.text = problem
+	_validation.visible = false
 	apply_state_changed.emit(can_apply_draft())
-
-
-func _action_for_slot(slot: int) -> Dictionary:
-	for value in _working_actions:
-		var action := value as Dictionary
-		if int(action.get("slot", -1)) == slot:
-			return action
-	return {}
-
-
-func _reference_for_action(slot: int) -> Dictionary:
-	var field := "actions[%d].target" % slot
-	for value in _references:
-		var reference := value as Dictionary
-		if str(reference.get("field", "")) == field:
-			return reference
-	return {}
-
-
-func _normalized_opcode(raw_opcode: int) -> int:
-	return -raw_opcode if raw_opcode < 0 and raw_opcode not in [-14, -23] else raw_opcode
-
-
-func _target_kind(opcode: int) -> String:
-	match opcode:
-		1:
-			return "message"
-		4:
-			return "simple encounter"
-		5:
-			return "complex encounter"
-		39:
-			return "extra action point"
-		92:
-			return "EDCD row pair"
-		_:
-			return "raw target"
-
-
-func _opcode_label(opcode: int) -> String:
-	match opcode:
-		1:
-			return "Show Message"
-		4:
-			return "Simple Encounter"
-		5:
-			return "Complex Encounter"
-		39:
-			return "Extra Action Point"
-		92:
-			return "Random Region Shape"
-		_:
-			return "Classic opcode"
-
-
-func _repair_label(opcode: int) -> String:
-	match opcode:
-		1:
-			return "Message 47"
-		4:
-			return "Simple Encounter 3"
-		39:
-			return "Extra AP 40"
-		_:
-			return "Typed Target"
 
 
 func _on_context_value_changed(_value: float) -> void:
@@ -640,36 +551,8 @@ func _on_search_changed(_text: String) -> void:
 	var generation := _search_generation
 	await get_tree().create_timer(0.18).timeout
 	if generation != _search_generation or has_unapplied_changes(): return
-	_page_offset = 0
+	_catalog.offset = 0
 	catalog_query_requested.emit(str(_document.get("identity", "")))
-
-
-func _set_catalog_filter(filter: String) -> void:
-	if has_unapplied_changes():
-		_render_catalog_controls()
-		return
-	_catalog_filter = filter
-	_page_offset = 0
-	_render_catalog_controls()
-	catalog_query_requested.emit(str(_document.get("identity", "")))
-
-
-func _render_catalog_controls() -> void:
-	var filters := _catalog_filters()
-	for filter in filters:
-		var button := get_node("ExtraActionPointEditorSurface/ExtraActionPointMasterDetail/ExtraActionPointMasterPanel/ExtraActionPointMaster/ExtraActionPointFilters/" + filters[filter]) as Button
-		button.button_pressed = _catalog_filter == filter
-		var label: String = {"no-known-caller": "NO KNOWN CALLER", "authored-without-known-caller": "AUTHORED / NO CALLER"}.get(filter, filter.to_upper())
-		var count_key: String = {"no-known-caller": "noKnownCaller", "authored-without-known-caller": "authoredWithoutKnownCaller"}.get(filter, filter)
-		button.text = "%s  %d" % [label, int(_catalog_counts.get(count_key, 0))]
-	_previous_page.hide(); _next_page.hide()
-	_page_status.text = "%d entries · scroll to browse" % _total_records
-
-
-func _catalog_filters() -> Dictionary:
-	return {"all": "All", "macro": "Macro", "battle": "Battle", "monster": "Monster",
-		"no-known-caller": "Unlinked", "padding": "Padding", "residue": "Residue",
-		"authored-without-known-caller": "Orphan", "trace": "Trace", "warnings": "Warnings"}
 
 
 func _clear_document() -> void:
@@ -679,12 +562,14 @@ func _clear_document() -> void:
 	_step_authoring.hide()
 	%Callers.disabled = true
 	_record_header.hide()
+	%DraftFooter.hide()
 	_validation.hide()
 	_empty_state.show()
 	_used_by.clear()
 	_duplicate_button.disabled = true
 	_delete_button.disabled = true
-	_identity.text = "No matching Extra Action Point"
+	_identity.text = "Extra Action Point"
+	%EmptyTitle.text = "No Extra Action Points yet" if _summaries.is_empty() and _search.text.is_empty() else "Nothing matches"
 	_descriptor.clear()
 	_door_id.value = 0
 	_post_level.value = 0

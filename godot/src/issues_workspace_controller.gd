@@ -47,6 +47,7 @@ var _navigation: WeakRef
 var _session_generation := 0
 var _return_focus := ""
 var _opened_finding: Dictionary = {}
+var _publish_gate := preload("res://src/issues_publish_gate.gd").new()
 
 
 func initialize(parent: Control, tabs: TabContainer, documents_host: Control, drafts: RefCounted, dialog_resolver: Callable, documents: RefCounted, operations: ProvidenceEditorOperation) -> void:
@@ -55,6 +56,7 @@ func initialize(parent: Control, tabs: TabContainer, documents_host: Control, dr
 	_tabs = tabs
 	_drafts = drafts
 	_operations = operations
+	_publish_gate.configure(operations)
 	_repair_shade = ColorRect.new()
 	_repair_shade.color = Color(0, 0, 0, 0.53)
 	_repair_shade.hide()
@@ -86,6 +88,8 @@ func _bind_workbench(page: Control) -> void:
 	page.destination_resolver = describe_destination
 	page.source_open_requested.connect(request_source)
 	page.state.refresh_completed.connect(_refresh_completed)
+	page.blocker_open_requested.connect(_open_blocker)
+	_publish_gate.changed.connect(page.set_publish_gate)
 	page.get_node("%SearchProblems").text_changed.connect(_cancel_source_open)
 	page.get_node("%SearchProblems").focus_entered.connect(_cancel_source_open)
 	_attach_page(page)
@@ -150,6 +154,7 @@ func set_appearance(mode: String, density: String) -> void:
 
 func session_changed(bridge, revision: int) -> void:
 	_import_repair.cancel_review()
+	_publish_gate.cancel()
 	_session_generation += 1
 	_opened_finding.clear()
 	_return_focus = ""
@@ -198,8 +203,7 @@ func request_show() -> void:
 
 
 func _show() -> void:
-	while _operations.busy:
-		await _operations.completed
+	await _operations.wait_until_idle()
 	if is_selected():
 		workbench.state.refresh(_current_revision())
 	else:
@@ -213,12 +217,13 @@ func tab_changed(tab: int) -> bool:
 		_pending_source.clear()
 		var page: Control = _documents.peek(ROUTE)
 		if page != null: page.state.cancel_refresh()
+		_publish_gate.cancel()
 		_layout.leave_issues()
 		_back.visible = _return_available
 		_update_status()
 		return false
 	domain_requested.emit("linter")
-	route_header_requested.emit("  VALIDATE  /  ISSUES")
+	route_header_requested.emit("  VALIDATE & PUBLISH  /  ISSUES")
 	_back.hide()
 	_enter_layout()
 	workbench.state.refresh(_current_revision())
@@ -250,6 +255,8 @@ func _open_source(finding: Dictionary) -> void:
 
 
 func _refresh_completed(generation: int, success: bool) -> void:
+	if success and is_selected() and workbench.state.status == "clean":
+		_publish_gate.check(_bridge)
 	if success and is_selected() and not _return_focus.is_empty() and _pending_source.is_empty():
 		workbench.restore_return_focus(_return_focus)
 		if not _opened_finding.is_empty() and workbench.state.selected_finding() != _opened_finding:
@@ -268,6 +275,20 @@ func _refresh_completed(generation: int, success: bool) -> void:
 		_complete_source_open(finding)
 
 
+func _open_blocker(reference: Dictionary) -> void:
+	guard.request(_open_blocker_source.bind(reference, _session_generation), "the blocking record")
+
+
+func _open_blocker_source(reference: Dictionary, generation: int) -> void:
+	var navigation = _navigation.get_ref() if _navigation != null else null
+	if navigation == null or generation != _session_generation: return
+	_return_available = true
+	if not await preload("res://src/source_navigation.gd").open(navigation, reference):
+		status_changed.emit("This record could not be opened. Your scenario has not been changed.")
+		return
+	if generation == _session_generation: _back.show()
+
+
 func _cancel_source_open(_query: String = "") -> void:
 	_pending_source.clear()
 
@@ -275,8 +296,8 @@ func _cancel_source_open(_query: String = "") -> void:
 func _complete_source_open(finding: Dictionary) -> void:
 	_source_open_in_progress = true
 	var generation := _session_generation
-	while _operations.busy:
-		await _operations.completed
+	if _operations.busy:
+		await _operations.wait_until_idle()
 		if generation != _session_generation or not is_selected():
 			_source_open_in_progress = false
 			return

@@ -49,12 +49,12 @@ static func apply(panel: Control, row: Dictionary, preview: Dictionary, scope: S
 		edit.disabled = scope != "scenario" or not project_backed or not enabled
 		edit.tooltip_text = "Open the complete text in an unapplied draft." if not edit.disabled else "Open a persistent scenario project to edit this text."
 		panel.get_node("%TextPreview").custom_minimum_size.y = 248
-		panel.get_node("%Dimensions").text = ("Text %s · " % resource_id if not key.is_empty() else "Text · ") + {"scenario":"Scenario Assets", "personal":"My Library", "stock":"Stock Assets"}[scope]
+		panel.get_node("%Dimensions").text = ("Text %s · " % resource_id if not key.is_empty() else "Text · ") + {"scenario":"Scenario Assets", "personal":"My Library", "stock":"Reference Libraries"}[scope]
 		if preview.has("error"):
 			panel.get_node("%TextLimitation").text = str(preview.error)
 	else:
 		panel.get_node("%TextPreview").hide()
-		panel.get_node("%Dimensions").text = "Text formatting · " + ("Scenario Assets" if scope == "scenario" else "Stock Assets")
+		panel.get_node("%Dimensions").text = "Text formatting · " + ("Scenario Assets" if scope == "scenario" else "Reference Libraries")
 		panel.get_node("%StyleDescription").text = "Open the paired text to edit supported formatting. Imported attributes remain preserved."
 		edit.text = "Open Text %s →" % resource_id
 		edit.disabled = scope != "scenario" or pairing.get("status") != "ready" or not enabled

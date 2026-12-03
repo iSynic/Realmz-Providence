@@ -75,6 +75,16 @@ pub(super) fn supported_schema_contract(version: u8, hash: &str, project_origin:
         (7, providence_core::rebuilt::REBUILT_V7_SCHEMA_SHA256) if project_origin == "imported" => {
             true
         }
+        (8, providence_core::rebuilt::REBUILT_V8_SCHEMA_SHA256)
+            if matches!(project_origin, "imported" | "authored") =>
+        {
+            true
+        }
+        (9, providence_core::rebuilt::REBUILT_V9_SCHEMA_SHA256)
+            if matches!(project_origin, "imported" | "authored") =>
+        {
+            true
+        }
         _ => false,
     }
 }

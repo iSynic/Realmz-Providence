@@ -202,7 +202,7 @@ fn restrict_export(root: Option<&PathBuf>, method: &str, params: &mut Value) -> 
     Ok(())
 }
 
-fn unpack(response: providence_session_client::Response) -> Result<Value, String> {
+pub(crate) fn unpack(response: providence_session_client::Response) -> Result<Value, String> {
     if response.outcome_unknown == Some(true) {
         return Err(format!(
             "outcome-unknown: {}",
@@ -210,9 +210,24 @@ fn unpack(response: providence_session_client::Response) -> Result<Value, String
         ));
     }
     if !response.ok {
-        return Err(response
+        let error = response
             .error
-            .unwrap_or_else(|| "native operation failed".into()));
+            .unwrap_or_else(|| "native operation failed".into());
+        return Err(match stale_base(response.error_detail.as_ref()) {
+            Some((code, id)) => format!("{code}: {error} ({id})"),
+            None => error,
+        });
     }
     Ok(response.result.unwrap_or(Value::Null))
+}
+
+/// A stale-base refusal carries its code and record only as detail; restore
+/// them so the tool error names the code and the record to read again.
+fn stale_base(detail: Option<&Value>) -> Option<(&str, &str)> {
+    let detail = detail?;
+    let code = detail["code"].as_str()?;
+    let id = detail["recordId"]
+        .as_str()
+        .or_else(|| detail["ownerId"].as_str())?;
+    Some((code, id))
 }

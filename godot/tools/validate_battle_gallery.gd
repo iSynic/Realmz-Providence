@@ -19,18 +19,23 @@ func _run() -> void:
 	_editor.theme = load("res://theme/scenario_controls.tres").duplicate()
 	root.add_child(_editor)
 	_editor.monster_open_requested.connect(func(id, set_id): _open.append([id, set_id]))
-	for width in [1600, 1920]:
-		root.size = Vector2i(width, 900 if width == 1600 else 1080)
+	for width in [1600, 1920, 2536]:
+		root.size = Vector2i(width, {1600: 900, 1920: 1080, 2536: 1360}[width])
 		_editor.size = root.size
 		await process_frame
 		await _exercise(width)
 		if _failed: return
+	await _shrink_sequence()
+	if _failed: return
+	await _details_above_tiles()
+	_check_placeholder_names()
+	if _failed: return
 	_times.sort()
 	if not _check(_times[int(_times.size() * 0.95)] < 100.0, "Gallery exceeds the existing 100ms visible-control budget: p95=%.2fms samples=%s" % [_times[int(_times.size() * 0.95)], _times]): return
 	_theme_switches.sort()
 	if not _check(_dense_times.max() < 100.0, "Continuous gallery exceeds the 100ms warm visible-control budget: %s" % [_dense_times]): return
 	print("PROVIDENCE_BATTLE_CONTINUOUS_GALLERY_OK entries=217 End=217 visible-artwork-window warm-max=%.2fms samples=%d cold-max=%.2fms" % [_dense_times.max(), _dense_times.size(), _dense_cold_times.max()])
-	print("PROVIDENCE_BATTLE_GALLERY_OK viewports=2 themes=6 row-arrows hover click enter double-click unavailable stale-refresh filtered-brush-rejected selection-scroll opaque-tooltip warm-p95=%.2fms cold-theme-max=%.2fms" % [_times[int(_times.size() * 0.95)], _theme_switches.back()])
+	print("PROVIDENCE_BATTLE_GALLERY_OK viewports=3 themes=6 row-arrows hover click enter double-click unavailable stale-refresh filtered-brush-rejected selection-scroll opaque-tooltip warm-p95=%.2fms cold-theme-max=%.2fms" % [_times[int(_times.size() * 0.95)], _theme_switches.back()])
 	_editor.queue_free(); quit(0)
 
 
@@ -53,9 +58,15 @@ func _exercise(width: int) -> void:
 		"distance": 0, "messageBefore": 0, "messageAfter": 0, "battleMacro": 0}})
 	_editor.restore_browser_state({})
 	var palette: Control = _editor.get_node("%MonsterPalette")
-	var columns := 4 if width == 1600 else 5
 	_bind(_rows()); await process_frame
+	# The palette holds three 96 px tiles at the certified viewports and widens to four at 2536.
+	var tile_scroll: ScrollContainer = palette.get_node("%TileScroll")
+	var tile_width: float = (palette.get_node("%Tiles").get_child(0) as Control).custom_minimum_size.x
+	var columns: int = {1600: 3, 1920: 3, 2536: 4}[width]
+	if not _check(tile_width == 96.0, "Palette tiles are not 96 px wide"): return
 	if not _check(palette.get_node("%Tiles").columns == columns and _editor.get_node("%OpenPaletteMonster").disabled, "Gallery width or unselected Open state is wrong"): return
+	# Taller tiles leave the previous viewport's End selection scrolled out of view; start at the top.
+	tile_scroll.scroll_vertical = 0; await process_frame
 	var tile: Button = palette.get_node("%Tiles").get_child(0)
 	var generation: int = _editor.draft.generation
 	_mouse(tile, "hover"); await process_frame
@@ -96,6 +107,62 @@ func _continuous_catalog(palette: Control) -> void:
 	var last: Control = palette.get_node("%Tiles").get_child(216)
 	if not _check(_selected(palette) == 216 and palette.get_node("%TileScroll").get_global_rect().encloses(last.get_global_rect()), "End did not reach Monster 217"): return
 	if not _check(palette.visible_records().size() < 64 and _editor.visible_icon_ids().has(217), "Artwork selection ignored the visible catalog window"): return
+	await process_frame; await process_frame
+	_check_in_window("A 217-row roster at %d px" % root.size.x)
+
+
+# A long roster scrolls inside the palette column, so the palette and Apply stay in the window
+# while it shrinks and after a long name and an artwork reason grow the brush details.
+func _shrink_sequence() -> void:
+	var rows := _rows(false, 217)
+	rows[5].label = "Ancient Dire Guardian of the Sunken Barrow Under the Northern Hills"
+	_bind(rows, 217); await process_frame
+	var palette: Control = _editor.get_node("%MonsterPalette")
+	palette.receive_art(6, null, "Artwork unavailable: the scenario's icon resource could not be decoded")
+	palette.select(5); palette.item_selected.emit(5)
+	for width in [2536, 1920, 1600]:
+		root.size = Vector2i(width, {1600: 900, 1920: 1080, 2536: 1360}[width])
+		_editor.size = root.size
+		for frame in 4: await process_frame
+		if not _check_in_window("Shrinking to %d px with a long selected name" % width): return
+	if not _check(palette.get_node("%SelectionName").visible and palette.get_node("%SelectionName").text.contains("Ancient Dire Guardian"), "The selected brush lost its details after a refresh"): return
+
+
+# A short roster that wraps to a few rows leaves no reserved gap: the brush details and actions
+# sit directly under the count line, and the tiles start right under the actions.
+func _details_above_tiles() -> void:
+	for count in [4, 12]:
+		_bind(_rows(false, count), count); await process_frame
+		var palette: Control = _editor.get_node("%MonsterPalette")
+		palette.select(0); palette.item_selected.emit(0)
+		for width in [1920, 1600]:
+			root.size = Vector2i(width, 1080 if width == 1920 else 900)
+			_editor.size = root.size
+			for frame in 4: await process_frame
+			var status := (_editor.get_node("%PaletteStatus") as Control).get_global_rect()
+			var details := (palette.get_node("%SelectionName") as Control).get_global_rect()
+			var actions := (palette.get_node("PaletteActions") as Control).get_global_rect()
+			var tiles := (palette.get_node("%TileScroll") as Control).get_global_rect()
+			if not _check(details.position.y - status.end.y <= 12.0 and tiles.position.y - actions.end.y <= 12.0 and actions.position.y > details.position.y,
+				"%d monsters at %d px left a gap: count %s, details %s, actions %s, tiles %s" % [count, width, status, details, actions, tiles]): return
+
+
+func _check_placeholder_names() -> void:
+	var canvas = preload("res://src/battle_canvas.gd")
+	_check(canvas.placeholder_name({"label": "Barrow Stalker"}, 3) == "BS" and canvas.placeholder_name({}, 3) == "M3"
+		and canvas.placeholder_name({"label": "Roster Monster 1"}, 1) == "RM1" and canvas.placeholder_name({"label": "Bone Smith"}, 4, {"BS": 2}) == "BS4",
+		"A placement without artwork is not named by its monster, or shares a name with another")
+	var name_label := _editor.get_node("%MonsterPalette").get_node("%SelectionName") as Label
+	_check(name_label.autowrap_mode == TextServer.AUTOWRAP_OFF and name_label.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS, "A long brush name can wrap and move the gallery")
+
+
+func _check_in_window(context: String) -> bool:
+	var body := (_editor.get_node("%Body") as Control).get_global_rect()
+	var pane := (_editor.get_node("AuthorPage/Author/Body/PalettePane") as Control).get_global_rect()
+	var apply := (_editor.get_node("%Apply") as Control).get_global_rect()
+	var window := Rect2(Vector2.ZERO, Vector2(root.size))
+	return _check(pane.end.y <= body.end.y + 0.5 and window.encloses(apply) and _editor.size.y <= root.size.y + 0.5,
+		"%s pushed the palette (%s) or Apply (%s) past the body %s or window %s" % [context, pane, apply, body, window])
 
 
 func _filtered_brush(palette: Control) -> void:
@@ -145,7 +212,7 @@ func _theme_regressions(palette: Control) -> void:
 				if sample == 0: _theme_switches.append(elapsed)
 				if sample >= 5: _times.append(elapsed)
 			var tile: Control = palette.get_node("%Tiles").get_child(0)
-			if not _check(tile.size == Vector2(64, 64) and _editor.get_global_rect().end.x <= root.size.x + 1, "Theme/density changed tile geometry or overflowed the window"): return
+			if not _check(tile.size == Vector2(96, 112) and _editor.get_global_rect().end.x <= root.size.x + 1, "Theme/density changed tile geometry or overflowed the window"): return
 			var color: Color = tile.get_node("Identity").get_theme_color("font_color").srgb_to_linear()
 			var background: Color = tile.get_theme_stylebox("normal").bg_color.srgb_to_linear()
 			_check((maxf(color.get_luminance(), background.get_luminance()) + 0.05) / (minf(color.get_luminance(), background.get_luminance()) + 0.05) >= 4.5, "ID badge contrast is below 4.5")

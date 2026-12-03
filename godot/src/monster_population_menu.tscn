@@ -3,7 +3,7 @@
 [ext_resource type="StyleBox" path="res://theme/monster_section_panel.tres" id="2"]
 
 [node name="PopulateScenario" type="Button"]
-text = "Populate…"
+text = "Import monsters…"
 tooltip_text = "Review allocations and complete changes before copying Library entries."
 script = ExtResource("1")
 

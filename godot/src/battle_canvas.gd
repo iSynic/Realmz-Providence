@@ -100,6 +100,10 @@ func _draw() -> void:
 
 
 func _draw_occupants(text: Color, accent: Color) -> void:
+	var counts := {}
+	for id in monsters:
+		var initials := placeholder_name(monsters[id], int(id))
+		counts[initials] = int(counts.get(initials, 0)) + 1
 	for slot in grid.size():
 		var value := int(grid[slot])
 		if value == 0:
@@ -111,9 +115,22 @@ func _draw_occupants(text: Color, accent: Color) -> void:
 		if texture != null and not record.is_empty():
 			draw_texture_rect(texture, area.grow(-2), false)
 		else:
-			draw_string(get_theme_default_font(), area.position + Vector2(3, 18), "?%d" % absi(value), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, text)
+			# Without artwork a placement is a tinted tile named by its monster's initials.
+			draw_rect(area.grow(-3), Color(text, 0.12))
+			draw_string(get_theme_default_font(), area.position + Vector2(4, 18), placeholder_name(row, absi(value), counts), HORIZONTAL_ALIGNMENT_LEFT, area.size.x - 8, 10, text)
 		if value < 0:
 			draw_rect(area.grow(-1), accent, false, 1)
+
+
+# Initials of a monster's first two words; the record number is added when the name ends in a
+# number or another monster on the field shares those initials.
+static func placeholder_name(row: Dictionary, native_id: int, initial_counts := {}) -> String:
+	if not row.has("label"): return "M%d" % native_id
+	var words := Array(str(row.label).split(" ", false))
+	var initials := ""
+	for word: String in words.filter(func(word: String): return not word.is_valid_int()).slice(0, 2): initials += word.left(1).to_upper()
+	if words.is_empty() or words[-1].is_valid_int() or int(initial_counts.get(initials, 0)) > 1: initials += str(native_id)
+	return initials
 
 
 func _gui_input(event: InputEvent) -> void:

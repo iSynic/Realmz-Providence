@@ -95,6 +95,11 @@ fn allocation(
         definition.classic_id = allocation.draft.definition.classic_id;
         allocation.draft.definition = definition;
         allocation.draft.copy_source = Some(source);
+    } else {
+        // A new item starts named, so an applied + New record is never the zero record
+        // that the catalog treats as an empty slot.
+        allocation.draft.definition.name = "New item".into();
+        allocation.draft.definition.unidentified_name = "New item".into();
     }
     Ok(
         json!({"revision": session.revision(), "allocation": allocation,
@@ -243,6 +248,7 @@ fn copy_definition(
 ) -> Result<providence_core::model::ItemRuleDefinition, String> {
     let document = crate::item_catalog::dispatch(
         session,
+        None,
         stock,
         "item.open",
         json!({"identity": source.identity}),

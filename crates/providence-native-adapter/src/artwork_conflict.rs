@@ -75,7 +75,7 @@ pub(crate) fn check(
         return Ok(result(
             json!({"ownership":"scenario","identity":asset.identity,
             "label":asset.label,"ambiguous":owned.len()>1,
-            "previewCommand":if asset.kind == "icon" { "icon.preview" } else { "" }}),
+            "previewCommand":if crate::icon_media::previews_as_icon(asset) { "icon.preview" } else { "" }}),
         ));
     }
     for source in &snapshot.classic_sources {

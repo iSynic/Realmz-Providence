@@ -3,6 +3,16 @@ use crate::model::ProjectSnapshot;
 use std::collections::BTreeSet;
 
 pub(super) fn migrate(snapshot: &mut ProjectSnapshot, version: u32) {
+    if version < 40 {
+        snapshot.status_effects.clear();
+        snapshot.record_script_hooks.clear();
+    }
+    if version < 39 {
+        snapshot.authoring_target = crate::model::AuthoringTarget::ClassicCompatible;
+        snapshot.scenario_actions.clear();
+        snapshot.state_definitions.clear();
+        snapshot.enhanced_timelines.clear();
+    }
     if version < 38 {
         snapshot.import_interpretation_version = 0;
     }

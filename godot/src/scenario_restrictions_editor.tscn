@@ -2,7 +2,6 @@
 
 [ext_resource path="res://src/scenario_workbench_frame.tscn" type="PackedScene" id="1"]
 [ext_resource path="res://src/scenario_restrictions_editor.gd" type="Script" id="2"]
-
 [ext_resource path="res://src/scenario_restriction_matrix.gd" type="Script" id="3"]
 
 [node name="scenario_restrictions_editor" instance=ExtResource("1")]
@@ -11,139 +10,307 @@ stable_route_id = "scenario.restrictions"
 projection_method = "scenario-restrictions.open"
 write_method = "scenario-restrictions.update"
 section_title = "Restrictions"
+route_title = "Restrictions"
 
-[node name="Title" parent="Header" index="0"]
-text = "RESTRICTIONS"
+[node name="Title" parent="Header"]
+text = "Restrictions"
 
-[node name="SectionHeading" parent="Body/FormPanel/Form" index="0"]
-text = "RESTRICTIONS · SCENARIO DRAFT"
+[node name="Subtitle" parent="Header"]
+text = "Who may enter this scenario. A checked race or caste is blocked from playing."
 
-[node name="ApplySection" parent="Body/FormPanel/Form/Footer" index="0"]
+[node name="ApplySection" parent="Body/FormPanel/Form/Footer"]
 text = "Apply Restrictions"
 
-[node name="Limits" type="GridContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
+[node name="Columns" type="HBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
 layout_mode = 2
-columns = 2
-size_flags_horizontal = 3
-theme_override_constants/h_separation = 16
+size_flags_vertical = 0
+theme_override_constants/separation = 12
 
-[node name="MaximumPartySizeField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Limits"]
+[node name="LimitsCard" type="PanelContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns"]
+layout_mode = 2
+size_flags_horizontal = 1
+theme_type_variation = &"SectionCard"
+custom_minimum_size = Vector2(360, 0)
+
+[node name="Content" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content"]
+layout_mode = 2
+text = "PARTY LIMITS"
+theme_type_variation = &"SectionHeading"
+
+[node name="Limits" type="GridContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
+columns = 1
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 10
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Limits/MaximumPartySizeField"]
+[node name="MaximumPartySizeField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/Limits"]
 layout_mode = 2
-text = "MAXIMUM PARTY SIZE · 1–6"
+custom_minimum_size = Vector2(248, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/Limits/MaximumPartySizeField"]
+layout_mode = 2
+text = "MAXIMUM PARTY SIZE"
 theme_type_variation = &"ScenarioField"
 
-[node name="MaximumPartySize" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Limits/MaximumPartySizeField"]
+[node name="MaximumPartySize" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/Limits/MaximumPartySizeField"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
+custom_minimum_size = Vector2(160, 30)
+size_flags_horizontal = 0
 
-[node name="MaximumCharacterLevelField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Limits"]
+[node name="Help" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/Limits/MaximumPartySizeField"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
+text = "1 to 6 party members."
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
 
-[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Limits/MaximumCharacterLevelField"]
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/Limits/MaximumPartySizeField"]
 layout_mode = 2
-text = "MAXIMUM CHARACTER LEVEL · 0 = NONE"
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="MaximumCharacterLevelField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/Limits"]
+layout_mode = 2
+custom_minimum_size = Vector2(248, 0)
+size_flags_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/Limits/MaximumCharacterLevelField"]
+layout_mode = 2
+text = "HIGHEST CHARACTER LEVEL"
 theme_type_variation = &"ScenarioField"
 
-[node name="MaximumCharacterLevel" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Limits/MaximumCharacterLevelField"]
+[node name="MaximumCharacterLevel" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/Limits/MaximumCharacterLevelField"]
 layout_mode = 2
-custom_minimum_size = Vector2(200, 34)
+custom_minimum_size = Vector2(160, 30)
+size_flags_horizontal = 0
 
-[node name="Checklists" type="HBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
+[node name="Help" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/Limits/MaximumCharacterLevelField"]
 layout_mode = 2
-theme_override_constants/separation = 16
+text = "No single character above this level may join. 0 means no limit."
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
 
-[node name="RaceSection" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Checklists"]
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/Limits/MaximumCharacterLevelField"]
 layout_mode = 2
-size_flags_horizontal = 3
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
 
-[node name="Heading" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Checklists/RaceSection"]
+[node name="OpenStartupInfo" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content"]
 layout_mode = 2
-text = "RACES THAT CANNOT PLAY"
-theme_type_variation = &"ScenarioHeading"
+text = "Party level totals are in Startup Info"
+size_flags_horizontal = 0
+theme_type_variation = &"LinkAction"
 
-[node name="RaceFilter" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Checklists/RaceSection"]
+[node name="MessageField" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content"]
 layout_mode = 2
-placeholder_text = "Filter race names or IDs…"
-clear_button_enabled = true
+theme_override_constants/separation = 4
 
-[node name="RaceChecklist" type="GridContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Checklists/RaceSection"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 240)
-columns = 2
-script = ExtResource("3")
-theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 4
-
-[node name="RaceMissingReferences" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Checklists/RaceSection"]
-layout_mode = 2
-autowrap_mode = 2
-theme_type_variation = &"ScenarioDiagnostic"
-
-[node name="CasteSection" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Checklists"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="Heading" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Checklists/CasteSection"]
-layout_mode = 2
-text = "CASTES THAT CANNOT PLAY"
-theme_type_variation = &"ScenarioHeading"
-
-[node name="CasteFilter" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Checklists/CasteSection"]
-layout_mode = 2
-placeholder_text = "Filter caste names or IDs…"
-clear_button_enabled = true
-
-[node name="CasteChecklist" type="GridContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Checklists/CasteSection"]
-layout_mode = 2
-custom_minimum_size = Vector2(0, 240)
-columns = 2
-script = ExtResource("3")
-theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 4
-
-[node name="CasteMissingReferences" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Checklists/CasteSection"]
-layout_mode = 2
-autowrap_mode = 2
-theme_type_variation = &"ScenarioDiagnostic"
-
-[node name="MessageLabel" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
+[node name="Label" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/MessageField"]
 layout_mode = 2
 text = "RESTRICTION MESSAGE"
 theme_type_variation = &"ScenarioField"
 
-[node name="RestrictionMessage" type="TextEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
+[node name="RestrictionMessage" type="TextEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/MessageField"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 96)
+custom_minimum_size = Vector2(0, 150)
 wrap_mode = 1
+placeholder_text = "Explain the rules to players whose party cannot enter…"
 
-[node name="ClearRestrictions" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
+[node name="Help" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/MessageField"]
 layout_mode = 2
-text = "Clear restrictions draft"
-size_flags_horizontal = 0
+text = "Shown to players whose party breaks these rules."
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
 
-[node name="Guidance" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
+[node name="Count" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/MessageField"]
 layout_mode = 2
+text = "0 / 255 characters"
+theme_type_variation = &"HelpText"
+
+[node name="Problem" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/MessageField"]
+layout_mode = 2
+visible = false
+autowrap_mode = 3
+theme_type_variation = &"ProblemText"
+
+[node name="Guidance" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content"]
+layout_mode = 2
+visible = false
 text = "Checked = cannot play."
-autowrap_mode = 2
-theme_type_variation = &"ItemContext"
+theme_type_variation = &"HelpText"
 
-[node name="EvidenceDisclosure" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
+[node name="EvidenceDisclosure" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content"]
 layout_mode = 2
-text = "Retained source and compatibility details"
+text = "Show developer details"
 toggle_mode = true
 alignment = 0
+size_flags_horizontal = 0
+theme_type_variation = &"DisclosureAction"
 
-[node name="EvidenceDetails" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields"]
+[node name="EvidenceDetails" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content"]
 layout_mode = 2
 visible = false
 
-[node name="SourceEvidence" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/EvidenceDetails"]
+[node name="SourceEvidence" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/LimitsCard/Content/EvidenceDetails"]
 layout_mode = 2
-autowrap_mode = 2
+autowrap_mode = 3
+theme_type_variation = &"CodeText"
+
+[node name="RaceSection" type="PanelContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+theme_type_variation = &"SectionCard"
+
+[node name="Content" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/RaceSection"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeadingRow" type="HBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/RaceSection/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Heading" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/RaceSection/Content/HeadingRow"]
+layout_mode = 2
+text = "BLOCKED RACES"
+theme_type_variation = &"SectionHeading"
+
+[node name="RaceCount" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/RaceSection/Content/HeadingRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = ""
+clip_text = true
+theme_type_variation = &"HelpText"
+
+[node name="OpenRaceEditor" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/RaceSection/Content/HeadingRow"]
+layout_mode = 2
+text = "Open Race Editor"
+theme_type_variation = &"LinkAction"
+
+[node name="FilterRow" type="HBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/RaceSection/Content"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="RaceFilter" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/RaceSection/Content/FilterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(120, 30)
+placeholder_text = "Filter races…"
+clear_button_enabled = true
+
+[node name="AllowAllRaces" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/RaceSection/Content/FilterRow"]
+layout_mode = 2
+text = "Allow all"
+
+[node name="FilterSpacer" type="Control" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/RaceSection/Content/FilterRow"]
+layout_mode = 2
+visible = false
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.001
+mouse_filter = 2
+
+[node name="RaceChecklist" type="GridContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/RaceSection/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 4
+script = ExtResource("3")
+
+[node name="RaceUnusedSlots" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/RaceSection/Content"]
+layout_mode = 2
+visible = false
+toggle_mode = true
+alignment = 0
+size_flags_horizontal = 0
+text = "Show unused slots"
+theme_type_variation = &"DisclosureAction"
+
+[node name="RaceMissingReferences" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/RaceSection/Content"]
+layout_mode = 2
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
+
+[node name="CasteSection" type="PanelContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+theme_type_variation = &"SectionCard"
+
+[node name="Content" type="VBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/CasteSection"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeadingRow" type="HBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/CasteSection/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Heading" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/CasteSection/Content/HeadingRow"]
+layout_mode = 2
+text = "BLOCKED CASTES"
+theme_type_variation = &"SectionHeading"
+
+[node name="CasteCount" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/CasteSection/Content/HeadingRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = ""
+clip_text = true
+theme_type_variation = &"HelpText"
+
+[node name="OpenCasteEditor" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/CasteSection/Content/HeadingRow"]
+layout_mode = 2
+text = "Open Caste Editor"
+theme_type_variation = &"LinkAction"
+
+[node name="FilterRow" type="HBoxContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/CasteSection/Content"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="CasteFilter" type="LineEdit" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/CasteSection/Content/FilterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(120, 30)
+placeholder_text = "Filter castes…"
+clear_button_enabled = true
+
+[node name="AllowAllCastes" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/CasteSection/Content/FilterRow"]
+layout_mode = 2
+text = "Allow all"
+
+[node name="FilterSpacer" type="Control" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/CasteSection/Content/FilterRow"]
+layout_mode = 2
+visible = false
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.001
+mouse_filter = 2
+
+[node name="CasteChecklist" type="GridContainer" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/CasteSection/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 4
+script = ExtResource("3")
+
+[node name="CasteUnusedSlots" type="Button" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/CasteSection/Content"]
+layout_mode = 2
+visible = false
+toggle_mode = true
+alignment = 0
+size_flags_horizontal = 0
+text = "Show unused slots"
+theme_type_variation = &"DisclosureAction"
+
+[node name="CasteMissingReferences" type="Label" parent="Body/FormPanel/Form/WorkbenchScroll/Fields/Columns/CasteSection/Content"]
+layout_mode = 2
+autowrap_mode = 3
+theme_type_variation = &"HelpText"

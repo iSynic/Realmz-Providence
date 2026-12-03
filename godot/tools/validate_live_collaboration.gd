@@ -161,4 +161,4 @@ func _publish(action: String) -> void:
 
 func _idle() -> void:
 	for frame in 3: await process_frame
-	while _shell._operations.busy: await _shell._operations.completed
+	await _shell._operations.wait_until_idle()

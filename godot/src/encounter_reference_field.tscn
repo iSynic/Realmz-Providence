@@ -9,15 +9,13 @@ script = ExtResource("1")
 layout_mode = 2
 size_flags_horizontal = 3
 text = "None · Find…"
+alignment = 0
 text_overrun_behavior = 3
-theme_override_font_sizes/font_size = 12
 [node name="Open" type="Button" parent="."]
 custom_minimum_size = Vector2(26, 30)
 layout_mode = 2
 text = "↗"
-theme_override_font_sizes/font_size = 12
 [node name="Behavior" type="CheckBox" parent="."]
 layout_mode = 2
 visible = false
 text = "W"
-theme_override_font_sizes/font_size = 12

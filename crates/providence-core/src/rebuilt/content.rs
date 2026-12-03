@@ -42,6 +42,8 @@ pub struct RebuiltV3ContentDocument {
     pub spells: Vec<RebuiltV3SpellDefinition>,
     pub races: Vec<RaceRuleDefinition>,
     pub castes: Vec<CasteRuleDefinition>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status_effects: Option<Vec<super::RebuiltV8StatusEffectDefinition>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,7 +109,7 @@ fn project_content(
     let timed = project_rebuilt_v3_timed_encounters(snapshot)
         .map_err(|error| invalid_section("timedEncounters", error))?;
     let RebuiltV3RuleCatalog { races, castes } = content_rules(snapshot, current)?;
-    let items = project_rebuilt_v3_combined_item_catalog(snapshot)
+    let mut items = project_rebuilt_v3_combined_item_catalog(snapshot)
         .map_err(|error| invalid_section("items", error))?;
     let item_ids = items.iter().map(|item| item.id.clone()).collect();
     let treasures = project_rebuilt_v3_treasures(snapshot, &item_ids)
@@ -115,11 +117,21 @@ fn project_content(
     validate_treasure_references(&scenario, &treasures)?;
     let shops = super::project_rebuilt_v3_shops(snapshot, &item_ids)
         .map_err(|error| invalid_section("shops", error))?;
-    let spells = project_rebuilt_v3_combined_spell_catalog(snapshot)
+    let mut spells = project_rebuilt_v3_combined_spell_catalog(snapshot)
         .map_err(|error| invalid_section("spells", error))?;
-    let monsters = content_monsters(snapshot, current)?;
+    let mut monsters = content_monsters(snapshot, current)?;
     let battles =
         project_rebuilt_v3_battles(snapshot).map_err(|error| invalid_section("battles", error))?;
+    let status_effects = super::project_rebuilt_v8_status_effects(snapshot)
+        .map_err(|error| invalid_section("statusEffects", error))?;
+    super::attach_rebuilt_v8_script_hooks(
+        snapshot,
+        &mut spells,
+        &mut items,
+        &mut monsters.monsters,
+        &mut monsters.monster_sets,
+    )
+    .map_err(|error| invalid_section("scriptHooks", error))?;
 
     Ok(RebuiltV3ContentDocument {
         classic_records: None,
@@ -143,6 +155,7 @@ fn project_content(
         spells,
         races,
         castes,
+        status_effects,
     })
 }
 
@@ -233,9 +246,9 @@ fn compile_reachable_content(
                 .map_err(|error| invalid_section("items", error))?,
         );
     }
-    let spells = super::project_rebuilt_v3_combined_spell_catalog(snapshot)
+    let mut spells = super::project_rebuilt_v3_combined_spell_catalog(snapshot)
         .map_err(|error| invalid_section("spells", error))?;
-    let (monsters, monster_omissions) =
+    let (mut monsters, monster_omissions) =
         super::monsters::project_rebuilt_v3_package_monster_catalog(
             snapshot,
             &runtime
@@ -248,6 +261,16 @@ fn compile_reachable_content(
         .map_err(|error| invalid_section("monsters", error))?;
     let thief_encounters = project_rebuilt_v3_rogue_encounters(snapshot)
         .map_err(|error| invalid_section("thiefEncounters", error))?;
+    let status_effects = super::project_rebuilt_v8_status_effects(snapshot)
+        .map_err(|error| invalid_section("statusEffects", error))?;
+    super::attach_rebuilt_v8_script_hooks(
+        snapshot,
+        &mut spells,
+        &mut items,
+        &mut monsters.monsters,
+        &mut monsters.monster_sets,
+    )
+    .map_err(|error| invalid_section("scriptHooks", error))?;
     let document = RebuiltV3ContentDocument {
         classic_records: None,
         kind: "realmz2.content".into(),
@@ -271,6 +294,7 @@ fn compile_reachable_content(
         spells,
         races,
         castes,
+        status_effects,
     };
     compile_content_artifact(document, monster_omissions)
 }

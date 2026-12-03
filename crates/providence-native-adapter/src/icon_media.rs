@@ -86,7 +86,7 @@ pub(crate) fn read_icon_preview(
         .snapshot()
         .assets
         .iter()
-        .find(|asset| asset.identity == identity && asset.kind == "icon")
+        .find(|asset| asset.identity == identity && previews_as_icon(asset))
         .ok_or_else(|| format!("Scenario Icon '{}' was not found", identity.0))?;
     let bytes = store
         .read_blob(&asset.blob)
@@ -97,6 +97,20 @@ pub(crate) fn read_icon_preview(
         "bytes": bytes.len(),
         "base64": BASE64.encode(bytes),
     }))
+}
+
+/// Portraits and monster artwork share the Scenario Icon preview only when the
+/// scenario asset itself owns a cicn key. The read is exact by scenario
+/// identity, so an application resource with the same number never stands in.
+pub(crate) fn previews_as_icon(asset: &AssetDescriptor) -> bool {
+    match asset.kind.as_str() {
+        "icon" => true,
+        "portrait" | "combat-icon" => asset
+            .classic_resource
+            .as_ref()
+            .is_some_and(|resource| resource.resource_type == "cicn"),
+        _ => false,
+    }
 }
 
 pub(crate) fn icon_projection(asset: &AssetDescriptor) -> Value {

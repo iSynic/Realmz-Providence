@@ -42,6 +42,10 @@ struct ExtraActionCatalogRow {
     runtime_residue: bool,
     authored_without_known_caller: bool,
     needs_trace: bool,
+    enhanced_steps: Option<usize>,
+    /// Door, destination and chance are what a new record starts with, so a
+    /// settings-only row holds nothing the author chose.
+    default_settings: bool,
 }
 
 pub(super) fn dispatch(
@@ -57,6 +61,7 @@ pub(super) fn dispatch(
         "extra-action-point.create" => extra_action_point_create(session, params),
         "extra-action-point.duplicate" => extra_action_point_duplicate(session, params),
         "extra-action-point.delete" => extra_action_point_delete(session, params),
+        "extra-action-point.discard-unused" => extra_action_point_discard_unused(session, params),
         "extra-action-point.step.apply" => extra_action_point_step_apply(session, params),
         "extra-action-point.step.move" => extra_action_point_step_move(session, params),
         "extra-action-point.step.duplicate" => extra_action_point_step_duplicate(session, params),
@@ -74,29 +79,46 @@ fn extra_action_point_apply_draft(
     ))
     .map_err(|error| format!("invalid Extra Action Point draft: {error}"))?;
     let source = draft.source.clone();
-    execute_and_open(
+    let command = super::record_timelines::with_enhanced_timeline(
         session,
         &params,
         EditorCommand::ApplyExtraActionPointDraft { draft },
-        source,
-    )
+    )?;
+    execute_and_open(session, &params, command, source)
 }
 
 fn extra_action_point_list(session: &mut EditorSession, params: Value) -> Result<Value, String> {
     let query = CatalogQuery::from_params(&params, 64);
+    // Unused slots can be left out of both the page and the counts, so every
+    // count describes the rows an author can actually see.
+    let hide_padding = params
+        .get("hidePadding")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let metrics = catalog_metrics::CatalogMetrics::new(session.diagnostics(), session.references());
-    let all_items = session
-        .snapshot()
+    let snapshot = session.snapshot();
+    let every_item = snapshot
         .extra_action_points
         .iter()
         .map(|row| {
+            let enhanced_steps = snapshot
+                .enhanced_timelines
+                .iter()
+                .find(|timeline| timeline.owner_id == row.identity)
+                .map(|timeline| timeline.steps.len());
             extra_action_catalog_row(
                 row,
                 descriptor(session, &row.identity),
                 metrics.diagnostics(&row.identity),
                 metrics.callers(row.native_id.0),
+                enhanced_steps,
             )
         })
+        .collect::<Vec<_>>();
+    let padding = every_item.iter().filter(|item| item.likely_padding).count();
+    let all_items = every_item
+        .into_iter()
+        .filter(|item| !(hide_padding && item.likely_padding))
         .collect::<Vec<_>>();
     let counts = json!({
         "all": all_items.len(),
@@ -104,7 +126,7 @@ fn extra_action_point_list(session: &mut EditorSession, params: Value) -> Result
         "battle": all_items.iter().filter(|item| item.battle).count(),
         "monster": all_items.iter().filter(|item| item.monster).count(),
         "noKnownCaller": all_items.iter().filter(|item| item.used_by == 0).count(),
-        "padding": all_items.iter().filter(|item| item.likely_padding).count(),
+        "padding": padding,
         "residue": all_items.iter().filter(|item| item.runtime_residue).count(),
         "authoredWithoutKnownCaller": all_items.iter().filter(|item| item.authored_without_known_caller).count(),
         "trace": all_items.iter().filter(|item| item.needs_trace).count(),
@@ -134,6 +156,7 @@ fn extra_action_catalog_row(
     descriptor: &str,
     diagnostics: &[providence_core::validation::Diagnostic],
     used_by: usize,
+    enhanced_steps: Option<usize>,
 ) -> ExtraActionCatalogRow {
     let related_diagnostics = diagnostics
         .iter()
@@ -155,7 +178,13 @@ fn extra_action_catalog_row(
     let first_action = row.actions.first().and_then(|action| {
         providence_core::action_authoring::action_definition_for_opcode(action.raw_opcode)
     });
-    let flags = extra_action_flags(row, used_by, problems);
+    let flags = extra_action_flags(
+        row,
+        used_by,
+        problems,
+        // Matches holds_authored_script: steps or a name make the row authored.
+        enhanced_steps.is_some_and(|steps| steps > 0) || !descriptor.trim().is_empty(),
+    );
     ExtraActionCatalogRow {
         identity: row.identity.clone(),
         native_id: row.native_id,
@@ -170,7 +199,7 @@ fn extra_action_catalog_row(
         errors: error_count,
         warnings: warning_count,
         information: information_count,
-        reusable: extra_action_is_reusable(row),
+        reusable: flags.likely_padding,
         macro_action: flags.macro_action,
         battle: flags.battle_action,
         monster: flags.monster_action,
@@ -178,7 +207,17 @@ fn extra_action_catalog_row(
         runtime_residue: flags.runtime_residue,
         authored_without_known_caller: flags.authored_without_known_caller,
         needs_trace: flags.needs_trace,
+        enhanced_steps,
+        default_settings: extra_action_has_default_settings(row),
     }
+}
+
+fn extra_action_has_default_settings(row: &ExtraActionPoint) -> bool {
+    row.classic_door_id == 0
+        && row.post_action_level == 0
+        && row.post_action_x == 0
+        && row.post_action_y == 0
+        && matches!(row.chance_percent, 0 | 100)
 }
 
 struct ExtraActionFlags {
@@ -191,22 +230,29 @@ struct ExtraActionFlags {
     needs_trace: bool,
 }
 
-fn extra_action_flags(row: &ExtraActionPoint, used_by: usize, problems: usize) -> ExtraActionFlags {
+fn extra_action_flags(
+    row: &ExtraActionPoint,
+    used_by: usize,
+    problems: usize,
+    holds_script: bool,
+) -> ExtraActionFlags {
     let has =
         |predicate: fn(i16) -> bool| row.actions.iter().any(|action| predicate(action.opcode()));
-    let likely_padding = extra_action_is_reusable(row);
+    // Enhanced steps or a name are authored content even when the Classic row is blank.
+    let authored = !row.actions.is_empty() || holds_script;
+    let likely_padding = extra_action_is_blank_classic_row(row) && !holds_script;
     ExtraActionFlags {
         macro_action: has(|opcode| opcode == 39),
         battle_action: has(|opcode| opcode == 2),
         monster_action: has(|opcode| matches!(opcode, 100 | 105 | 119..=127)),
         likely_padding,
-        runtime_residue: row.actions.is_empty() && !likely_padding,
-        authored_without_known_caller: !row.actions.is_empty() && used_by == 0,
-        needs_trace: problems > 0 && !row.actions.is_empty(),
+        runtime_residue: !authored && !likely_padding,
+        authored_without_known_caller: authored && used_by == 0,
+        needs_trace: problems > 0 && authored,
     }
 }
 
-fn extra_action_is_reusable(row: &ExtraActionPoint) -> bool {
+fn extra_action_is_blank_classic_row(row: &ExtraActionPoint) -> bool {
     row.classic_door_id == 0
         && row.post_action_level == 0
         && row.post_action_x == 0
@@ -233,7 +279,7 @@ fn extra_action_matches(item: &ExtraActionCatalogRow, query: &CatalogQuery) -> b
     };
     matches_filter
         && (query.search.is_empty()
-            || format!("{} {}", item.native_id.0, item.label)
+            || format!("{} {} {}", item.native_id.0, item.descriptor, item.label)
                 .to_ascii_lowercase()
                 .contains(&query.search))
 }
@@ -343,6 +389,12 @@ fn extra_action_point_create(session: &mut EditorSession, params: Value) -> Resu
         .map(|value| u32::try_from(value).map(NativeRecordId))
         .transpose()
         .map_err(|_| "nativeId is outside unsigned 32-bit range".to_owned())?;
+    // A Global hook cannot name Extra Action Point 0, so a record made for one starts at 1.
+    let for_hook = params.get("forHook").and_then(Value::as_bool) == Some(true);
+    let native_id = native_id.or_else(|| {
+        for_hook
+            .then(|| providence_core::session::next_extra_action_point_id(session.snapshot(), 1))
+    });
     execute(
         session,
         &params,
@@ -389,6 +441,32 @@ fn extra_action_point_delete(session: &mut EditorSession, params: Value) -> Resu
         &params,
         EditorCommand::DeleteExtraActionPoint { source },
     )
+}
+
+/// Deletes an Extra Action Point a Timed draft created when that draft is
+/// reverted, but only while it is still the blank point the edit that produced
+/// `createdRevision` made and nothing links to it. The delete is its own undo
+/// entry: the reverted draft was never applied, so there is no edit to join.
+fn extra_action_point_discard_unused(
+    session: &mut EditorSession,
+    params: Value,
+) -> Result<Value, String> {
+    let source = StableId(required_string(&params, "source")?);
+    let created = params
+        .get("createdRevision")
+        .and_then(Value::as_u64)
+        .map(providence_core::session::Revision)
+        .ok_or_else(|| "createdRevision is required".to_owned())?;
+    if let Some(reason) = session.extra_action_point_discard_refusal(&source, created) {
+        return Ok(json!({"deleted": false, "reason": reason}));
+    }
+    let mut response = execute(
+        session,
+        &params,
+        EditorCommand::DeleteExtraActionPoint { source },
+    )?;
+    response["deleted"] = json!(true);
+    Ok(response)
 }
 
 fn extra_action_point_step_apply(

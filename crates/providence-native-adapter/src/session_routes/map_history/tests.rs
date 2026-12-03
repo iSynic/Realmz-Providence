@@ -51,8 +51,8 @@ fn terrain_history_delta_restores_cells_after_checkpoint_reopen_and_rejects_stal
         assert_eq!(
             result["mapTerrainDelta"],
             json!({"identity": "land:0", "cells": [
-                    {"x": 7, "y": 8, "tile": values[0], "blocksLos": false, "hiddenPath": false, "combatClearing": false},
-                    {"x": 8, "y": 8, "tile": values[1], "blocksLos": false, "hiddenPath": false, "combatClearing": false}
+                    {"x": 7, "y": 8, "tile": values[0], "blocksLos": false, "secret": false, "hiddenPath": false, "combatClearing": false},
+                    {"x": 8, "y": 8, "tile": values[1], "blocksLos": false, "secret": false, "hiddenPath": false, "combatClearing": false}
             ]})
         );
         assert_eq!(

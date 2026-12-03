@@ -254,8 +254,8 @@ fn empty_scenario() -> RebuiltV3ScenarioDocument {
             temple: None,
         },
         programs: Vec::new(),
-        scenario_actions: [],
-        state_definitions: [],
+        scenario_actions: Vec::new(),
+        state_definitions: Vec::new(),
         migrations: [],
         extra_code_tail: None,
     }
@@ -309,5 +309,6 @@ fn alignment_content(
         spells: vec![spell],
         races: Vec::new(),
         castes: Vec::new(),
+        status_effects: None,
     }
 }

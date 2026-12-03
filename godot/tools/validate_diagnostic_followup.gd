@@ -25,7 +25,7 @@ func _run() -> void:
 	var spells := load("res://src/spell_editor.tscn").instantiate() as ProvidenceSpellEditor
 	root.add_child(spells)
 	assert(spells.catalog_query().showUnused == false)
-	var toggle := spells.get_node("%ShowUnusedSpells") as CheckButton
+	var toggle := spells.get_node("%ShowUnusedSpells") as CheckBox
 	toggle.button_pressed = true
 	assert(spells.catalog_query().showUnused == true and spells.catalog_query().offset == 0)
 	spells.set_locked(true)

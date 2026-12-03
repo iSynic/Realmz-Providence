@@ -19,6 +19,7 @@ signal selection_stroke_requested(cells: Array)
 signal selection_stroke_cancelled
 signal tool_changed(mode: String)
 signal script_authoring_requested
+signal scenario_action_requested
 
 @onready var _title: Label = %DungeonMapTitle
 @onready var _canvas: ProvidenceMapCanvas = %DungeonMapCanvas
@@ -29,6 +30,7 @@ var draft := preload("res://src/dungeon_feature_draft.gd").new()
 var commit_handler: Callable
 var _region_active := false
 var atlas_projection: Dictionary = {}
+var _enhanced := false
 
 
 var _map_identity := ""
@@ -62,6 +64,10 @@ func _ready() -> void:
 	_canvas.action_point_placement_requested.connect(action_point_placement_requested.emit)
 	_canvas.placement_canceled.connect(placement_canceled.emit)
 	%CellScript.pressed.connect(script_authoring_requested.emit)
+	%CellAttachAction.pressed.connect(scenario_action_requested.emit)
+	_canvas.zoom_changed.connect(func(percent: int):
+		%DungeonZoom.text = "%d%%" % percent
+		$DungeonWorkbench/DungeonCanvasRegion/DungeonHeader/ZoomFit.disabled = percent == 100)
 	%ActionPointTool.pressed.connect(request_tool.bind("action-point"))
 	draft.changed.connect(_render_draft)
 	_dock.feature_changed.connect(func(primitive, enabled):
@@ -100,6 +106,7 @@ func _ready() -> void:
 	for primitive: String in _dock.FIELDS: _draw_preset[primitive] = primitive == "wall"
 	%SelectionShape.item_selected.connect(func(index): guard_navigation(_set_selection_shape.bind(index)))
 	%WandTool.pressed.connect(func(): guard_navigation(_set_selection_shape.bind(4)))
+	%DeselectCells.pressed.connect(func(): guard_navigation(_deselect))
 	_set_mode("select")
 	_render_draft()
 
@@ -130,7 +137,7 @@ func refresh_document(result: Dictionary) -> void:
 
 
 func _set_map_title(map: Dictionary) -> void:
-	_title.text = "DUNGEON %02d · %s · 90 × 90" % [int(map.get("nativeIndex", 0)), str(map.get("name", "No map open"))]
+	_title.text = "Dungeon %d · %s" % [int(map.get("nativeIndex", 0)), str(map.get("name", "No map open"))]
 	%ExportMapImage.disabled = str(map.get("identity", "")).is_empty()
 
 
@@ -158,7 +165,7 @@ func set_cell_projection(result: Dictionary) -> void:
 	if _mode == "sample":
 		_draw_preset = draft.features.duplicate(true)
 		_set_mode("paint")
-	_dock.set_status("Cell %d,%d · feature changes stay local until Apply." % [_selected.x, _selected.y])
+	_dock.set_status("")
 
 
 func set_selection_projection(result: Dictionary) -> void:
@@ -175,10 +182,31 @@ func focus_source(_identity: String, _slot: int, field: String) -> bool:
 	return preload("res://src/map_source_navigation.gd").focus(_canvas, field)
 
 
-func set_script_destination(enabled: bool, existing: bool) -> void:
+# The cell's Action Point panel matches Land's and appears once a cell is selected;
+# Scenario Actions attach to an existing Action Point in Rebuilt Enhanced projects.
+func set_script_destination(enabled: bool, action_point: Dictionary) -> void:
+	var existing := not action_point.is_empty()
+	%ActionPointPanel.visible = enabled
 	%CellScript.disabled = not enabled
+	%CellScript.visible = enabled
+	%ActionPointNone.visible = not existing
+	%ActionPointIdentityRow.visible = existing
+	%ActionPointIdentity.text = "Action Point %d" % int(action_point.get("recordIndex", 0))
+	%ActionPointKind.text = str(action_point.get("overlayKind", "trigger")).capitalize()
+	%CellAttachAction.visible = enabled and existing and _enhanced
+	%CellAttachHint.visible = enabled and not existing and _enhanced
 	%ActionPointTool.disabled = not enabled
 	%CellScript.text = "Open Action Point…" if existing else "Create Action Point here…"
+
+
+func set_enhanced(enabled: bool) -> void:
+	_enhanced = enabled
+	%CellAttachAction.visible = enabled and %CellScript.visible and %CellScript.text.begins_with("Open")
+	%CellAttachHint.visible = enabled and %CellScript.visible and not %CellScript.text.begins_with("Open")
+
+
+func owns_apply_action() -> bool:
+	return true
 
 
 func update_cell_value(x: int, y: int, tile: int) -> void:
@@ -233,6 +261,7 @@ func _render_draft() -> void:
 	var drawing := _mode == "paint" and _paint_draft.is_empty()
 	var features: Dictionary = _draw_preset if drawing else draft.features
 	_dock.present(features, has_unapplied_changes(), _locked, _recovery, draft.cells.size(), drawing)
+	_present_cell_summary(features, drawing)
 	for candidate: String in ["paint", "select", "pan", "sample"]:
 		var button: Button = get_node("%" + {"paint": "DrawTool", "select": "SelectTool", "pan": "PanTool", "sample": "SampleTool"}[candidate])
 		button.set_pressed_no_signal(candidate == _mode)
@@ -240,8 +269,22 @@ func _render_draft() -> void:
 	%SelectionShape.disabled = _locked
 	%SelectionShape.select(SELECTION_SHAPES.find(_selection_shape))
 	%SelectionOperation.disabled = _locked
-	%SelectionOutline.disabled = _locked or _selection_shape not in ["rectangle", "ellipse"]
+	%SelectionOutline.disabled = _locked
 	%WandTool.disabled = _locked
+	var count := draft.cells.size()
+	%SelectionSummary.text = "Click a cell to select it; drag, or use Wand, to select an area." if count == 0 else "%d %s selected · Action Points are kept" % [count, "cell" if count == 1 else "cells"]
+	# As on Land, an empty selection shows only the hint; shape and operation follow a selection,
+	# and Outline appears only for the shapes it changes.
+	for control: Control in [%SelectionShape, %SelectionOperation, %DeselectCells]: control.visible = count > 0
+	%SelectionOutline.visible = count > 0 and _selection_shape in ["rectangle", "ellipse"]
+	%DeselectCells.disabled = _locked
+
+
+func _deselect() -> void:
+	_selected = Vector2i(-1, -1)
+	_canvas.clear_selection()
+	_preview.select_cells([])
+	draft.clear()
 
 
 func _on_canvas_cell_selected(x: int, y: int, tile: int, action_point: Dictionary) -> void:
@@ -433,3 +476,11 @@ func rebase_kept_features(result: Dictionary) -> void:
 
 func placement_focus_control() -> Control:
 	return _canvas
+
+
+func _present_cell_summary(features: Dictionary, drawing: bool) -> void:
+	var count := draft.cells.size()
+	%DungeonCellSummary.text = "No cell selected" if count == 0 else "%d cells selected" % count if count > 1 else "Cell %d, %d" % [_selected.x, _selected.y]
+	if drawing: %DungeonCellSummary.text = "Draw preset"
+	var described: String = _dock.describe(features)
+	%DungeonCellHint.text = "Click a cell on the map to see and change its features." if count == 0 and not drawing else described

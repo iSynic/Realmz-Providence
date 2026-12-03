@@ -1,4 +1,4 @@
-extends HBoxContainer
+extends HSplitContainer
 
 signal context_changed(context: Dictionary)
 signal commit_requested
@@ -9,6 +9,7 @@ signal reference_open_requested(field: String)
 signal record_operation_requested(action: String)
 signal library_operation_requested(action: String)
 signal comparison_requested
+signal library_route_requested
 
 const BrowserState = preload("res://src/monster_browser_state.gd")
 const PopulationPlan = preload("res://src/monster_population_plan.gd")
@@ -35,8 +36,8 @@ var _navigation_reference := ""
 var _attachment_generation := 0
 var library_drag = preload("res://src/monster_library_drag.gd").new()
 
-@onready var scenario = $Inventories/ScenarioMonsterList
-@onready var library = $Inventories/MonsterLibraryList
+@onready var scenario = %Inventories/ScenarioMonsterList
+@onready var library = %Inventories/MonsterLibraryList
 @onready var form = $DetailScroll/Details/RecordForm
 @onready var preview = $DetailScroll/Details/LibraryPreview
 @onready var custom_library = $DetailScroll/Details/CustomLibrary
@@ -76,6 +77,13 @@ func _ready() -> void:
 	$Failure.close_requested.connect(_close_failure)
 	$Failure/Body/Actions/CheckResult.pressed.connect(func(): recovery_requested.emit())
 	form.get_node("%CheckResult").pressed.connect(func(): recovery_requested.emit())
+	%Inventories/AddFromLibrary.pressed.connect(library_route_requested.emit)
+	# With nothing selected the detail offers the same create and Library actions as the roster.
+	status.visibility_changed.connect(func():
+		$DetailScroll/Details/EmptyHint.visible = status.visible
+		$DetailScroll/Details/EmptyActions.visible = status.visible and not library.visible)
+	$DetailScroll/Details/EmptyActions/NewMonster.pressed.connect(func(): record_operation_requested.emit("NewMonster"))
+	$DetailScroll/Details/EmptyActions/AddFromLibrary.pressed.connect(library_route_requested.emit)
 	library.get_node("Header/PopulateScenario").fallback_controls.append(scenario.get_node("%ScenarioSearch"))
 	browser.detail_cleared.connect(_scenario_cleared)
 	browser.detail_presenter = _show_scenario
@@ -87,6 +95,49 @@ func _ready() -> void:
 		_clear_display())
 	multiple.clear_requested.connect(library.clear_multiple_selection)
 	form.set_requested.connect(_switch_set)
+	scenario.rows_changed.connect(func(): _sync_empty_copy.call_deferred())
+
+
+# A scenario with no monsters says so and offers the two ways to add one.
+func _sync_empty_copy() -> void:
+	var none: bool = not library.visible and browser.revision >= 0 and int(browser.catalog.get("total", -1)) == 0 and str(browser.query).is_empty()
+	status.text = "No monsters yet" if none else "No monster selected"
+	# The empty card already offers the Library; the sidebar does not repeat it.
+	%Inventories/AddFromLibrary.visible = not library.visible and not none
+	scenario.get_node("%ScenarioSearch").visible = not none
+	if not library.visible:
+		$DetailScroll/Details/EmptyHint.text = "Monsters are what battles place and scripts summon. Create one, or copy one from the Monster Library." if none \
+			else "Choose a monster from the list to edit its statistics, attacks, spells and artwork, or create one with + New."
+
+
+# The Monster Editor lists only scenario records and routes to the Library
+# for browsing; the Library route browses entries on the left and keeps the
+# scenario roster on the right as the copy destination.
+func configure_route(library_route: bool) -> void:
+	library.visible = library_route
+	%Inventories/AddFromLibrary.visible = not library_route
+	$Roster.visible = library_route
+	$DetailScroll/Details/EmptyActions.visible = status.visible and not library_route
+	if library_route: $DetailScroll/Details/EmptyHint.text = "Choose a Library entry to review it, customize it, or copy it into this scenario's roster on the right."
+	if library_route and scenario.get_parent() != $Roster:
+		scenario.reparent($Roster, false)
+
+
+# Below about 1800 px of window the three Library columns narrow their side lists so the
+# centre form keeps its three-column grids.
+const COMPACT_WIDTH := 1700.0
+
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_RESIZED or not is_node_ready(): return
+	var compact := size.x < COMPACT_WIDTH
+	$Roster.custom_minimum_size.x = 240.0 if compact else 280.0
+	%InventoryPanel.custom_minimum_size.x = 240.0 if compact else 260.0
+
+
+func _set_new_monster_disabled(disabled: bool) -> void:
+	scenario.get_node("Header/NewMonster").disabled = disabled
+	$DetailScroll/Details/EmptyActions/NewMonster.disabled = disabled
 
 
 func configure_operations(operations: ProvidenceEditorOperation) -> void:
@@ -97,14 +148,14 @@ func configure_authoring() -> void:
 	_authoring = true
 	get_node("DetailScroll/Details/MultipleSelection").copy_enabled = true
 	browser.navigation_guard = request_draft_navigation
-	get_node("Inventories/MonsterLibraryList").navigation_guard = request_draft_navigation
+	%Inventories.get_node("MonsterLibraryList").navigation_guard = request_draft_navigation
 
 
 func attach(bridge, borrowed: ProvidenceEditorOperation = null) -> Dictionary:
 	_attachment_generation += 1
 	_bridge = bridge
 	clear_selection()
-	scenario.get_node("Header/NewMonster").disabled = not has_scenario_destination() or not _authoring
+	_set_new_monster_disabled(not has_scenario_destination() or not _authoring)
 	browser.attach(bridge, _operations)
 	if bridge != null:
 		var page := await browser.load_page(0, borrowed)
@@ -137,15 +188,18 @@ func selection_snapshot() -> Dictionary:
 
 
 func restore_selection(selection: Dictionary, borrowed: ProvidenceEditorOperation = null) -> Dictionary:
+	var opened := {}
 	if not selection.is_empty():
-		var opened := await browser.restore_selection(selection, borrowed)
+		opened = await browser.restore_selection(selection, borrowed)
 		scenario.bind_state(browser, has_scenario_destination())
 		scenario.get_node("InventoryScroll").set_deferred("scroll_vertical", int(selection.get("scenarioScroll", 0)))
 		_scenario_result(opened)
-		if not opened.get("ok", false): return opened
+		if not opened.has("missingSet") and not opened.get("ok", false): return opened
+	# The Library list keeps its page even when the scenario selection names a missing set.
 	if selection.has("libraryPage"):
 		var page: Dictionary = await library.restore_navigation(selection.libraryPage, borrowed)
 		if not page.get("ok", false): return page
+	if opened.has("missingSet"): return {"ok": true}
 	if str(selection.get("active", "")) == "library" and not str(selection.get("libraryIdentity", "")).is_empty():
 		if str(library.current_entry().get("entry", {}).get("identity", "")) != str(selection.libraryIdentity):
 			var response: Dictionary = await library.open_entry(str(selection.libraryIdentity), borrowed)
@@ -156,6 +210,7 @@ func restore_selection(selection: Dictionary, borrowed: ProvidenceEditorOperatio
 	$DetailScroll.set_deferred("scroll_vertical", int(selection.get("detailScroll", 0)))
 	_navigation_reference = str(selection.get("focusedReference", ""))
 	if not _navigation_reference.is_empty(): form.focus_reference.call_deferred(_navigation_reference)
+	if _active == "library": await refresh_copy_target(borrowed)
 	return {"ok": true}
 
 
@@ -188,8 +243,8 @@ func _clear_display() -> void:
 	custom_library.hide()
 	form.hide()
 	preview.hide()
-	status.text = "No monster selected."
 	status.show()
+	_sync_empty_copy()
 	context_changed.emit({})
 
 
@@ -217,6 +272,7 @@ func _show_scenario(result: Dictionary, operation: ProvidenceEditorOperation = n
 	var art := await preload("res://src/monster_detail_loader.gd").load_scenario(request, result, current)
 	if not art.get("ok", false): return art
 	form.set_projection(result, art.normalFlag)
+	form.mark_absent_sets(browser.available_sets())
 	form.set_reward_art(art.rewards)
 	form.set_appearance(art.portrait)
 	_bound_art = art
@@ -237,6 +293,16 @@ func _show_scenario(result: Dictionary, operation: ProvidenceEditorOperation = n
 
 func _scenario_result(response: Dictionary) -> void:
 	if response.get("busy", false) or response.get("stale", false) or response.get("connectionChanged", false) or response.get("canceled", false): return
+	if response.has("missingSet"):
+		_clear_display()
+		_activate_draft(false)
+		_active = "scenario"
+		form.show_missing_set(int(response.missingSet), str(response.displayName), response.availableSets, _authoring and not _recovery_locked)
+		form.show()
+		status.hide()
+		scenario.set_selection_active(true)
+		library.set_selection_active(false)
+		return
 	if not bool(response.get("ok", false)):
 		_clear_display()
 		_active = "scenario"
@@ -244,6 +310,20 @@ func _scenario_result(response: Dictionary) -> void:
 		form.show()
 		status.hide()
 		library.set_selection_active(false)
+
+
+# A route left without a selection opens its first record, like the rest of the family,
+# without rereading the page it just loaded.
+func open_first_record(borrowed: ProvidenceEditorOperation = null) -> Dictionary:
+	if not _active.is_empty(): return {"ok": true}
+	if library.visible:
+		var identity: String = library.first_identity()
+		return {"ok": true} if identity.is_empty() else await library.open_entry(identity, borrowed)
+	var rows: Array = browser.catalog.get("items", [])
+	if rows.is_empty(): return {"ok": true}
+	var opened: Dictionary = await browser.open_record(int(rows[0].nativeId), borrowed)
+	_scenario_result(opened)
+	return opened
 
 
 func _switch_set(set_id: int) -> void:
@@ -283,10 +363,27 @@ func _show_library(result: Dictionary, operation: ProvidenceEditorOperation = nu
 		_render_current_draft()
 		form.show()
 		status.hide()
+		await _show_copy_target(str(entry.get("identity", "")), operation, current)
 	else:
 		status.text = "Library detail has an unsupported ownership state."
 	context_changed.emit({"kind": "monster-library-entry", "result": result.duplicate(true)})
 	return {"ok": true}
+
+
+func _show_copy_target(identity: String, operation: ProvidenceEditorOperation, current: Callable) -> void:
+	if not has_scenario_destination() or identity.is_empty(): return
+	var plan := await PopulationPlan.load_plan(_bridge if operation == null else operation, [identity], browser.revision, library.revision, func(): return not current.call())
+	if current.call() and plan.get("ok", false) and plan.rows.has(identity):
+		form.show_copy_target(int(plan.rows[identity].targetId), plan.rows[identity].reason == "preferred occupied")
+
+
+# A copy target goes stale when the Library entry or the scenario changes under it. Callers
+# lend the operation that changed it, so the plan read joins that operation's queue.
+func refresh_copy_target(operation: ProvidenceEditorOperation = null) -> void:
+	if draft_domain() != "library" or not form.visible: return
+	var generation := _plan_generation
+	var identity := str(library.current_entry().get("entry", {}).get("identity", ""))
+	await _show_copy_target(identity, operation, func(): return is_instance_valid(self) and generation == _plan_generation)
 
 
 func _show_multiple(items: Array, operation: ProvidenceEditorOperation = null) -> Dictionary:
@@ -399,16 +496,17 @@ func _render_current_draft() -> void:
 
 func _refresh_draft_footer() -> void:
 	library.set_history_locked(_recovery_locked)
-	scenario.get_node("Header/NewMonster").disabled = not has_scenario_destination() or not _authoring or _recovery_locked
+	_set_new_monster_disabled(not has_scenario_destination() or not _authoring or _recovery_locked)
 	library.get_node("Header/NewLibrary").disabled = library.revision < 0 or not _authoring or _recovery_locked
 	for action in ["CopyStock", "CopyVisible", "CopyCustom"]:
 		library.get_node("Header/PopulateScenario/Menu/Actions/" + action).disabled = library.revision < 0 or not _authoring or _recovery_locked or not has_scenario_destination()
 	var count: int = draft.fields.size() + (1 if draft.description != null else 0) + (1 if draft.normal_not_on_menu != null else 0)
 	if draft_domain() == "library" and draft.preferred_id != null: count += 1
-	var message := "%d unapplied changes · Apply updates this record and its reviewed shared fields" % count if count else "Saved · No unapplied changes"
-	if _protected_library: message = "Protected Library source · Customize to edit · Copies require a reviewed allocation"
+	var message := "● %d unapplied change%s" % [count, "" if count == 1 else "s"] if count else "No unapplied changes"
+	if _protected_library: message = "Built-in monster. Customize to edit, or Copy to scenario to use it."
 	if _recovery_locked: message = "Original result uncertain · Draft kept · Check result before continuing"
 	form.show_draft_state(draft.has_changes(), message, _recovery_locked)
+	form.set_copy_target_pending(draft_domain() == "library" and draft.preferred_id != null)
 	form.get_node("%CheckResult").visible = _recovery_locked
 	form.get_node("%CheckResult").disabled = not _recovery_locked
 
@@ -518,6 +616,7 @@ func record_operation_context() -> Dictionary:
 	if browser.revision < 0 or _recovery_locked: return {}
 	return {"origin": authoring_generation(), "revision": browser.revision,
 		"domain": draft_domain(), "setId": browser.set_id, "nativeId": browser.native_id,
+		"setAvailable": browser.available_sets().is_empty() or browser.available_sets().has(browser.set_id),
 		"destination": "Monster %d · %s" % [browser.native_id, {0: "Normal", 1: "Monster", -1: "Mega"}.get(browser.set_id, "Unknown")]}
 
 

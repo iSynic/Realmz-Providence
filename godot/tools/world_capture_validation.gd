@@ -14,7 +14,7 @@ static func verify(shell: Control, state: String, route: String) -> Dictionary:
 		assert(shell._maps.document.identity == "land:0", "World gallery lost its intended Land destination.")
 	else: assert(actual == route, "Capture route mismatch: " + state + " -> " + actual)
 	if actual in ["maps.land","maps.dungeon","maps.layout"] or gallery.is_visible_in_tree():
-		assert(not shell._map_context_sidebar.get_node("MapToolset").is_visible_in_tree(), "World retained the obsolete shared tool scaffold.")
+		assert(not shell._map_context_sidebar.get_node("%MapToolset").is_visible_in_tree(), "World retained the obsolete shared tool scaffold.")
 	if state == "cell":
 		var cell: Vector2i = shell._maps.document.selected_cell
 		var details: Window = shell._maps.cell_behavior.view
@@ -40,7 +40,7 @@ static func verify(shell: Control, state: String, route: String) -> Dictionary:
 			assert(dungeon._dock.FIELDS.values().any(func(name): return dungeon._dock.get_node("%" + str(name)).text.contains("Mixed")))
 		else: assert(int(canvas._tiles[selected.y*90+selected.x]) & 0x9060 != 0)
 	if state == "layout":
-		assert(not shell._map_context_sidebar.get_node("CurrentMapPanel").is_visible_in_tree() and not shell._map_context_sidebar.get_node("%LevelSetup").is_visible_in_tree())
+		assert(not shell._map_context_sidebar.get_node("%CurrentMapPanel").is_visible_in_tree() and not shell._map_context_sidebar.get_node("%LevelSetup").is_visible_in_tree())
 		assert(shell._command_bar.command_title.text.to_lower().contains("layout"))
 		assert(shell._workbenches.land_layout._cells.size() == 128 and shell._workbenches.land_layout._cells.any(func(value): return int(value) != 0))
 		assert(shell._workbenches.land_layout.get_node("%NorthNeighbor").icon != null)
@@ -64,7 +64,7 @@ static func _land_actions(shell: Control, state: String) -> void:
 	if state == "empty":
 		assert(shell._maps.document.identity.is_empty())
 		var land: Control = shell._workbenches.land
-		for path in ["MapSectionTabs/RandomEncountersSection", "MapViewFilters/MapOverlayButton", "PaintTools/SmartTerrain", "PaintSelectionContext/CellDetails"]: assert(land.get_node(path).disabled)
+		for path in ["MapToolbar/MapViewFilters/MapOverlayButton", "PaintTools/SmartTerrain", "PaintSelectionContext/CellDetails"]: assert(land.get_node(path).disabled)
 		assert(land.get_node("EmptyLandHint").is_visible_in_tree())
 		assert(shell._maps.paint.workspace.tiles_dock.ui.customization.disabled and shell._maps.paint.workspace.tiles_dock.ui.special.disabled)
 		assert(shell._maps.paint.workspace.tiles_dock.ui.tabs.Stamps.disabled and shell._maps.paint.workspace.tiles_dock.ui.tabs.Saved.disabled)

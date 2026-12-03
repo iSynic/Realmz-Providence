@@ -46,7 +46,7 @@ func _capture(state: String, evidence: String) -> void:
 	var query := _view.catalog_query()
 	if _view.get_node("%SpellClassFilter").selected != int(query.class) or _view.get_node("%SpellLevelFilter").selected != int(query.level):
 		push_error("Displayed spell filters differ from the captured query"); quit(1); return
-	if state == "missing" and (_view.get_node("%SubmissionNotice").text.contains("MacRoman") or _view.get_node("%NameFeedback").text != "9 / 255 MacRoman bytes"):
+	if state == "missing" and (_view.get_node("%SubmissionNotice").text.contains("MacRoman") or _view.get_node("%NameFeedback").text != "9 / 255 characters"):
 		push_error("Discarded draft validation leaked into missing-reference state"); quit(1); return
 	if state == "loading" and (not _view.selected_definition().is_empty() or _view.get_node("%UsedByCount").text.contains("· 0")):
 		push_error("Initial loading retained stale record details or use count"); quit(1); return

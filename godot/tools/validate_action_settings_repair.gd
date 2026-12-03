@@ -53,7 +53,8 @@ func _check_geometry(dialog) -> void:
 		var rect: Rect2 = dialog.ui[key].get_global_rect()
 		metrics[key] = [rect.position.x, rect.position.y, rect.size.x, rect.size.y]
 	print("PROVIDENCE_REPAIR_GEOMETRY ", JSON.stringify(metrics))
-	var approved := {"notice": [20,81,1000,61], "body": [20,156,1000,466], "mapKind": [20,209,132,34], "map": [164,209,394,34], "area": [570,209,150,34], "chanceAdjustment": [20,283,250,34], "shapeMode": [20,357,250,34], "bound0": [20,431,166,34], "bound1": [198,431,166,34], "bound2": [376,431,166,34], "bound3": [554,431,166,34], "cancel": [801,647,72,32], "apply": [883,647,137,32]}
+	# The approved Pencil frame, moved down by the Issues family's sans text (9cf81531) only.
+	var approved := {"notice": [20,84,1000,63], "body": [20,161,1000,461], "mapKind": [20,217,132,34], "map": [164,217,394,34], "area": [570,217,150,34], "chanceAdjustment": [20,291,250,34], "shapeMode": [20,365,250,34], "bound0": [20,439,166,34], "bound1": [198,439,166,34], "bound2": [376,439,166,34], "bound3": [554,439,166,34], "cancel": [801,647,72,32], "apply": [883,647,137,32]}
 	for key in approved:
 		for index in 4: _check(absf(float(metrics[key][index]) - approved[key][index]) <= 2, "Approved Pencil geometry changed: " + key)
 	_check(dialog.visible and dialog.size == Vector2i(1040, 700), "Approved repair window geometry changed: %s visible=%s" % [dialog.size, dialog.visible])

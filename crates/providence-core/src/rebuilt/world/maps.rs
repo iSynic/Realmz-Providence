@@ -3,7 +3,7 @@ use crate::{
     model::{CLASSIC_MAP_SIZE, MapLevel, ProjectSnapshot, StableId},
     rebuilt::{
         RebuiltV3MapCompilerInput, RebuiltV3RandomRectangle, RebuiltV3ScenarioProgram,
-        RebuiltV3Topology, scenario::projectable_opcode_92_random_rectangle_targets,
+        RebuiltV3Topology, scenario::projectable_random_rectangle_mutation_targets,
     },
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,7 +22,7 @@ pub(super) fn project(
         .into_iter()
         .map(|m| (m.id.clone(), m))
         .collect::<BTreeMap<_, _>>();
-    let targets = projectable_opcode_92_random_rectangle_targets(snapshot, programs.iter());
+    let targets = projectable_random_rectangle_mutation_targets(snapshot, programs.iter());
     let mut sources = snapshot.world.maps.iter().collect::<Vec<_>>();
     sources.sort_by_key(|m| m.identity.clone());
     let mut maps = Vec::with_capacity(sources.len());

@@ -11,6 +11,7 @@ use providence_core::{
 use providence_storage::ProjectStore;
 use serde_json::{Value, json};
 
+use crate::history_steps::confirmed;
 use crate::text_resource_authoring::{check_number, create, prepare_import, validate_draft};
 
 fn project() -> (tempfile::TempDir, ProjectStore, EditorSession) {
@@ -156,9 +157,9 @@ fn text_creation_is_one_durable_command_with_exact_classic_output() {
             .unwrap(),
         b"A caf\x8e by the river.\rSecond page."
     );
-    crate::dispatch_result(&mut reopened, "history.undo", json!({"expectedRevision":1})).unwrap();
+    crate::dispatch_result(&mut reopened, "history.undo", confirmed(1)).unwrap();
     assert!(reopened.snapshot().assets.is_empty());
-    crate::dispatch_result(&mut reopened, "history.redo", json!({"expectedRevision":2})).unwrap();
+    crate::dispatch_result(&mut reopened, "history.redo", confirmed(2)).unwrap();
     assert_eq!(reopened.snapshot(), session.snapshot());
     let first = temp.path().join("first");
     let second = temp.path().join("second");

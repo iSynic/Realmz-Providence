@@ -55,10 +55,15 @@ func current_editor() -> Control:
 	return active
 
 
+## Every editor that may hold a draft: document tabs and detached windows.
+func editors() -> Array:
+	return _tabs.get_children() + _detached.keys()
+
+
 func first_draft() -> Control:
 	var active := current_editor()
 	if editor_has_draft(active): return active
-	for editor: Control in _tabs.get_children() + _detached.keys():
+	for editor: Control in editors():
 		if editor_has_draft(editor): return editor
 	return null
 
@@ -69,7 +74,7 @@ func has_any_draft() -> bool:
 
 func draft_locations() -> Array:
 	var result: Array = []
-	for editor: Control in _tabs.get_children() + _detached.keys():
+	for editor: Control in editors():
 		if not editor_has_draft(editor): continue
 		var route := str(editor.get_meta("route_identity", ""))
 		var selected := preload("res://src/discovery_selection.gd").record(editor, route)

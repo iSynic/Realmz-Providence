@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://src/monster_workbench.gd" id="1"]
 [ext_resource type="PackedScene" path="res://src/monster_inventories.tscn" id="2"]
@@ -11,17 +11,33 @@
 [ext_resource type="PackedScene" path="res://src/monster_operation_review.tscn" id="9"]
 [ext_resource type="PackedScene" path="res://src/monster_uses.tscn" id="10"]
 [ext_resource type="PackedScene" path="res://src/monster_draft_comparison.tscn" id="11"]
+[ext_resource type="Theme" path="res://src/workbench_grammar_styles.tres" id="12"]
 
-[node name="MonsterWorkbench" type="HBoxContainer"]
+[sub_resource type="StyleBoxEmpty" id="InventoryPadding"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+
+[node name="MonsterWorkbench" type="HSplitContainer"]
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 12
 script = ExtResource("1")
 
 [node name="Thumbnails" type="Node" parent="."]
 script = ExtResource("6")
 
-[node name="Inventories" parent="." instance=ExtResource("2")]
+[node name="InventoryPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("InventoryPadding")
+metadata/max_width = 560.0
+
+[node name="Inventories" parent="InventoryPanel" instance=ExtResource("2")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 0)
 layout_mode = 2
 
 [node name="DetailScroll" type="ScrollContainer" parent="."]
@@ -33,14 +49,37 @@ vertical_scroll_mode = 0
 follow_focus = true
 
 [node name="Details" type="VBoxContainer" parent="DetailScroll"]
+theme = ExtResource("12")
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
 [node name="SelectionStatus" type="Label" parent="DetailScroll/Details"]
+theme_type_variation = &"GrammarTitle"
 layout_mode = 2
 autowrap_mode = 2
 text = "Select a scenario monster or library entry."
+
+[node name="EmptyHint" type="Label" parent="DetailScroll/Details"]
+theme_type_variation = &"GrammarMuted"
+layout_mode = 2
+autowrap_mode = 2
+text = "Choose a monster from the list to edit its statistics, attacks, spells and artwork, or create one with + New."
+
+[node name="EmptyActions" type="HBoxContainer" parent="DetailScroll/Details"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NewMonster" type="Button" parent="DetailScroll/Details/EmptyActions"]
+theme_type_variation = &"GrammarPrimary"
+layout_mode = 2
+text = "+ New monster"
+tooltip_text = "Create a scenario monster."
+
+[node name="AddFromLibrary" type="Button" parent="DetailScroll/Details/EmptyActions"]
+layout_mode = 2
+text = "Add from Monster Library…"
+tooltip_text = "Choose built-in or custom monsters to copy into this scenario."
 
 [node name="RecordForm" parent="DetailScroll/Details" instance=ExtResource("3")]
 layout_mode = 2
@@ -58,6 +97,15 @@ visible = false
 [node name="MultipleSelection" parent="DetailScroll/Details" instance=ExtResource("7")]
 layout_mode = 2
 visible = false
+
+[node name="Roster" type="MarginContainer" parent="."]
+visible = false
+custom_minimum_size = Vector2(280, 0)
+metadata/max_width = 560.0
+layout_mode = 2
+size_flags_vertical = 3
+theme = ExtResource("12")
+theme_override_constants/margin_right = 12
 
 [node name="ReferencePicker" parent="." instance=ExtResource("8")]
 

@@ -136,4 +136,4 @@ func _capture(state: String) -> void:
 
 func _settle() -> void:
 	for frame in 8: await process_frame
-	while is_instance_valid(_shell) and _shell._operations.busy: await _shell._operations.completed
+	if is_instance_valid(_shell): await _shell._operations.wait_until_idle()

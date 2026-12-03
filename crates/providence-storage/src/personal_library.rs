@@ -134,7 +134,8 @@ impl PersonalLibraryStore {
     fn writer_connection(&self) -> Result<Connection, StoreError> {
         let local = self.root.join(".providence");
         fs::create_dir_all(&local)?;
-        let connection = Connection::open(local.join("writer.sqlite3"))?;
+        let connection =
+            Connection::open(crate::extended_length_path(&local.join("writer.sqlite3")))?;
         connection.busy_timeout(std::time::Duration::ZERO)?;
         Ok(connection)
     }

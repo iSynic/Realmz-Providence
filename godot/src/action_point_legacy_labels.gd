@@ -7,8 +7,8 @@ static func target_kind(opcode: int) -> String:
 
 
 static func opcode_label(opcode: int) -> String:
-	return {1: "Display String", 4: "Simple Encounter", 5: "Complex Encounter",
-		8: "Same-Map Action", 39: "Extra Action Point", 92: "Random Region Shape"}.get(opcode, "Classic opcode")
+	return {1: "Show Message", 4: "Start Simple Encounter", 5: "Start Complex Encounter",
+		8: "Run Same-Map Action Point", 39: "Run Extra Action Point", 92: "Random Region Shape"}.get(opcode, "Classic opcode")
 
 
 static func repair_label(opcode: int) -> String:

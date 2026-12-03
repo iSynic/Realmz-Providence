@@ -21,7 +21,7 @@ func _run() -> void:
 		var route: String = documents.identity_for_tab(tab)
 		if route in Registry.EAGER_ROUTES: _check(documents.peek(route) != null, "eager page %s was not realized" % route)
 		else: lazy.append(route)
-	_check(lazy.size() == 36, "expected 36 lazy pages, found %d" % lazy.size())
+	_check(lazy.size() == 38, "expected 38 lazy pages, found %d" % lazy.size())
 	for route in lazy:
 		_check(documents.peek(route) == null, "%s was realized at startup" % route)
 		_check(documents.controller(route) == null, "%s was bound at startup" % route)
@@ -69,7 +69,7 @@ func _check_script_pages(shell) -> void:
 	await _settle(shell)
 	_check(documents.controller("scripts.global-macros") != null, "Global Macros was not bound on its first visit")
 	_check(not shell._document_changes.needs_refresh("scripts.global-macros"), "Global Macros was not refreshed on its first visit")
-	for route in ["scripts.macros", "scripts.quests", "encounters.simple", "encounters.complex"]:
+	for route in ["scripts.macros", "scripts.quests", "scripts.scenario-actions", "encounters.simple", "encounters.complex"]:
 		_check(documents.peek(route) == null, "%s was realized by another script page" % route)
 	var listed: Dictionary = shell._bridge.request("encounter.list-simple", {"offset": 0, "limit": 1})
 	var items: Array = listed.get("result", {}).get("items", [])
@@ -125,6 +125,18 @@ func _check_items(shell) -> void:
 	var items: Control = shell._documents.peek("economy.items")
 	_check(shell._documents.controller("economy.items") != null, "Items was not bound on its first visit")
 	_check(items != null and items.get_node("%SaveNotice").visible, "Items lost the project's unsaved state before its first visit")
+	if items == null: return
+	_check(shell._documents.peek("economy.treasure") == null, "Items realized Treasure before a visit")
+	root.size = Vector2i(1600, 900)
+	await _settle(shell)
+	await shell._navigation.select_route("economy.treasure")
+	await _settle(shell)
+	_check(shell._navigation.current_route() == "economy.treasure", "Treasure did not open from a first Items visit")
+	await shell._navigation.select_route("economy.items")
+	await _settle(shell)
+	await shell._navigation.select_route("economy.shops")
+	await _settle(shell)
+	_check(shell._navigation.current_route() == "economy.shops", "the Shops tab did not open from Items")
 
 
 # Issues joins the open session on its first visit; its linked diagnostic pages stay unrealized.

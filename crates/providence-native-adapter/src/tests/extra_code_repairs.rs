@@ -486,5 +486,20 @@ fn shared_door_item_session() -> (EditorSession, Vec<u8>) {
             text_source_blob: providence_core::model::BlobId(format!("sha256:{}", "2".repeat(64))),
             definition,
         });
+    // A copied application door item is this project's obligation only once
+    // scenario content names it; a treasure does.
+    let native_id = snapshot.treasures.len() as u32;
+    snapshot
+        .treasures
+        .push(providence_core::model::TreasureRecord {
+            identity: StableId(format!("treasure:{native_id}")),
+            native_id: NativeRecordId(native_id),
+            item_ids: vec![662],
+            experience: 0,
+            gold: 0,
+            gems: 0,
+            jewelry: 0,
+            authored: true,
+        });
     (EditorSession::new(snapshot), source)
 }

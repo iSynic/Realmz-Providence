@@ -17,7 +17,7 @@ func capture(viewport: Vector2i) -> void:
 	sidebar.open_map_picker(); await _save.call("map-picker","maps.land",viewport)
 	sidebar.search.text = "99999"; sidebar.search.text_changed.emit(sidebar.search.text)
 	await _save.call("map-picker-empty","maps.land",viewport)
-	sidebar.search.text = ""; sidebar.search.text_changed.emit(""); sidebar.get_node("%MapPicker").hide()
+	sidebar.search.text = ""; sidebar.search.text_changed.emit("")
 	chrome.land_inspector.collapse(); await _save.call("inspector-collapsed","maps.land",viewport)
 	chrome.land_inspector.restore(); chrome.land_inspector.get_node("%InspectorChooser").show_popup()
 	await _save.call("inspector-chooser","maps.land",viewport)

@@ -208,8 +208,12 @@ fn consumed_word_meaning(op: i16, index: u8, w: [i16; 5], options: bool) -> Fiel
         (12 | 13 | 23 | -23 | 92, 0) | (37, 1) | (57, 2) => Record(Map),
         (20 | 45, 0) if w[0] >= 0 => Record(Map),
         (13, 1) if matches!(w[1], 1..=99) => Record(SameMapActionPoint),
+        // Rebuilt FD-SCENARIO-029: with no range, word 1 zero names Action Point 0.
+        (13, 1) if w == [w[0], 0, w[2], 0, 0] => Record(SameMapActionPoint),
         (13, 1) if w[1] != 0 => FieldMeaning::Unresolved,
         (13, 3 | 4) if w[3] > 0 && w[3] <= w[4] => Record(SameMapActionPoint),
+        // A dungeon range written with both ends negative, such as -39..-47.
+        (13, 3 | 4) if w[3] < 0 && w[4] <= w[3] => Record(SameMapActionPoint),
         (13, 3 | 4) if w[3] < 0 => FieldMeaning::Unresolved,
         (17 | 18, 0) => Record(Spell),
         (21 | 22 | 38 | 67, 0) | (51, 2) | (65, 1 | 2) => Record(Item),

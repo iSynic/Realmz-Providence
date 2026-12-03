@@ -84,6 +84,7 @@ pub(super) fn content(
         spells,
         races: rules.races,
         castes: rules.castes,
+        status_effects: None,
     }
 }
 
@@ -99,8 +100,8 @@ pub(super) fn scenario() -> RebuiltV3ScenarioDocument {
             temple: None,
         },
         programs: Vec::new(),
-        scenario_actions: [],
-        state_definitions: [],
+        scenario_actions: Vec::new(),
+        state_definitions: Vec::new(),
         migrations: [],
         extra_code_tail: None,
     }

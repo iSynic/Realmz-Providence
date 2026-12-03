@@ -45,7 +45,7 @@ func initialize(owner: Node, maps, registry, operations: ProvidenceEditorOperati
 		canvas.record_selection_requested.connect(_click.bind(canvas)); _canvases.append(canvas)
 	maps.document.document_opened.connect(_document_opened)
 	maps.document.document_cleared.connect(clear)
-	operations.completed.connect(_completed)
+	operations.busy_changed.connect(_busy_changed)
 	maps.chrome.context_pane_requested.connect(_pane_requested)
 	maps.regions.view.detach_requested.connect(_detach_region)
 	commands.project_guard = guard.request_all
@@ -260,8 +260,8 @@ func _update_draft_status() -> void:
 	_panel_for(selected).set_draft_status(id == selected.identity and _drafts.editor_has_draft(editor))
 
 
-func _completed(_response: Dictionary) -> void:
-	if _owner == null: return
+func _busy_changed(busy: bool, _label: String) -> void:
+	if busy or _owner == null: return
 	if not _owner.get_tree().process_frame.is_connected(_settled): _owner.get_tree().process_frame.connect(_settled, CONNECT_ONE_SHOT)
 
 
@@ -306,7 +306,7 @@ func _pane_requested(label: String) -> void:
 func dispose() -> void:
 	if _owner == null: return
 	windows.dispose()
-	_operations.completed.disconnect(_completed)
+	_operations.busy_changed.disconnect(_busy_changed)
 	_maps.document.document_opened.disconnect(_document_opened); _maps.document.document_cleared.disconnect(clear)
 	_maps.chrome.context_pane_requested.disconnect(_pane_requested)
 	for canvas: ProvidenceMapCanvas in _canvases: canvas.record_selection_requested.disconnect(_click)

@@ -33,6 +33,7 @@ func _ready() -> void:
 	%OpenOwner.pressed.connect(func(): _open_owner(-1))
 	%OpenResult.pressed.connect(func(): _open_owner(%CallerResult.selected))
 	%EditPrompt.pressed.connect(func(): %TrapPrompt.open_requested.emit(%TrapPrompt))
+	%JumpToTrapLock.pressed.connect(func(): %BodyScroll.ensure_control_visible(%TrapLock))
 
 
 func _present_form() -> void:
@@ -58,10 +59,11 @@ func set_owners(items: Array, total: int = -1, page_offset: int = 0) -> void:
 	_preferred_owner_id = -1
 	%OwnerChoice.clear(); _owner_id = -1; _owner_identity = ""
 	if total != 1:
-		%OwnerChoice.add_item("No calling Complex Encounter" if items.is_empty() else "Choose calling Complex Encounter…")
+		%OwnerChoice.add_item("No Complex Encounter calls this yet" if items.is_empty() else "Choose calling Complex Encounter…")
 		%OwnerChoice.set_item_metadata(0, {})
 	for item: Dictionary in items:
-		%OwnerChoice.add_item("Complex Encounter %d" % int(item.nativeId))
+		var label := str(item.get("label", "")).strip_edges()
+		%OwnerChoice.add_item("Complex %d%s" % [int(item.nativeId), " · " + label if not label.is_empty() else ""])
 		%OwnerChoice.set_item_metadata(%OwnerChoice.item_count - 1, item)
 		if int(item.nativeId) == previous or total == 1: %OwnerChoice.select(%OwnerChoice.item_count - 1)
 	%OwnerChoice.disabled = items.is_empty()
@@ -71,9 +73,19 @@ func set_owners(items: Array, total: int = -1, page_offset: int = 0) -> void:
 func _owner_selected(index: int) -> void:
 	var owner: Dictionary = %OwnerChoice.get_item_metadata(index) if index >= 0 else {}
 	_owner_id = int(owner.get("nativeId", -1)); _owner_identity = str(owner.get("identity", ""))
-	%OpenOwner.disabled = _owner_id < 0; %OpenResult.disabled = _owner_id < 0
-	%OwnerHelp.text = "Result codes return to this caller." if _owner_id >= 0 else "No caller selected."
+	_present_owner_commands()
+	%OwnerHelp.text = "Results return to this caller." if _owner_id >= 0 else ("Choose a caller to open its results." if %OwnerChoice.item_count > 1 else "Call it from a Complex Encounter's Rogue response.")
 	_update_state()
+
+
+## Results run in a caller, so these stay off until one is chosen.
+func _present_owner_commands() -> void:
+	for control in [%OpenOwner, %OpenResult, %CallerResult]: control.disabled = _owner_id < 0
+
+
+func _set_form_available(available: bool) -> void:
+	super(available)
+	_present_owner_commands()
 
 
 func trusted_applied_owner_native_id(has_draft: bool = false) -> int:
@@ -86,10 +98,16 @@ func _open_owner(result: int) -> void:
 
 
 func _update_summary() -> void:
+	if not draft.is_empty():
+		var offered := 0
+		for slot in range(8): offered += 1 if bool(draft.typeFlags[slot]) else 0
+		%EncounterBadge.text = ("Trapped · " if bool(draft.typeFlags[9]) else "") + "%d of 8 actions" % offered
+		%EncounterBadge.visible = true
+	%EnhancedNote.visible = is_enhanced()
 	%PromptPreview.visible = int(draft.get("prompts", [0])[0]) != 0
 	%PromptPreview.text = str(targets.get("prompts[0]", {}).get("detail", "Choose or create a trap prompt."))
 	%EditPrompt.disabled = int(draft.get("prompts", [0])[0]) == 0 or not targets.has("prompts[0]")
-	%PreviewScope.text = "Apply the draft before previewing." if has_unapplied_changes() else ("Preview uses the selected calling Complex Encounter." if _owner_id >= 0 else "Preview unavailable: no exact caller is selected.")
+	%PreviewScope.text = "Apply the draft before previewing." if has_unapplied_changes() else ("Preview uses this caller." if _owner_id >= 0 else "Choose a caller to preview.")
 
 
 func _clear_form() -> void:
@@ -152,7 +170,6 @@ func set_document(result: Dictionary) -> void:
 	if selected_identity() != str(result.get("encounter", {}).get("identity", "")): _owners_offset = 0
 	_preferred_owner_id = _owner_id if selected_identity() == str(result.get("encounter", {}).get("identity", "")) else -1
 	_owner_id = -1; _owner_identity = ""; %OwnerChoice.clear()
-	%OpenOwner.disabled = true; %OpenResult.disabled = true
 	super.set_document(result)
 
 

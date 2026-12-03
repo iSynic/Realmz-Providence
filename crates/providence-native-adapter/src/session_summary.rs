@@ -9,9 +9,11 @@ pub(crate) fn session_projection(session: &EditorSession) -> Value {
     json!({
         "adapterProtocol": ADAPTER_PROTOCOL_VERSION,
         "revision": session.revision(),
+        "readOnly": session.is_read_only(),
         "canUndo": session.can_undo(),
         "canRedo": session.can_redo(),
         "projectId": session.snapshot().project_id,
+        "authoringTarget": session.snapshot().authoring_target,
         "campaign": session.snapshot().campaign,
         "startLocation": session.snapshot().start_location,
         "scenarioApplication": session.snapshot().scenario_application,

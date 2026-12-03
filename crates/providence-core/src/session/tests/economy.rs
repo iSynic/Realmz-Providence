@@ -163,6 +163,68 @@ fn shop_stock_and_program_references_are_typed_bounded_and_byte_provenanced() {
 }
 
 #[test]
+fn fresh_projects_reject_negative_amounts_that_imported_projects_keep() {
+    let mut treasure = snapshot_with_treasure_links().treasures[0].clone();
+    treasure.gold = -1;
+    let mut fresh = EditorSession::new(snapshot_with_treasure_links());
+    let error = fresh
+        .execute(ExpectedRevisionCommand {
+            expected_revision: Revision(0),
+            command: EditorCommand::UpdateTreasure {
+                treasure: Box::new(treasure.clone()),
+            },
+        })
+        .expect_err("a fresh project rejects negative Gold");
+    assert!(error.to_string().contains("Gold can't be negative."));
+    assert_eq!(fresh.revision(), Revision(0));
+    assert_eq!(fresh.snapshot().treasures[0].gold, 12);
+
+    let mut snapshot = snapshot_with_treasure_links();
+    snapshot.origin = ProjectOrigin::Imported {
+        compatibility_annex: BlobId("annex".into()),
+    };
+    let mut imported = EditorSession::new(snapshot);
+    imported
+        .execute(ExpectedRevisionCommand {
+            expected_revision: Revision(0),
+            command: EditorCommand::UpdateTreasure {
+                treasure: Box::new(treasure),
+            },
+        })
+        .expect("an imported project keeps the signed range");
+    assert_eq!(imported.snapshot().treasures[0].gold, -1);
+
+    let shop = ShopRecord {
+        identity: StableId("shop:0".into()),
+        native_id: NativeRecordId(0),
+        item_ids: vec![0; SHOP_ITEM_SLOTS],
+        quantities: vec![0; SHOP_ITEM_SLOTS],
+        inflation: -5,
+        authored: true,
+    };
+    let mut snapshot = ProjectSnapshot::new_authored(StableId("shop-session".into()));
+    snapshot.shops.push(ShopRecord {
+        inflation: 0,
+        ..shop.clone()
+    });
+    let mut fresh = EditorSession::new(snapshot);
+    let error = fresh
+        .execute(ExpectedRevisionCommand {
+            expected_revision: Revision(0),
+            command: EditorCommand::UpdateShop {
+                shop: Box::new(shop),
+            },
+        })
+        .expect_err("a fresh project rejects negative inflation");
+    assert!(
+        error
+            .to_string()
+            .contains("Price inflation can't be negative.")
+    );
+    assert_eq!(fresh.snapshot().shops[0].inflation, 0);
+}
+
+#[test]
 fn treasure_create_clear_and_history_preserve_identity_and_defaults() {
     let mut session = EditorSession::new(snapshot_with_treasure_links());
     let created = session

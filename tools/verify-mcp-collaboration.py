@@ -107,7 +107,10 @@ def alternate_edits(client, native):
     assert applied['response']['ok'] and applied['revision'] == 3, applied
     current = clean(client)
     assert current['undoEntry']['clientKind'] == 'native', current
-    client.value('providence_history_undo', {**meta(current), 'operationId': 'undo-human'})
+    assert current['undoStep']['origin'] == 'other-client', current
+    refused = client.tool('providence_history_undo', {**meta(current), 'operationId': 'unconfirmed-undo-human'})
+    assert refused['structuredContent']['code'] == 'history-confirmation-required', refused
+    client.value('providence_history_undo', {**meta(current), 'operationId': 'undo-human', 'confirmOtherClient': True})
     observed = native.command('inspect')
     assert observed['revision'] == 4 and observed['text'] == 'Assistant edit', observed
     redone = native.command('redo')

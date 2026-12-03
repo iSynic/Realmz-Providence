@@ -9,8 +9,6 @@
 [ext_resource path="res://src/random_region_overlay.tscn" type="PackedScene" id="6"]
 [ext_resource path="res://src/land_area_overlay.tscn" type="PackedScene" id="7"]
 [ext_resource path="res://src/world_controls.tres" type="Theme" id="8"]
-[ext_resource path="res://src/world_sections.tscn" type="PackedScene" id="9"]
-
 [ext_resource path="res://src/map_inspector_workspace.tscn" type="PackedScene" id="10"]
 
 [ext_resource path="res://src/map_image_export_dialog.tscn" type="PackedScene" id="11"]
@@ -24,45 +22,9 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 script = ExtResource("1")
 
-[node name="WorldSections" parent="." instance=ExtResource("9")]
-unique_name_in_owner = true
-
-[node name="DungeonHeader" type="HBoxContainer" parent="."]
-layout_mode = 2
-
 [node name="OverlayController" type="Node" parent="."]
 unique_name_in_owner = true
 script = ExtResource("14")
-
-[node name="DungeonMapTitle" type="Label" parent="DungeonHeader"]
-unique_name_in_owner = true
-layout_mode = 2
-theme = ExtResource("8")
-size_flags_horizontal = 3
-theme_type_variation = &"WorldTitle"
-text = "DUNGEON 00  ·  NO MAP OPEN  ·  90 × 90"
-
-[node name="ZoomOut" type="Button" parent="DungeonHeader"]
-layout_mode = 2
-text = "−"
-
-[node name="MapViewFilters" parent="DungeonHeader" instance=ExtResource("13")]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="ZoomIn" type="Button" parent="DungeonHeader"]
-layout_mode = 2
-text = "+"
-
-[node name="ZoomFit" type="Button" parent="DungeonHeader"]
-layout_mode = 2
-text = "Fit"
-
-[node name="ExportMapImage" type="Button" parent="DungeonHeader"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Export JPEG…"
-disabled = true
 
 [node name="DungeonWorkbench" type="HSplitContainer" parent="."]
 layout_mode = 2
@@ -72,6 +34,51 @@ split_offset = 760
 [node name="DungeonCanvasRegion" type="VBoxContainer" parent="DungeonWorkbench"]
 layout_mode = 2
 size_flags_horizontal = 3
+
+[node name="DungeonHeader" type="HBoxContainer" parent="DungeonWorkbench/DungeonCanvasRegion"]
+layout_mode = 2
+
+[node name="DungeonMapTitle" type="Label" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+theme = ExtResource("8")
+size_flags_horizontal = 3
+theme_type_variation = &"WorldTitle"
+text = "No map open"
+
+[node name="MapViewFilters" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonHeader" instance=ExtResource("13")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ZoomOut" type="Button" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonHeader"]
+layout_mode = 2
+tooltip_text = "Zoom out"
+text = "−"
+
+[node name="DungeonZoom" type="Label" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonHeader"]
+theme = ExtResource("8")
+theme_type_variation = &"WorldReadout"
+vertical_alignment = 1
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+text = "100%"
+tooltip_text = "100% fits the complete map."
+horizontal_alignment = 1
+
+[node name="ZoomIn" type="Button" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonHeader"]
+layout_mode = 2
+text = "+"
+
+[node name="ZoomFit" type="Button" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonHeader"]
+layout_mode = 2
+text = "Fit"
+
+[node name="ExportMapImage" type="Button" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Export JPEG…"
+disabled = true
 
 [node name="DungeonTools" type="HBoxContainer" parent="DungeonWorkbench/DungeonCanvasRegion"]
 layout_mode = 2
@@ -121,18 +128,66 @@ toggle_mode = true
 tooltip_text = "Sample this cell's writable features into the draw preset. Managed flags stay with their owners."
 text = "Sample"
 
-[node name="SelectionTools" type="HBoxContainer" parent="DungeonWorkbench/DungeonCanvasRegion"]
-layout_mode = 2
-
 [node name="StampTool" type="Button" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonTools"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Stamps…"
 toggle_mode = true
 
-[node name="SelectionLabel" type="Label" parent="DungeonWorkbench/DungeonCanvasRegion/SelectionTools"]
+[node name="DungeonMapCanvas" type="Control" parent="DungeonWorkbench/DungeonCanvasRegion"]
+unique_name_in_owner = true
 layout_mode = 2
-text = "Selection"
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2")
+
+[node name="MapEditorPreview" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonMapCanvas" instance=ExtResource("5")]
+unique_name_in_owner = true
+
+[node name="RandomRegionOverlay" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonMapCanvas" instance=ExtResource("6")]
+unique_name_in_owner = true
+
+[node name="DungeonFeaturePreview" type="Control" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonMapCanvas"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("4")
+
+[node name="DungeonCellInspector" parent="DungeonWorkbench" instance=ExtResource("10")]
+unique_name_in_owner = true
+layout_mode = 2
+metadata/max_width = 560.0
+
+[node name="MapViewOverlay" type="Control" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonMapCanvas"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("12")
+
+[node name="DungeonStampOverlay" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonMapCanvas" instance=ExtResource("7")]
+unique_name_in_owner = true
+
+[node name="SelectionTools" type="HFlowContainer" parent="DungeonWorkbench/DungeonCanvasRegion"]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+
+[node name="SelectionSummary" type="Label" parent="DungeonWorkbench/DungeonCanvasRegion/SelectionTools"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+text = "Click a cell to select it; drag, or use Wand, to select an area."
 
 [node name="SelectionShape" type="OptionButton" parent="DungeonWorkbench/DungeonCanvasRegion/SelectionTools"]
 unique_name_in_owner = true
@@ -170,61 +225,112 @@ layout_mode = 2
 text = "Outline"
 disabled = true
 
-[node name="DungeonMapCanvas" type="Control" parent="DungeonWorkbench/DungeonCanvasRegion"]
+[node name="DeselectCells" type="Button" parent="DungeonWorkbench/DungeonCanvasRegion/SelectionTools"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Deselect"
+
+[node name="DungeonCellBody" type="PanelContainer" parent="DungeonWorkbench/DungeonCellInspector"]
+unique_name_in_owner = true
+layout_mode = 2
+theme = ExtResource("8")
+
+[node name="Sections" type="VBoxContainer" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CellPanel" type="PanelContainer" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections"]
+layout_mode = 2
+theme = ExtResource("8")
+
+[node name="Body" type="VBoxContainer" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections/CellPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Heading" type="Label" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections/CellPanel/Body"]
+layout_mode = 2
+theme_type_variation = &"WorldUsesHeading"
+text = "SELECTED CELL"
+
+[node name="DungeonCellSummary" type="Label" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections/CellPanel/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "No cell selected"
+
+[node name="DungeonCellHint" type="Label" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections/CellPanel/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+theme_type_variation = &"WorldHint"
+text = "Click a cell on the map to see and change its features."
+
+[node name="DungeonFeatureDock" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections" instance=ExtResource("3")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ActionPointPanel" type="PanelContainer" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme = ExtResource("8")
+
+[node name="Body" type="VBoxContainer" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections/ActionPointPanel"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Heading" type="Label" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections/ActionPointPanel/Body"]
+layout_mode = 2
+theme_type_variation = &"WorldUsesHeading"
+text = "ACTION POINT HERE"
+
+[node name="ActionPointNone" type="Label" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections/ActionPointPanel/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+theme_type_variation = &"WorldHint"
+text = "None on this cell."
+
+[node name="ActionPointIdentityRow" type="HBoxContainer" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections/ActionPointPanel/Body"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="ActionPointIdentity" type="Label" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections/ActionPointPanel/Body/ActionPointIdentityRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 3
-script = ExtResource("2")
+theme_override_font_sizes/font_size = 15
+text = "Action Point 0"
 
-[node name="MapEditorPreview" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonMapCanvas" instance=ExtResource("5")]
-unique_name_in_owner = true
-
-[node name="RandomRegionOverlay" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonMapCanvas" instance=ExtResource("6")]
-unique_name_in_owner = true
-
-[node name="DungeonFeaturePreview" type="Control" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonMapCanvas"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("4")
-
-[node name="DungeonCellInspector" parent="DungeonWorkbench" instance=ExtResource("10")]
+[node name="ActionPointKind" type="Label" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections/ActionPointPanel/Body/ActionPointIdentityRow"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"WorldHint"
+text = "Trigger"
 
-[node name="MapViewOverlay" type="Control" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonMapCanvas"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-script = ExtResource("12")
-
-[node name="DungeonStampOverlay" parent="DungeonWorkbench/DungeonCanvasRegion/DungeonMapCanvas" instance=ExtResource("7")]
-unique_name_in_owner = true
-
-[node name="DungeonCellBody" type="VBoxContainer" parent="DungeonWorkbench/DungeonCellInspector"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="DungeonFeatureDock" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody" instance=ExtResource("3")]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="CellScript" type="Button" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody"]
+[node name="CellScript" type="Button" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections/ActionPointPanel/Body"]
 unique_name_in_owner = true
 layout_mode = 2
 disabled = true
 text = "Create Action Point here…"
+
+[node name="CellAttachAction" type="Button" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections/ActionPointPanel/Body"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+tooltip_text = "Open this cell's Action Point at its Scenario Action steps."
+text = "Attach a Scenario Action…"
+
+[node name="CellAttachHint" type="Label" parent="DungeonWorkbench/DungeonCellInspector/DungeonCellBody/Sections/ActionPointPanel/Body"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+autowrap_mode = 2
+theme_type_variation = &"WorldHint"
+text = "Create an Action Point first; then attach Scenario Actions."
 
 [node name="DungeonDraftGuard" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true
@@ -235,9 +341,9 @@ cancel_button_text = "Cancel"
 [node name="MapImageExport" parent="." instance=ExtResource("11")]
 unique_name_in_owner = true
 
-[connection signal="pressed" from="DungeonHeader/ZoomOut" to="." method="_on_zoom_out_pressed"]
-[connection signal="pressed" from="DungeonHeader/ZoomIn" to="." method="_on_zoom_in_pressed"]
-[connection signal="pressed" from="DungeonHeader/ZoomFit" to="." method="_on_zoom_fit_pressed"]
+[connection signal="pressed" from="DungeonWorkbench/DungeonCanvasRegion/DungeonHeader/ZoomOut" to="." method="_on_zoom_out_pressed"]
+[connection signal="pressed" from="DungeonWorkbench/DungeonCanvasRegion/DungeonHeader/ZoomIn" to="." method="_on_zoom_in_pressed"]
+[connection signal="pressed" from="DungeonWorkbench/DungeonCanvasRegion/DungeonHeader/ZoomFit" to="." method="_on_zoom_fit_pressed"]
 [connection signal="pressed" from="DungeonWorkbench/DungeonCanvasRegion/DungeonTools/RandomAreaTool" to="." method="_on_random_rectangles_pressed"]
 [connection signal="cell_selected" from="DungeonWorkbench/DungeonCanvasRegion/DungeonMapCanvas" to="." method="_on_canvas_cell_selected"]
 [connection signal="action_point_activated" from="DungeonWorkbench/DungeonCanvasRegion/DungeonMapCanvas" to="." method="_on_canvas_action_point_activated"]

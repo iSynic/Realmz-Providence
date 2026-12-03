@@ -27,7 +27,7 @@ func _ready() -> void:
 	%Next.pressed.connect(func(): page_requested.emit(role, _filter.text, int(_page.get("offset", 0)) + 64, ""))
 	%OpenSource.pressed.connect(open_selected)
 	%Refresh.pressed.connect(func(): page_requested.emit(role, _filter.text, int(_page.get("offset", 0)), ""))
-	%RoleTitle.text = "CALLERS / CHECKS" if role == "checks" else "SETTERS / CHANGES"
+	%RoleTitle.text = "CHECKS THE VALUE" if role == "checks" else "SETS THE VALUE"
 	%RoleTitle.theme_type_variation = &"ChecksHeading" if role == "checks" else &"ChangesHeading"
 	theme_type_variation = &"ChecksPanel" if role == "checks" else &"ChangesPanel"
 	_rows.hide_root = true
@@ -49,7 +49,11 @@ func set_page(page: Dictionary) -> void:
 			_rows.scroll_to_item(item)
 	var total := int(_page.get("total", 0))
 	var offset := int(_page.get("offset", 0))
-	_count.text = "%d shown · %d %s · %d–%d" % [(_page.get("items", []) as Array).size(), total, role, offset + 1 if total > 0 else 0, mini(offset + 64, total)]
+	_count.text = _count_text(total, offset)
+	# A role with no uses at all collapses to its one-line answer.
+	var empty := total == 0 and _filter.text.is_empty()
+	for control in [_filter, _rows, %Previous.get_parent()]: control.visible = not empty
+	size_flags_vertical = Control.SIZE_FILL if empty else Control.SIZE_EXPAND_FILL
 	%Previous.disabled = offset == 0
 	%Next.disabled = offset + 64 >= total
 	if _restore_scroll >= 0.0:
@@ -57,6 +61,11 @@ func set_page(page: Dictionary) -> void:
 		_restore_scroll = -1.0
 	_rendering = false
 	_selection_changed(false)
+
+func _count_text(total: int, offset: int) -> String:
+	if total == 0 and _filter.text.is_empty(): return "No Classic step %s this quest." % ("checks" if role == "checks" else "sets")
+	var noun := ("check" if role == "checks" else "change") + ("" if total == 1 else "s")
+	return "%d %s" % [total, noun] if total <= 64 else "%d %s · showing %d–%d" % [total, noun, offset + 1, mini(offset + 64, total)]
 
 func highlight_origin(occurrence: String) -> void:
 	_origin = occurrence

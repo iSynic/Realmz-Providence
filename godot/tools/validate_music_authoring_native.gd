@@ -68,6 +68,10 @@ func _playback() -> bool:
 	var deadline := Time.get_ticks_msec() + 15000
 	while not music.get_node("%MusicAudio").playing and Time.get_ticks_msec() < deadline: await process_frame
 	if not _check(music.get_node("%MusicAudio").playing, "real adapter, decoder and native AudioStreamPlayer playback: " + music.get_node("%PlaybackStatus").text): return false
+	# A window resize reloads the page with its selection kept; the audition continues.
+	panel.get_node("%Paging").settings_changed.emit(true)
+	await _settle()
+	if not _check(music.get_node("%MusicAudio").playing and panel.selection_context().row.identity == "asset:scenario-music:1", "A page refit keeps the selected Music playing"): return false
 	music.get_node("%StopMusic").pressed.emit()
 	if not _check(not music.get_node("%MusicAudio").playing, "Stop ends playback"): return false
 	panel.get_node("%OpenPreview").pressed.emit(); await process_frame
@@ -138,6 +142,13 @@ func _accept() -> void:
 	while bridge.operation_busy() or workbench._media_commands.operations.busy:
 		if Time.get_ticks_msec() > deadline: _check(false, "authoring follow-up completes"); return
 		await process_frame
+
+
+func _settle() -> void:
+	var stable := 0
+	while stable < 5:
+		await process_frame
+		stable = stable + 1 if not bridge.operation_busy() and not workbench._media_commands.operations.busy else 0
 
 
 func _check(condition: bool, label: String) -> bool:

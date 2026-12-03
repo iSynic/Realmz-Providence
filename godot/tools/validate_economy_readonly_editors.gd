@@ -147,19 +147,19 @@ func _verify_structure(treasure: Control, shop: Control) -> bool:
 		_fail("Economy route identity changed")
 		return false
 	for pair in [
-		[treasure, ["TreasureHeader", "EconomyNavigation", "TreasureRecordBrowser", "RewardFields", "ItemPool", "TreasureItemSlots", "RecordProblems"]],
-		[shop, ["ShopHeader", "EconomyNavigation", "ShopRecordBrowser", "ShopSettings", "CategoryFilter", "ItemPool", "ShopStock", "RecordProblems"]],
+		[treasure, ["TreasureHeader", "TreasureRecordBrowser", "RewardFields", "ItemPool", "TreasureItemSlots", "RecordProblems"]],
+		[shop, ["ShopHeader", "ShopRecordBrowser", "ShopSettings", "CategoryFilter", "ItemPool", "ShopStock", "RecordProblems"]],
 	]:
 		for node_name in pair[1]:
 			if (pair[0] as Control).find_child(node_name, true, false) == null:
 				_fail("Economy scene is missing required named region %s" % node_name)
 				return false
-	for control_name in ["NewTreasure", "ClearTreasure", "AddItem", "ReplaceItem", "ClearItem", "ApplyTreasure"]:
+	for control_name in ["NewTreasure", "ClearTreasure", "AddItem", "ReplaceItem", "ClearItem", "ApplyTreasure", "DiscardDraft"]:
 		var control := treasure.find_child(control_name, true, false) as BaseButton
 		if control == null or not control.disabled:
 			_fail("%s must remain visible-disabled" % control_name)
 			return false
-	for control_name in ["NewShop", "ClearShop", "AddStock", "ClearStock", "ReplaceStock", "ClearSlot", "ApplyShop"]:
+	for control_name in ["NewShop", "ClearShop", "AddStock", "ClearStock", "ReplaceStock", "ClearSlot", "ApplyShop", "DiscardDraft"]:
 		var control := shop.find_child(control_name, true, false) as BaseButton
 		if control == null or not control.disabled:
 			_fail("%s must remain visible-disabled" % control_name)
@@ -170,7 +170,9 @@ func _verify_structure(treasure: Control, shop: Control) -> bool:
 func _shop_stock_is_preserved(shop: Control, stock: ItemList) -> bool:
 	var metadata: Variant = stock.get_item_metadata(1) if stock.item_count > 1 else {}
 	var quantities := (shop.current_record() as Dictionary).get("quantities", []) as Array
-	return stock.item_count == 2 and metadata is Dictionary and int(metadata.get("slot", -1)) == 200 and quantities.size() > 200 and int(quantities[200]) == 255 and stock.get_item_text(1).contains("QTY 255")
+	var hint: Variant = stock.get_item_metadata(stock.item_count - 1)
+	var stock_rows := stock.item_count - (1 if hint is Dictionary and hint.get("add", false) else 0)
+	return stock_rows == 2 and metadata is Dictionary and int(metadata.get("slot", -1)) == 200 and quantities.size() > 200 and int(quantities[200]) == 255 and stock.get_item_text(1).contains("×255")
 
 
 func _fail(message: String) -> void:

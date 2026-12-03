@@ -2,9 +2,6 @@ extends RefCounted
 
 signal projection_applied(projection: Dictionary)
 signal inspector_requested(kind: String, document: Dictionary)
-signal route_requested(identity: String)
-signal special_land_requested
-signal library_requested(scope: String)
 signal paint_tile_requested(resource_id: int)
 signal compile_requested
 signal status_changed(message: String)
@@ -52,7 +49,6 @@ func _bind_page(view: Control, route: String) -> void:
 	if _bridge != null: controller.attach_session(_bridge)
 	_controllers[route] = controller
 	_bind_commands(view, prefix, controller)
-	_bind_navigation(view, prefix)
 	_documents.register_controller(route, preload("res://src/workbench_controller.gd").new(
 		route, view, controller.refresh_workbench, controller.teardown))
 
@@ -83,22 +79,12 @@ func _bind_commands(view: Control, prefix: String, controller: RefCounted) -> vo
 	else:
 		view.connect(signal_prefix + "_update_requested", controller.update_resource)
 		view.selection_changed.connect(func(document): _present_selection(view, prefix, document))
-		view.library_scope_requested.connect(func(scope): library_requested.emit(scope))
 
 
 func _present_selection(view: Control, prefix: String, document: Dictionary) -> void:
 	# Hidden origin views can refresh after a gallery mutation. They must not
 	# replace the active workbench's shared Inspector context.
 	if view.is_visible_in_tree(): inspector_requested.emit(prefix, document)
-
-
-# Gallery pages link to each other, never to themselves (Icons inherits the Pictures signals).
-func _bind_navigation(view: Control, prefix: String) -> void:
-	for kind in ["picture", "sound", "icon"]:
-		if kind != prefix and view.has_signal(kind + "_route_requested"):
-			view.connect(kind + "_route_requested", func(): route_requested.emit(MEDIA_ROUTES[kind]))
-	if view.has_signal("special_land_route_requested"):
-		view.special_land_route_requested.connect(func(): special_land_requested.emit())
 
 
 func attach_session(bridge: RefCounted) -> void:

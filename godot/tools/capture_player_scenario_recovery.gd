@@ -24,9 +24,9 @@ func _run() -> void:
 	_editor = load("res://src/editor_shell.tscn").instantiate(); root.add_child(_editor)
 	for _frame in 4: await process_frame
 	await _editor._project_session.open_project(OS.get_environment("PROVIDENCE_CAPTURE_PROJECT"))
-	while _editor._operations.busy: await _editor._operations.completed
+	await _editor._operations.wait_until_idle()
 	await _editor._navigation.select_route("scenario.registration")
-	while _editor._operations.busy: await _editor._operations.completed
+	await _editor._operations.wait_until_idle()
 	var view: Control = _editor._workbenches.scenario_sections[3]
 	var fixture := LegacyBridge.new()
 	fixture.projection = view.applied.duplicate(true)
@@ -37,7 +37,7 @@ func _run() -> void:
 	await _capture("scenario.registration","controlled-source-required",view)
 	var picker: Window = view.get_node("StartupSourcePicker")
 	picker.begin(view,view.find_child("ChooseOriginalSource",true,false))
-	while _editor._operations.busy: await _editor._operations.completed
+	await _editor._operations.wait_until_idle()
 	for _frame in 4: await process_frame
 	picker.get_node("%SourceChoices").select(0); await picker._preview(0)
 	await _capture("scenario.registration","controlled-source-picker",view)

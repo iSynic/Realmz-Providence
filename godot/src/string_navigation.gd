@@ -20,14 +20,14 @@ func initialize(view: ProvidenceStringEditor, controller) -> void:
 	_find.text_submitted.connect(func(_text): _view.request_navigation(find.bind(false),"finding text"))
 	(view.find_child("FindFirst",true,false) as Button).pressed.connect(func(): _view.request_navigation(find.bind(false),"finding text"))
 	(view.find_child("FindNext",true,false) as Button).pressed.connect(func(): _view.request_navigation(find.bind(true),"finding the next occurrence"))
-	(view.find_child("FindLong",true,false) as Button).pressed.connect(func(): _view.request_navigation(find_long,"finding long strings"))
+	(view.find_child("FindLong",true,false) as Button).toggled.connect(func(_on: bool): _view.search(_view.query()))
 	(view.find_child("Go",true,false) as Button).pressed.connect(func(): _view.request_navigation(go,"opening a numbered string"))
 
 func _query_changed(_text: String) -> void:
 	_query_generation += 1
 	_after.clear()
 	_view.set_find_state(false,false)
-	_status.text = "Checking saved text…" if not _find.text.is_empty() else "Enter text, then Find First"
+	_status.text = "Checking saved text…" if not _find.text.is_empty() else ""
 	_timer.start() if not _find.text.is_empty() else _timer.stop()
 
 func go() -> void:
@@ -57,20 +57,6 @@ func find(next: bool) -> void:
 	_status.text += " · %s %d · line %d, column %d" % ["Label" if _view.family()=="option-label" else "String",int(hit.nativeId),int(hit.line),int(hit.column)]
 	_view.highlight_occurrence(hit)
 
-func find_long() -> void:
-	var generation := _query_generation
-	var family := _view.family()
-	var session: int = _controller.session_generation()
-	var identity := _view.selected_identity()
-	var params := {"family":_view.family()}
-	var record := _view.selected_record()
-	if not record.is_empty(): params["afterId"] = int(record.nativeId)
-	var response: Dictionary = await _controller.request("text.find-long",params)
-	if not is_instance_valid(_view) or generation != _query_generation or family != _view.family() or session != _controller.session_generation() or identity != _view.selected_identity(): return
-	if not response.get("ok",false): _view.show_failure(response); return
-	_status.text = "%d strings at their Classic length limit" % int(response.result.total)
-	if response.result.nativeId != null: await _controller.open_id(int(response.result.nativeId),false)
-
 func read_state() -> Dictionary:
 	var state := _view.editor_position()
 	state.merge({"mode":_view.family(),"identity":_view.selected_identity(),"query":_view.query(),"pageOffset":_view.page_offset(),"findQuery":_find.text,"findAfter":_after.duplicate(true)})
@@ -94,7 +80,7 @@ func invalidate() -> void:
 	_timer.stop()
 	_after.clear()
 	_view.set_find_state(false,false)
-	_status.text = "Enter text, then Find First"
+	_status.text = ""
 
 func selection_changed() -> void:
 	if not _opening_match: _query_changed(_find.text)

@@ -7,6 +7,13 @@ pub struct HistoryAttribution {
     pub operation_id: String,
     pub client_kind: String,
     pub label: String,
+    /// The client that made the edit; empty for entries recorded before
+    /// clients were identified.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub client_id: String,
+    /// The host run the client was attached to when it made the edit.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub session_id: String,
 }
 impl EditorSession {
     pub fn execute_attributed(

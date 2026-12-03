@@ -53,6 +53,8 @@ func _run() -> void:
 	workbench._bridge = bridge
 	await workbench.show_scope("scenario")
 	var panel = workbench.get_node("%Gallery")
+	# A fixed 25-card page; validate_asset_catalog.gd covers pages sized to the gallery.
+	panel.find_child("Gallery", true, false).grid_changed.disconnect(panel.find_child("Paging", true, false).fit_grid)
 	var applied: Array = []
 	workbench.scenario_changed.connect(func(projection): applied.append(projection))
 	await _check_text_edit(panel, bridge, applied)

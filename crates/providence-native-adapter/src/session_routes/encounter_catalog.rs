@@ -32,7 +32,7 @@ pub(super) fn encounter_list_rogue(
         .iter()
         .skip(offset)
         .take(limit)
-        .map(|encounter| rogue_summary(encounter, &diagnostics))
+        .map(|encounter| rogue_summary(encounter, &diagnostics, session.snapshot()))
         .collect::<Vec<_>>();
     Ok(json!({
         "revision": session.revision(),
@@ -77,15 +77,41 @@ pub(super) fn encounter_list_timed(
     )
 }
 
+/// The Complex Encounters whose Rogue response opens `native_id`, in record order.
+pub(super) fn rogue_caller_rows(
+    snapshot: &providence_core::model::ProjectSnapshot,
+    native_id: u32,
+) -> Vec<&providence_core::model::ComplexEncounter> {
+    snapshot
+        .complex_encounters
+        .iter()
+        .filter(|row| row.thief && i32::from(row.thief_success) == native_id as i32)
+        .collect()
+}
+
+/// A Complex Encounter as authors know it: its first response text, if any.
+pub(super) fn complex_label(row: &providence_core::model::ComplexEncounter) -> String {
+    row.texts
+        .iter()
+        .map(|text| text.trim_end_matches([' ', '\0']).trim())
+        .find(|text| !text.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_default()
+}
+
 fn rogue_summary(
     encounter: &providence_core::model::RogueEncounter,
     diagnostics: &[providence_core::validation::Diagnostic],
+    snapshot: &providence_core::model::ProjectSnapshot,
 ) -> Value {
     let problems = diagnostics
         .iter()
         .filter(|diagnostic| diagnostic.entity.as_ref() == Some(&encounter.identity))
         .count();
+    let callers = rogue_caller_rows(snapshot, encounter.native_id.0);
     json!({
+        "callers": callers.iter().take(3).map(|row| row.native_id).collect::<Vec<_>>(),
+        "callerTotal": callers.len(),
         "identity": encounter.identity,
         "nativeId": encounter.native_id,
         "label": format!("Rogue Encounter {}", encounter.native_id.0),

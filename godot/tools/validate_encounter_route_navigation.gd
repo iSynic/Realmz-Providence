@@ -16,9 +16,7 @@ func _run() -> void:
 	root.add_child(_shell)
 	if not _shell.startup_presentable: await _shell.startup_completed
 	await _prepare_session()
-	var tabs: ProvidenceEncounterRouteTabs = _shell.get_node("%EncounterRouteTabs")
-	assert(not tabs.visible)
-	_verify_hidden_bar_layout(tabs)
+	var tabs: ProvidenceDomainRouteTabs = _shell.get_node("%DomainRouteTabs")
 	for viewport in [Vector2i(1920, 1080), Vector2i(1600, 900)]:
 		root.size = viewport
 		root.content_scale_size = viewport
@@ -37,8 +35,8 @@ func _run() -> void:
 	await _verify_draft_guards(tabs)
 	await _shell._navigation.select_route("scripts.action-points")
 	await _wait_for_route("scripts.action-points")
-	assert(not tabs.visible)
-	_verify_hidden_bar_layout(tabs)
+	assert(tabs.visible and tabs.button_for("encounters.simple") == null)
+	assert(tabs.button_for("scripts.action-points").button_pressed)
 	_shell.free()
 	_shell = null
 	for frame in 3: await process_frame
@@ -46,7 +44,7 @@ func _run() -> void:
 	quit(0)
 
 
-func _verify_bar(tabs: ProvidenceEncounterRouteTabs, route: String, viewport: Vector2i) -> void:
+func _verify_bar(tabs: ProvidenceDomainRouteTabs, route: String, viewport: Vector2i) -> void:
 	assert(tabs.visible and tabs.active_route() == route)
 	assert(not _shell._domain_sidebar.visible and not _shell.get_node("%InspectorHost").visible)
 	assert(tabs.get_global_rect().end.x <= viewport.x and tabs.get_global_rect().end.y <= viewport.y)
@@ -55,12 +53,6 @@ func _verify_bar(tabs: ProvidenceEncounterRouteTabs, route: String, viewport: Ve
 		assert(button != null and button.focus_mode != Control.FOCUS_NONE)
 		assert(button.button_pressed == (identity == route))
 		assert(tabs.get_global_rect().encloses(button.get_global_rect()))
-
-
-func _verify_hidden_bar_layout(_tabs: ProvidenceEncounterRouteTabs) -> void:
-	var host: Control = _shell.get_node("%DocumentHost")
-	var workspace: Control = _shell.get_node("%DocumentWorkspace")
-	assert(absf(workspace.global_position.y - host.global_position.y) < 1.0)
 
 
 func _verify_history_record_selection() -> void:
@@ -95,7 +87,7 @@ func _verify_history_record_selection() -> void:
 	assert(complex.read_state().identity == "complex-encounter:9")
 
 
-func _verify_draft_guards(tabs: ProvidenceEncounterRouteTabs) -> void:
+func _verify_draft_guards(tabs: ProvidenceDomainRouteTabs) -> void:
 	var shell_error := Callable(_shell, "_show_error")
 	if _shell._draft_navigation.failed.is_connected(shell_error):
 		_shell._draft_navigation.failed.disconnect(shell_error)
@@ -103,7 +95,7 @@ func _verify_draft_guards(tabs: ProvidenceEncounterRouteTabs) -> void:
 	await _verify_complex_draft_guard(tabs)
 
 
-func _verify_simple_draft_guard(tabs: ProvidenceEncounterRouteTabs) -> void:
+func _verify_simple_draft_guard(tabs: ProvidenceDomainRouteTabs) -> void:
 	await _shell._navigation.select_route("encounters.simple")
 	var simple: ProvidenceSimpleEncounterEditor = _shell._documents.view("encounters.simple")
 	simple.set_document(_simple_document())
@@ -127,20 +119,20 @@ func _verify_simple_draft_guard(tabs: ProvidenceEncounterRouteTabs) -> void:
 	response = (simple._response_controls[0] as Dictionary).text as TextEdit
 	response.text = "Apply this response"
 	response.text_changed.emit()
-	simple.commit_handler = func(_draft): _shell._draft_apply.accept({"ok": false, "error": "Controlled rejection"})
+	simple.commit_handler = func(_draft, _timeline): return _accepted({"ok": false, "error": "Controlled rejection"})
 	tabs.button_for("encounters.complex").pressed.emit()
 	await _wait_for_dialog()
 	await _shell._draft_navigation.apply_and_continue()
 	assert(_shell._unapplied_dialog.visible and _current_route() == "encounters.simple" and simple.has_unapplied_changes())
-	simple.commit_handler = func(draft):
+	simple.commit_handler = func(draft, _timeline):
 		simple.accept_saved_document(draft)
-		_shell._draft_apply.accept({"ok": true})
+		return _accepted({"ok": true})
 	await _shell._draft_navigation.apply_and_continue()
 	await _wait_for_route("encounters.complex")
 	assert(not simple.has_unapplied_changes())
 
 
-func _verify_complex_draft_guard(tabs: ProvidenceEncounterRouteTabs) -> void:
+func _verify_complex_draft_guard(tabs: ProvidenceDomainRouteTabs) -> void:
 	var complex: ProvidenceComplexEncounterEditor = _shell._documents.view("encounters.complex")
 	complex.set_document(_complex_document())
 	complex._typed.text = "changed"
@@ -161,17 +153,24 @@ func _verify_complex_draft_guard(tabs: ProvidenceEncounterRouteTabs) -> void:
 	complex.set_document(_complex_document())
 	complex._typed.text = "apply this change"
 	complex._typed.text_changed.emit(complex._typed.text)
-	complex.commit_handler = func(_draft): _shell._draft_apply.accept({"ok": false, "error": "Controlled rejection"})
+	complex.commit_handler = func(_draft, _timeline): return _accepted({"ok": false, "error": "Controlled rejection"})
 	tabs.button_for("encounters.timed").pressed.emit()
 	await _wait_for_dialog()
 	await _shell._draft_navigation.apply_and_continue()
 	assert(_shell._unapplied_dialog.visible and _current_route() == "encounters.complex" and complex.has_unapplied_changes())
-	complex.commit_handler = func(draft):
+	complex.commit_handler = func(draft, _timeline):
 		complex.accept_saved_document(draft)
-		_shell._draft_apply.accept({"ok": true})
+		return _accepted({"ok": true})
 	await _shell._draft_navigation.apply_and_continue()
 	await _wait_for_route("encounters.timed")
 	assert(not complex.has_unapplied_changes())
+
+
+## The editors' commit handlers return the apply response; the draft guard
+## still learns the outcome through the shell's draft apply.
+func _accepted(response: Dictionary) -> Dictionary:
+	_shell._draft_apply.accept(response)
+	return response
 
 
 func _wait_for_dialog() -> void:

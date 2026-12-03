@@ -40,7 +40,7 @@ fn project_rebuilt_v3_trigger_programs_filtered(
     let mut triggers = Vec::with_capacity(selected.len());
     let mut programs = Vec::with_capacity(selected.len());
     for trigger in selected {
-        if allow_deferred && !placed_trigger_is_defined(trigger) {
+        if allow_deferred && !placed_trigger_is_defined_in(snapshot, trigger) {
             let id = action_point_id(trigger);
             validate_identifier(&id)?;
             if !index.trigger_ids.insert(id.clone()) {
@@ -85,7 +85,7 @@ fn selected_triggers<'a>(
                     snapshot.origin,
                     crate::model::ProjectOrigin::Imported { .. }
                 )
-                || placed_trigger_is_defined(trigger)
+                || placed_trigger_is_defined_in(snapshot, trigger)
         })
         .filter(|trigger| {
             program_ids
@@ -257,6 +257,16 @@ pub(crate) fn placed_trigger_is_defined(trigger: &ActionPoint) -> bool {
     trigger.coordinate.is_some() && (!trigger.actions.is_empty() || trigger.classic_door_id != 0)
 }
 
+pub(crate) fn placed_trigger_is_defined_in(
+    snapshot: &ProjectSnapshot,
+    trigger: &ActionPoint,
+) -> bool {
+    trigger.coordinate.is_some()
+        && (!trigger.actions.is_empty()
+            || trigger.classic_door_id != 0
+            || crate::rebuilt::runtime_ids::trigger_has_enhanced_timeline(snapshot, trigger))
+}
+
 fn program_projection(
     trigger: &ActionPoint,
     program_id: StableId,
@@ -274,6 +284,7 @@ fn program_projection(
         owner_kind: RebuiltV3ProgramOwnerKind::Trigger,
         owner_id: action_point_id(trigger),
         instructions,
+        enhanced_instructions: None,
     })
 }
 
@@ -293,6 +304,7 @@ fn extra_action_point_program_projection(
         owner_kind: RebuiltV3ProgramOwnerKind::ExtraActionPoint,
         owner_id: extra_action_point_owner_id(row.native_id.0),
         instructions,
+        enhanced_instructions: None,
     })
 }
 

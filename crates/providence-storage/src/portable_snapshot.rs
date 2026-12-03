@@ -98,8 +98,17 @@ impl ProjectStore {
         }
         let mut fields = serde_json::Map::new();
         for name in SNAPSHOT_SEGMENTS {
-            let omitted = (*name == "importInterpretationVersion"
-                && manifest.snapshot_format_version < 38)
+            let omitted = (matches!(*name, "statusEffects" | "recordScriptHooks")
+                && manifest.snapshot_format_version < 40)
+                || (matches!(
+                    *name,
+                    "authoringTarget"
+                        | "scenarioActions"
+                        | "stateDefinitions"
+                        | "enhancedTimelines"
+                ) && manifest.snapshot_format_version < 39)
+                || (*name == "importInterpretationVersion"
+                    && manifest.snapshot_format_version < 38)
                 || (*name == "terrainMappings" && manifest.snapshot_format_version < 37)
                 || (*name == "classicRuleSelection" && manifest.snapshot_format_version < 36)
                 || (*name == "startupAuthoring"
@@ -118,6 +127,8 @@ impl ProjectStore {
                     (*name).to_string(),
                     if *name == "importInterpretationVersion" {
                         Value::from(0)
+                    } else if *name == "authoringTarget" {
+                        Value::String("classic-compatible".into())
                     } else if matches!(*name, "startupAuthoring" | "classicRuleSelection") {
                         Value::Null
                     } else {
@@ -207,18 +218,56 @@ fn omitted_manifest_segments(
     validate_snapshot_version(manifest.snapshot_format_version)?;
     Ok(match manifest.snapshot_format_version {
         SNAPSHOT_FORMAT_VERSION => &[][..],
-        37 => &["importInterpretationVersion"][..],
-        36 => &["importInterpretationVersion", "terrainMappings"][..],
+        39 => &["statusEffects", "recordScriptHooks"][..],
+        38 => &[
+            "authoringTarget",
+            "scenarioActions",
+            "stateDefinitions",
+            "enhancedTimelines",
+            "statusEffects",
+            "recordScriptHooks",
+        ][..],
+        37 => &[
+            "importInterpretationVersion",
+            "authoringTarget",
+            "scenarioActions",
+            "stateDefinitions",
+            "enhancedTimelines",
+            "statusEffects",
+            "recordScriptHooks",
+        ][..],
+        36 => &[
+            "importInterpretationVersion",
+            "terrainMappings",
+            "authoringTarget",
+            "scenarioActions",
+            "stateDefinitions",
+            "enhancedTimelines",
+            "statusEffects",
+            "recordScriptHooks",
+        ][..],
         35 => &[
             "importInterpretationVersion",
             "terrainMappings",
             "classicRuleSelection",
+            "authoringTarget",
+            "scenarioActions",
+            "stateDefinitions",
+            "enhancedTimelines",
+            "statusEffects",
+            "recordScriptHooks",
         ][..],
         PRE_STARTUP_AUTHORING_SNAPSHOT_FORMAT_VERSION => &[
             "importInterpretationVersion",
             "terrainMappings",
             "classicRuleSelection",
             "startupAuthoring",
+            "authoringTarget",
+            "scenarioActions",
+            "stateDefinitions",
+            "enhancedTimelines",
+            "statusEffects",
+            "recordScriptHooks",
         ][..],
         PRE_SCRIPT_DESCRIPTOR_SNAPSHOT_FORMAT_VERSION => &[
             "importInterpretationVersion",
@@ -226,6 +275,12 @@ fn omitted_manifest_segments(
             "classicRuleSelection",
             "scriptDescriptors",
             "startupAuthoring",
+            "authoringTarget",
+            "scenarioActions",
+            "stateDefinitions",
+            "enhancedTimelines",
+            "statusEffects",
+            "recordScriptHooks",
         ][..],
         PRE_CLASSIC_RESOURCE_REMOVALS_SNAPSHOT_FORMAT_VERSION => &[
             "importInterpretationVersion",
@@ -234,6 +289,12 @@ fn omitted_manifest_segments(
             "classicResourceRemovals",
             "scriptDescriptors",
             "startupAuthoring",
+            "authoringTarget",
+            "scenarioActions",
+            "stateDefinitions",
+            "enhancedTimelines",
+            "statusEffects",
+            "recordScriptHooks",
         ][..],
         PRE_QUEST_LABEL_SNAPSHOT_FORMAT_VERSION => &[
             "importInterpretationVersion",
@@ -243,6 +304,12 @@ fn omitted_manifest_segments(
             "questLabels",
             "scriptDescriptors",
             "startupAuthoring",
+            "authoringTarget",
+            "scenarioActions",
+            "stateDefinitions",
+            "enhancedTimelines",
+            "statusEffects",
+            "recordScriptHooks",
         ][..],
         _ => unreachable!("snapshot version was validated"),
     })
@@ -251,6 +318,8 @@ fn validate_snapshot_version(version: u32) -> Result<(), StoreError> {
     if !matches!(
         version,
         SNAPSHOT_FORMAT_VERSION
+            | 39
+            | 38
             | 37
             | 36
             | 35
@@ -260,7 +329,7 @@ fn validate_snapshot_version(version: u32) -> Result<(), StoreError> {
             | PRE_QUEST_LABEL_SNAPSHOT_FORMAT_VERSION
     ) {
         return Err(StoreError::InvalidPortableSnapshot(format!(
-            "manifest names snapshot format {}; expected {}, 36, 35, {}, {}, {}, or {}",
+            "manifest names snapshot format {}; expected {}, 39, 38, 37, 36, 35, {}, {}, {}, or {}",
             version,
             SNAPSHOT_FORMAT_VERSION,
             PRE_STARTUP_AUTHORING_SNAPSHOT_FORMAT_VERSION,

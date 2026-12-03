@@ -115,11 +115,8 @@ func _spells() -> void:
 func _economy() -> void:
 	for identity in ["economy.items", "economy.treasure", "economy.shops", "economy.items"]:
 		var view = await _route(identity)
-		var navigation = view.get_node("EconomyNavigation")
-		if identity in ["economy.treasure", "economy.shops"]:
-			assert(_shell._inspector_panel.get_node("%InspectorIdentity").text == str(view.current_record().identity))
-		for name in navigation.ROUTES:
-			assert(navigation.get_node(name).button_pressed == (navigation.ROUTES[name] == identity))
+		assert(_shell._documents.identity_for_tab(_shell._document_tabs.current_tab) == identity)
+		assert(view.find_child("EconomyNavigation", true, false) == null, "Shared route tabs own Economy navigation")
 		if identity == "economy.items":
 			var collection = view.get_node("%ItemCollection")
 			assert(collection.item_count == view._total and collection.item_count >= 799)
@@ -138,14 +135,11 @@ func _economy_cancel() -> void:
 	view.get_node("%Gold").text = "42"
 	view.get_node("%Gold").text_changed.emit("42")
 	assert(view.has_unapplied_changes())
-	var navigation = view.get_node("EconomyNavigation")
-	navigation.get_node("ItemsTab").button_pressed = true
-	navigation.get_node("ItemsTab").pressed.emit(); await _settle()
+	_shell._navigation.select_route("economy.items"); await _settle()
 	var dialog: ConfirmationDialog = _shell.get_node("UnappliedChangesDialog")
 	assert(dialog.visible)
 	dialog.get_cancel_button().pressed.emit(); await _settle()
 	assert(_shell._documents.identity_for_tab(_shell._document_tabs.current_tab) == "economy.treasure")
-	assert(navigation.get_node("TreasureTab").button_pressed and not navigation.get_node("ItemsTab").button_pressed)
 	assert(view.has_unapplied_changes()); view.discard_draft()
 
 

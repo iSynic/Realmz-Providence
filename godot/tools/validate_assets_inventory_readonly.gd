@@ -61,7 +61,7 @@ func _run() -> void:
 			await _shell._assets.open_resource(expected[index])
 			if not _check(_shell._document_tabs.current_tab == 7, "Picture edit did not open its editor"):
 				return
-			_shell._documents.view("assets.pictures").find_child("ScenarioAssets", true, false).pressed.emit()
+			await _shell._navigation.select_route("assets.project-assets")
 			if not _check(not _shell._unapplied_dialog.visible and _shell._document_tabs.get_current_tab_control() == _shell._assets.library_workbench, "Untouched picture could not return to Assets"):
 				return
 			if not _check(panel._rows[panel._selected].identity == expected[index].identity, "Return lost the selected picture"):

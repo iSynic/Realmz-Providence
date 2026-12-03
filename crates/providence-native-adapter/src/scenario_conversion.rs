@@ -372,7 +372,7 @@ fn verify_capture(source: &Path, destination: &Path, depth: usize) -> Result<(),
     Ok(())
 }
 
-fn campaign_id(name: &str) -> String {
+pub(crate) fn campaign_id(name: &str) -> String {
     use sha2::{Digest, Sha256};
     let mut words = Vec::new();
     let mut word = String::new();

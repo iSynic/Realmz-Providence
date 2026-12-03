@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="SystemFont" path="res://src/page_title_font.tres" id="1"]
+
+[node name="PageTitle" type="Label"]
+custom_minimum_size = Vector2(0, 36)
+vertical_alignment = 1
+theme_override_fonts/font = ExtResource("1")
+theme_override_font_sizes/font_size = 18

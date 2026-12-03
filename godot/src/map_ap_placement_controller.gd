@@ -44,6 +44,8 @@ func review_again() -> Dictionary:
 	if _bridge == null or _intent.is_empty() or not _pending.is_empty() or _operations.busy: return _stale()
 	var generation := _generation; var params := _intent.duplicate(true)
 	params.expectedRevision = int(_workspace.paint_context().revision)
+	# Reviewing again reads the placement against the current map, so the retained draft builds on it.
+	if _operations.record_sync != null: _operations.record_sync.rebase_current(int(params.expectedRevision))
 	var editor: Control = _dungeon if _workspace.document.is_dungeon else _land
 	_reviewed.clear(); view.loading(Vector2i(params.x,params.y),str(params.mapIdentity),editor.placement_focus_control())
 	var response := await _operations.run_workflow(_bridge,"Review Action Point placement",func(op):

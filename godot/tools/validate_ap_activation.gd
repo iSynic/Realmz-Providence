@@ -91,7 +91,7 @@ func _check_draft_and_history() -> void:
 	await _shell._scripts.open_action_point(_identity); await _settle()
 	var visible_row: Array = _editor._summaries.filter(func(row): return row.identity == _identity)
 	_expect(visible_row.size() == 1 and int(visible_row[0].chancePercent) == 0, "Reopening after history refreshes the applied catalog chance")
-	_expect(_editor.get_node("%ActionPointCollection").get_item_text(_editor.get_node("%ActionPointCollection").get_selected_items()[0]).contains("0% /"), "Selected catalog row agrees with the applied dormant detail")
+	_expect(_editor.get_node("%ActionPointCollection").get_item_text(_editor.get_node("%ActionPointCollection").get_selected_items()[0]).contains("· 0%"), "Selected catalog row agrees with the applied dormant detail")
 	await _capture_routes("dormant-unmarked")
 	_editor.get_node("%ActionPointChance").value = 75
 	await _editor.commit_selected(); await _settle()

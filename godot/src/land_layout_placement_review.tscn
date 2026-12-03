@@ -1,18 +1,20 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/land_layout_placement_review.gd" id="1"]
+[ext_resource type="Theme" path="res://src/world_controls.tres" id="w1"]
 
 [node name="LayoutPlacementReview" type="Window"]
 title = "Review world layout placement"
 initial_position = 1
-size = Vector2i(720, 440)
-min_size = Vector2i(560, 340)
+size = Vector2i(720, 240)
+min_size = Vector2i(560, 160)
 visible = false
 transient = true
 exclusive = true
 script = ExtResource("1")
 
 [node name="Margin" type="MarginContainer" parent="."]
+theme = ExtResource("w1")
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -26,8 +28,7 @@ theme_override_constants/separation = 10
 
 [node name="PlacementHeading" type="Label" parent="Margin/Body"]
 unique_name_in_owner = true
-theme_override_font_sizes/font_size = 18
-theme_override_colors/font_color = Color(0.61, 0.81, 1, 1)
+theme_type_variation = &"WorldTitle"
 text = "Review placement"
 
 [node name="PlacementDestination" type="Label" parent="Margin/Body"]
@@ -37,13 +38,11 @@ text = "World layout"
 [node name="Replacement" type="Label" parent="Margin/Body"]
 unique_name_in_owner = true
 autowrap_mode = 2
-theme_override_colors/font_color = Color(0.94, 0.75, 0.49, 1)
 text = "Destination"
 
 [node name="ChangedLocations" type="ItemList" parent="Margin/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 140)
-size_flags_vertical = 3
+auto_height = true
 
 [node name="PlacementSummary" type="Label" parent="Margin/Body"]
 unique_name_in_owner = true
@@ -51,6 +50,7 @@ autowrap_mode = 2
 
 [node name="PlacementStatus" type="Label" parent="Margin/Body"]
 unique_name_in_owner = true
+visible = false
 autowrap_mode = 2
 
 [node name="Actions" type="HBoxContainer" parent="Margin/Body"]
@@ -61,5 +61,6 @@ unique_name_in_owner = true
 text = "Cancel"
 
 [node name="AcceptPlacement" type="Button" parent="Margin/Body/Actions"]
+theme_type_variation = &"WorldPrimary"
 unique_name_in_owner = true
 text = "Apply placement"

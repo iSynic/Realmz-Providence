@@ -10,7 +10,7 @@ const ROUTES := {
 const REQUIRED_NODES := {
 	"maps.dungeon": ["DungeonHeader", "DungeonCanvasRegion", "DungeonMapCanvas", "DungeonCellInspector", "DungeonFeatureDock", "PreservedMarkers", "Wall", "HorizontalDoor", "VerticalDoor", "Stairs", "Column", "Archway", "North", "East", "South", "West", "Unmapped", "NoWall", "ApplyDungeonPrimitive", "DiscardFeatures"],
 	"maps.layout": ["LayoutHeader", "LayoutGrid", "LandMapPalette", "SelectedLayoutCell", "NeighborPreview", "ClearLayoutConfirmation"],
-	"maps.special-land": ["ScenarioPictureFilters", "ScenarioPictureCatalog", "ScenarioPictureGallery", "PictureSelectionInspector", "PicturePreview", "SpecialLandUsedBy", "WorldSpecialCatalog", "SpecialGallery", "SpecialPlace", "SpecialOpen", "SpecialUses", "SpecialRecover"],
+	"maps.special-land": ["ScenarioPictureFilters", "ScenarioPictureCatalog", "ScenarioPictureGallery", "PictureSelectionInspector", "PicturePreview", "UsedByList", "WorldSpecialCatalog", "SpecialGallery", "SpecialPlace", "SpecialOpen", "SpecialUses", "SpecialRecover"],
 	"player-maps.map-records": ["Header", "PlayerMapSearch", "PlayerMapRecordList", "PlayerMapDetailScroll", "PlayerMapPreview", "MarkerSlot", "PlaceMarker", "ClearMarker", "NewPlayerMap", "ApplyPlayerMap", "DiscardPlayerMap"],
 }
 

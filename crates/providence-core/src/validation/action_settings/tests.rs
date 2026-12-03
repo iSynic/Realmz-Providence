@@ -414,3 +414,60 @@ fn companion_creation_refreshes_its_callers_and_nonsettings_edits_stay_local() {
     assert_eq!(change.affected_entities, [StableId("extra-code:99".into())]);
     assert!(change.affected_diagnostics.is_empty());
 }
+
+#[test]
+fn code_13_ranges_report_rebuilt_record_changes_without_rewriting_words() {
+    type Expected = Option<(&'static str, Severity)>;
+    let cases: [([i16; 5], Expected); 7] = [
+        (
+            [2, 12, -50, -12, 0],
+            Some(("range-through-zero", Severity::Warning)),
+        ),
+        (
+            [3, 0, -100, -47, -39],
+            Some(("range-descending", Severity::Warning)),
+        ),
+        (
+            [1, 0, 50, 20, 10],
+            Some(("range-descending", Severity::Warning)),
+        ),
+        ([1, 5, 50, -5, -5], None),
+        (
+            [1, 0, 50, 5, -7],
+            Some(("range-end-negative", Severity::Information)),
+        ),
+        ([3, 39, -100, -39, -47], None),
+        ([1, 0, 50, 0, 0], None),
+    ];
+    for (words, expected) in cases {
+        let mut project = snapshot();
+        project.extra_action_points = vec![extra(1, 13, 4)];
+        project.extra_codes = vec![ExtraCodeRow {
+            native_id: NativeRecordId(4),
+            values: words,
+        }];
+        let before = project.extra_codes.clone();
+        let found = diagnostics(&project);
+        assert_eq!(project.extra_codes, before);
+        match expected {
+            Some((code, severity)) => {
+                assert_eq!(found.len(), 1, "{words:?}");
+                assert_eq!(found[0].code, format!("action-settings.code-13.{code}"));
+                assert_eq!(found[0].severity, severity);
+                assert_eq!(found[0].field.as_ref().unwrap().0, "actions[0].extraCode");
+            }
+            None => assert!(found.is_empty(), "{words:?}: {found:?}"),
+        }
+    }
+    let mut project = snapshot();
+    project.extra_action_points = vec![extra(1, 13, 4)];
+    project.extra_codes = vec![ExtraCodeRow {
+        native_id: NativeRecordId(4),
+        values: [2, 12, -50, -12, 0],
+    }];
+    assert!(
+        diagnostics(&project)[0]
+            .message
+            .contains("dungeon Action Point 0")
+    );
+}

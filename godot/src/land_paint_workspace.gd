@@ -58,8 +58,11 @@ func set_atlas(projection: Dictionary) -> void:
 	_atlas_epoch += 1
 	if not is_instance_valid(tiles_dock): return
 	_editor.cancel_paint_stroke()
+	var had_artwork: bool = tiles_dock.is_available()
 	tiles_dock.set_atlas(projection)
-	_visual_brush = not _special_mode
+	# Without artwork before or after, this is a refresh (such as Undo), not new
+	# artwork: keep the author's explicit raw tile brush rather than pausing paint.
+	if had_artwork or tiles_dock.is_available() or _special_mode: _visual_brush = not _special_mode
 	if _special_mode: _editor.set_special_paint_artwork(_inspector.paint_tile_value(),_special_texture)
 	set_environment(_active, _connected, _dungeon)
 	availability_changed.emit()

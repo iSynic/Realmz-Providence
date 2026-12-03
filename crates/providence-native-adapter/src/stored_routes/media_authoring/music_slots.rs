@@ -5,6 +5,8 @@ pub(super) fn list(session: &EditorSession, params: &Value) -> Result<Value, Str
     if params["expectedRevision"].is_number() {
         super::check_project(session, params)?;
     }
+    // The scenario asset list also supplies the Browse facets, so selecting Music
+    // keeps every row's count.
     let assets = crate::document_catalogs::project_asset_list(
         session,
         &json!({"kind":"music","limit":128}),
@@ -32,7 +34,8 @@ pub(super) fn list(session: &EditorSession, params: &Value) -> Result<Value, Str
         .collect::<Vec<_>>();
     Ok(
         json!({"revision":session.revision(),"scenarioMusicSlots":true,"assigned":assigned,
-        "total":rows.len(),"items":rows,"offset":0,"limit":3,"truncated":false}),
+        "total":rows.len(),"items":rows,"offset":0,"limit":3,"truncated":false,
+        "kindCounts":assets["kindCounts"].clone()}),
     )
 }
 

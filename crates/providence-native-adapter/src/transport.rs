@@ -4,7 +4,7 @@
 use std::io::{BufRead, Write};
 use std::time::Instant;
 
-use providence_core::session::{EditorSession, Revision};
+use providence_core::session::{EditorSession, HistoryAttribution, HistoryClient, Revision};
 use providence_storage::ProjectStore;
 use serde_json::{Value, json};
 
@@ -31,30 +31,80 @@ struct PendingCommand {
     measure: bool,
     describes_startup: bool,
     revision: Revision,
-    attribution: Option<providence_core::session::HistoryAttribution>,
+    method: String,
+    attribution: Option<HistoryAttribution>,
+    requester: Option<HistoryClient>,
 }
 impl PendingCommand {
-    fn capture(session: &EditorSession, request: &mut Request) -> Self {
-        let attribution = request
+    /// A host supplies the requesting client per request; a standalone
+    /// connection attributes every edit to its own local client.
+    fn capture(
+        session: &EditorSession,
+        request: &mut Request,
+        local: Option<&HistoryAttribution>,
+    ) -> Self {
+        let supplied = request
             .params
             .as_object_mut()
             .and_then(|params| {
                 params.remove("_hostSession");
                 params.remove("_historyAttribution")
             })
-            .and_then(|value| serde_json::from_value(value).ok());
+            .and_then(|value| serde_json::from_value::<HistoryAttribution>(value).ok());
+        let attribution = supplied.or_else(|| {
+            local.map(|local| HistoryAttribution {
+                operation_id: request.params["operationId"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_string(),
+                ..local.clone()
+            })
+        });
+        let journal = json!({"method":request.method,"params":request.params});
+        let requester = attribution.as_ref().map(HistoryAttribution::client);
+        let navigation = request.method.starts_with("history.");
+        if navigation
+            && let (Some(params), Some(requester)) = (request.params.as_object_mut(), &requester)
+        {
+            params.insert(
+                crate::history_steps::REQUESTER_PARAM.into(),
+                json!(requester),
+            );
+        }
         Self {
-            journal: json!({"method":request.method,"params":request.params}),
+            journal,
             measure: request.params["measurePerformance"]
                 .as_bool()
                 .unwrap_or(false),
             describes_startup: request.method == "session.describe",
             revision: session.revision(),
-            attribution: if request.method.starts_with("history.") {
-                None
-            } else {
-                attribution
-            },
+            method: request.method.clone(),
+            // Navigation keeps each entry's original author.
+            attribution: if navigation { None } else { attribution },
+            requester,
+        }
+    }
+
+    /// Records the acknowledged edit's author and names its step, then
+    /// describes the next history steps for the requesting client.
+    fn attribute(&mut self, session: &mut EditorSession, response: &mut Response) {
+        if session.revision() != self.revision
+            && let Some(mut attribution) = self.attribution.take()
+        {
+            if attribution.label.is_empty() {
+                let changed = session
+                    .undo_history()
+                    .last()
+                    .map(|entry| entry.changed_entities.as_slice())
+                    .unwrap_or_default();
+                attribution.label = crate::history_steps::command_label(&self.method, changed);
+            }
+            session.attribute_latest_edit(attribution);
+        }
+        if response.ok
+            && let Some(result) = response.result.as_mut()
+        {
+            crate::history_steps::annotate(result, session, self.requester.as_ref());
         }
     }
 }
@@ -64,6 +114,7 @@ pub(crate) struct ConnectionJobs {
     validation: validation_jobs::Jobs,
     imports: crate::scenario_import::jobs::Jobs,
     integrity: crate::library_integrity::Inspection,
+    local_history: Option<HistoryAttribution>,
 }
 impl ConnectionJobs {
     pub(crate) fn new(catalogs: CatalogViews<'_>) -> Self {
@@ -72,6 +123,7 @@ impl ConnectionJobs {
             validation: validation_jobs::Jobs::with_catalogs(catalogs),
             imports: crate::scenario_import::jobs::Jobs::default(),
             integrity: crate::library_integrity::Inspection::begin(catalogs),
+            local_history: None,
         }
     }
 }
@@ -90,6 +142,7 @@ pub(crate) fn serve_io_with_libraries(
         validation: validation_jobs::Jobs::with_catalogs(catalogs),
         imports: crate::scenario_import::jobs::Jobs::default(),
         integrity: crate::library_integrity::Inspection::begin(catalogs),
+        local_history: Some(crate::history_steps::local_attribution()),
     };
     for line in reader.lines() {
         let line = line.map_err(|error| error.to_string())?;
@@ -131,7 +184,7 @@ pub(crate) fn process_request(
     mut request: Request,
     startup_timing: Option<&crate::startup::StartupTiming>,
 ) -> Response {
-    let command = PendingCommand::capture(session, &mut request);
+    let mut command = PendingCommand::capture(session, &mut request, jobs.local_history.as_ref());
     let receipt = match crate::monster_operation_receipts::start(
         store,
         monster_library.as_deref(),
@@ -158,9 +211,7 @@ pub(crate) fn process_request(
         ..Default::default()
     };
     let advanced = session.revision() != command.revision;
-    if advanced && let Some(attribution) = command.attribution {
-        session.attribute_latest_edit(attribution);
-    }
+    command.attribute(session, &mut response);
     reject_unacknowledged_mutation(
         &mut response,
         advanced || library_advanced(monster_library.as_deref(), previous_library_revision),
@@ -293,6 +344,7 @@ fn rejected_request(error: String) -> Response {
     Response {
         id: 0,
         outcome_unknown: None,
+        error_detail: None,
         ok: false,
         result: None,
         error: Some(format!("invalid request: {error}")),
@@ -303,6 +355,7 @@ fn unknown_outcome(id: u64, error: String) -> Response {
     Response {
         id,
         outcome_unknown: Some(true),
+        error_detail: None,
         ok: false,
         result: None,
         error: Some(error),
@@ -402,6 +455,7 @@ fn dispatch_with_imports(
                 result: Some(result),
                 error: None,
                 outcome_unknown: None,
+                error_detail: None,
             },
             Err(error) => Response {
                 id: request.id,
@@ -409,6 +463,7 @@ fn dispatch_with_imports(
                 result: None,
                 error: Some(error),
                 outcome_unknown: None,
+                error_detail: None,
             },
         }
     } else {

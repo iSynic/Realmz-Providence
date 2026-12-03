@@ -241,7 +241,7 @@ fn every_documented_reference_mode_has_an_independent_classic_expectation() {
         }
         covered_opcodes.insert(opcode);
     }
-    assert_eq!(names.len(), 73);
+    assert_eq!(names.len(), 74);
     assert_eq!(
         covered_opcodes,
         BTreeSet::from([

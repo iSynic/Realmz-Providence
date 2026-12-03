@@ -45,7 +45,9 @@ func teardown() -> void:
 func open_cell(x: int, y: int) -> void:
 	if _bridge == null or not _map.is_dungeon or _map.identity.is_empty(): return
 	var response := await _operations.run_workflow(_bridge, "Open dungeon cell", _open.bind(x, y, _map.identity, _generation, _view.selected_coordinate()))
-	if _accept(response): status_changed.emit("Opened dungeon cell %d,%d · preserve-only bits remain read-only" % [x, y])
+	if not _accept(response): return
+	status_changed.emit("%s · cell %d, %d" % [_map.title, x, y])
+	print_verbose("Dungeon cell %d,%d opened; preserve-only bits remain read-only." % [x, y])
 
 
 func _open(operation: ProvidenceEditorOperation, x: int, y: int, identity: String, generation: int, selection: Vector2i) -> Dictionary:
@@ -133,6 +135,7 @@ func _reconciled(operation: ProvidenceEditorOperation, committed: bool) -> Dicti
 	var selected := await operation.request("dungeon-cell.selection", {"identity": _map.identity, "cells": _view.draft.cells})
 	if selected.get("ok", false) and _origin_matches(origin, str(selected.result.mapIdentity)):
 		_view.rebase_kept_features(selected.result)
+		if operation.record_sync != null: operation.record_sync.rebase_current(int(described.result.revision))
 	return selected
 
 

@@ -1,22 +1,29 @@
 //! Bounded authoring inventory, with application Stock kept outside the project.
 use crate::{request_params::required_string, stock_items::StockItems};
 use providence_core::{
-    model::{ItemRuleDefinition, ProjectSnapshot, StableId},
+    codecs::ITEM_RECORD_BYTES,
+    model::{BlobId, ItemRuleDefinition, ProjectSnapshot, StableId},
     references::TargetKind,
     session::EditorSession,
 };
+use providence_storage::ProjectStore;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
 
 pub(crate) fn dispatch(
     session: &mut EditorSession,
+    store: Option<&ProjectStore>,
     stock: Option<&StockItems>,
     method: &str,
     params: Value,
 ) -> Result<Value, String> {
     match method {
-        "item.list" => list(session, stock, &params),
+        "item.list" => list(session, store, stock, &params),
         "item.open" => open(session, stock, &params),
         "item.recovery.read" => Ok(
             json!({"revision": session.revision(), "canUndo": !session.undo_history().is_empty(), "canRedo": !session.redo_history().is_empty()}),
@@ -62,6 +69,7 @@ fn definitions<'a>(
 
 fn list(
     session: &EditorSession,
+    store: Option<&ProjectStore>,
     stock: Option<&StockItems>,
     params: &Value,
 ) -> Result<Value, String> {
@@ -78,31 +86,37 @@ fn list(
         .and_then(Value::as_u64)
         .unwrap_or(8)
         .clamp(1, 128) as usize;
-    let references = session.references();
     let diagnostics = session.diagnostics();
-    let mut use_counts = BTreeMap::<String, usize>::new();
-    for row in references
-        .iter()
-        .filter(|row| row.target_kind == TargetKind::Item)
-    {
-        *use_counts.entry(row.target_id.clone()).or_default() += 1;
-    }
-    let rows = definitions(session.snapshot(), stock)
+    let use_counts = item_use_counts(session);
+    let exclude_empty = params["excludeEmptySlots"].as_bool() == Some(true);
+    let retained = retained_scenario_binary(session, store);
+    let searched = definitions(session.snapshot(), stock)
         .into_values()
-        .filter(|(item, source, _)| {
+        .filter(|(item, source, _)| matches_query(item, source, &query))
+        .map(|(item, source, record)| {
+            (item, source, record, is_empty_slot(item, record, &retained))
+        })
+        .collect::<Vec<_>>();
+    let facets = facets(&searched, scope, category);
+    let rows = searched
+        .into_iter()
+        .filter(|(item, source, _, empty)| {
             (scope == "all" || *source == scope)
                 && in_category(item.classic_id, category)
-                && matches_query(item, source, &query)
+                && !(exclude_empty && *empty)
         })
         .collect::<Vec<_>>();
     let total = rows.len();
     let offset = params
         .get("seekIdentity")
         .and_then(Value::as_str)
-        .and_then(|identity| rows.iter().position(|(item, _, _)| item.id.0 == identity))
+        .and_then(|identity| {
+            rows.iter()
+                .position(|(item, _, _, _)| item.id.0 == identity)
+        })
         .map_or(requested_offset, |index| index / limit * limit);
-    let items = rows.into_iter().skip(offset).take(limit).map(|(item, source, record)|
-        json!({"identity": item.id, "classicId": item.classic_id, "recordIndex": record,
+    let items = rows.into_iter().skip(offset).take(limit).map(|(item, source, record, empty)|
+        json!({"identity": item.id, "classicId": item.classic_id, "recordIndex": record, "emptySlot": empty,
             "name": item.name, "unidentifiedName": item.unidentified_name, "scope": source,
             "editable": source == "scenario", "itemType": item.item_type, "iconId": item.icon_id,
             "cost": item.cost, "usedBy": use_counts.get(&item.id.0).copied().unwrap_or_default(),
@@ -111,9 +125,150 @@ fn list(
     let stock_available = stock.is_some() || !session.snapshot().item_rules.is_empty();
     Ok(
         json!({"revision": session.revision(), "items": items, "offset": offset, "limit": limit,
-        "total": total, "truncated": offset.saturating_add(limit) < total, "stockAvailable": stock_available,
+        "total": total, "facets": facets, "truncated": offset.saturating_add(limit) < total, "stockAvailable": stock_available,
+        "retainedSource": retained.state(),
         "stockReason": if stock_available { "" } else { "Configure the bundled application item catalog to browse Stock." }}),
     )
+}
+
+fn item_use_counts(session: &EditorSession) -> BTreeMap<String, usize> {
+    let mut use_counts = BTreeMap::<String, usize>::new();
+    for row in session
+        .references()
+        .iter()
+        .filter(|row| row.target_kind == TargetKind::Item)
+    {
+        *use_counts.entry(row.target_id.clone()).or_default() += 1;
+    }
+    use_counts
+}
+
+/// The retained Data NI source behind the scenario rows. The definition does not project
+/// every byte (56..70 among them), so emptiness is also judged on the source row, and a
+/// retained blob that cannot be read keeps every row out of the empty-slot group.
+enum RetainedSource {
+    Absent,
+    Unreadable,
+    Bytes(Arc<[u8]>),
+}
+
+impl RetainedSource {
+    fn state(&self) -> &'static str {
+        match self {
+            Self::Absent => "absent",
+            Self::Unreadable => "unreadable",
+            Self::Bytes(_) => "retained",
+        }
+    }
+}
+
+/// Blobs are content-addressed, so the last read stays valid for its ID across revisions
+/// and a list request after an ordinary edit does not re-read the file. The key includes
+/// the store, so another project never sees bytes its own store cannot read.
+/// The store root, the blob read from it and its bytes.
+type RetainedEntry = (PathBuf, BlobId, Arc<[u8]>);
+
+static RETAINED_CACHE: Mutex<Option<RetainedEntry>> = Mutex::new(None);
+
+fn retained_scenario_binary(
+    session: &EditorSession,
+    store: Option<&ProjectStore>,
+) -> RetainedSource {
+    let (Some(rule), Some(store)) = (session.snapshot().scenario_item_rules.first(), store) else {
+        return RetainedSource::Absent;
+    };
+    let blob = &rule.source_blob;
+    let mut cache = RETAINED_CACHE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some((_, _, bytes)) = cache
+        .as_ref()
+        .filter(|(root, cached, _)| root == store.root() && cached == blob)
+    {
+        return RetainedSource::Bytes(bytes.clone());
+    }
+    match store.read_blob(blob) {
+        Ok(bytes) => {
+            let bytes: Arc<[u8]> = bytes.into();
+            *cache = Some((store.root().to_path_buf(), blob.clone(), bytes.clone()));
+            RetainedSource::Bytes(bytes)
+        }
+        Err(_) => RetainedSource::Unreadable,
+    }
+}
+
+/// A scenario slot is empty only when its whole definition equals the zero Data NI record
+/// and, where source bytes are retained, its source row is zero apart from its own Classic ID.
+fn is_empty_slot(item: &ItemRuleDefinition, record: Option<u16>, source: &RetainedSource) -> bool {
+    let Some(index) = record else { return false };
+    let zero_definition = providence_core::codecs::new_scenario_item_definition(index)
+        .is_ok_and(|zero| zero == *item);
+    let start = usize::from(index) * ITEM_RECORD_BYTES;
+    zero_definition
+        && match source {
+            RetainedSource::Absent => true,
+            RetainedSource::Unreadable => false,
+            RetainedSource::Bytes(bytes) => bytes
+                .get(start..start + ITEM_RECORD_BYTES)
+                .is_some_and(|row| {
+                    let stored_id = i16::from_be_bytes([row[2], row[3]]);
+                    (stored_id == 0 || stored_id == item.classic_id)
+                        && row
+                            .iter()
+                            .enumerate()
+                            .all(|(offset, byte)| (2..4).contains(&offset) || *byte == 0)
+                }),
+        }
+}
+
+type ListedRow<'a> = (&'a ItemRuleDefinition, &'static str, Option<u16>, bool);
+
+/// Filter totals over the searched rows: sources within the chosen category, categories
+/// within the chosen source. Empty slots are counted apart from authored records.
+fn facets(rows: &[ListedRow<'_>], scope: &str, category: &str) -> Value {
+    const CATEGORIES: [&str; 5] = ["weapon", "armor", "accessory", "magic", "supply"];
+    let mut counts = BTreeMap::<String, usize>::new();
+    for (item, source, _, empty) in rows {
+        let prefix = if *empty { "empty" } else { "items" };
+        if in_category(item.classic_id, category) {
+            *counts.entry(format!("{prefix}.scope.all")).or_default() += 1;
+            *counts
+                .entry(format!("{prefix}.scope.{source}"))
+                .or_default() += 1;
+        }
+        if scope == "all" || *source == scope {
+            *counts.entry(format!("{prefix}.category.all")).or_default() += 1;
+            if let Some(name) = CATEGORIES
+                .iter()
+                .find(|name| in_category(item.classic_id, name))
+            {
+                *counts
+                    .entry(format!("{prefix}.category.{name}"))
+                    .or_default() += 1;
+            }
+        }
+    }
+    let group = |prefix: &str, kind: &str, names: &[&str]| -> Value {
+        names
+            .iter()
+            .map(|name| {
+                let count = counts
+                    .get(&format!("{prefix}.{kind}.{name}"))
+                    .copied()
+                    .unwrap_or(0);
+                ((*name).to_string(), json!(count))
+            })
+            .collect::<serde_json::Map<_, _>>()
+            .into()
+    };
+    let categories = ["all", "weapon", "armor", "accessory", "magic", "supply"];
+    let scopes = ["all", "scenario", "standard"];
+    json!({
+        "scope": group("items", "scope", &scopes),
+        "category": group("items", "category", &categories),
+        "emptyScope": group("empty", "scope", &scopes),
+        "emptyCategory": group("empty", "category", &categories),
+    })
 }
 
 fn filters(params: &Value) -> Result<(&str, &str), String> {

@@ -69,6 +69,8 @@ pub(super) fn monster_for_set(
         })
 }
 
+/// A new monster starts as an ordinary foe: hostile to the party (`traitor` 1) on a single
+/// battlefield cell (`size` 0). Allies and larger footprints are deliberate edits.
 pub(super) fn authored_monster(native_id: NativeRecordId, set_id: i16) -> MonsterRecord {
     MonsterRecord {
         identity: monster_identity(set_id, native_id),
@@ -81,8 +83,8 @@ pub(super) fn authored_monster(native_id: NativeRecordId, set_id: i16) -> Monste
         armor: 0,
         magic_resistance: 0,
         required_weapon: 0,
-        traitor: 0,
-        size: 1,
+        traitor: 1,
+        size: 0,
         type_flags: vec![0; 8],
         attack_count: 1,
         magic_attack_count: 0,

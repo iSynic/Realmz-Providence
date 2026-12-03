@@ -171,13 +171,14 @@ fn encounter_apply_simple_draft(
     ))
     .map_err(|error| format!("invalid Simple Encounter draft: {error}"))?;
     let source = draft.source.clone();
-    let change = execute(
+    let command = super::encounter_result_copy::encounter_apply_command(
         session,
         &params,
         EditorCommand::ApplySimpleEncounterDraft {
             draft: Box::new(draft),
         },
     )?;
+    let change = execute(session, &params, command)?;
     let document = encounter_open_simple(session, json!({"identity": source.0}))?;
     Ok(json!({"change": change, "document": document}))
 }
@@ -425,13 +426,14 @@ fn encounter_apply_complex_draft(
     ))
     .map_err(|error| format!("invalid Complex Encounter draft: {error}"))?;
     let source = draft.source.clone();
-    let change = execute(
+    let command = super::encounter_result_copy::encounter_apply_command(
         session,
         &params,
         EditorCommand::ApplyComplexEncounterDraft {
             draft: Box::new(draft),
         },
     )?;
+    let change = execute(session, &params, command)?;
     let document = encounter_open_complex(session, json!({"identity": source.0}))?;
     Ok(json!({"change": change, "document": document}))
 }

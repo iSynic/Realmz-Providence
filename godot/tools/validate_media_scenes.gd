@@ -60,7 +60,7 @@ func _fields(view: Control) -> Dictionary:
 
 func _check_actions(view: Control, route: String) -> void:
 	var ranges := {"scenario_picture": [30000, 30128], "scenario_sound": [200, 500],
-		"scenario_icon": [1, 32767], "special_land": [-32768, -1]}
+		"scenario_icon": [1, 32767], "special_land": [1, 32768]}
 	var import_id := view.get("_import_id") as SpinBox
 	assert(import_id.min_value == ranges[route][0] and import_id.max_value == ranges[route][1])
 	assert(view.get("_import_name") is LineEdit)
@@ -74,11 +74,11 @@ func _check_actions(view: Control, route: String) -> void:
 	if route == "special_land":
 		var enabled := view.get("_landlook_enabled") as CheckBox
 		enabled.button_pressed = false
-		assert(not view.get("_landlook").editable)
+		assert(not view.get("_landlook").visible and view.find_child("LandlookInherited", true, false).visible)
 		enabled.button_pressed = true
-		assert(view.get("_landlook").editable)
-	else:
-		view.library_scope_requested.connect(func(scope): events.append(scope))
-		for scope in ["ScenarioAssets", "CustomLibrary", "ReferenceAssets"]:
-			view.find_child(scope, true, false).pressed.emit()
-		assert(events == ["compile", "scenario", "personal", "stock"])
+		assert(view.get("_landlook").visible and not view.find_child("LandlookInherited", true, false).visible)
+		# Classic stores special tiles as negative numbers; authors see and type the positive number.
+		for stored: int in [-1, -32768]:
+			view.call("_set_number", stored)
+			assert(int(view.get("_resource_id").value) == -stored and view.call("_number") == stored, "Special tile %d did not round-trip" % stored)
+	assert(view.find_child("AssetScopeBar", true, false) == null, "Route tabs own cross-media navigation; a page must not repeat them")

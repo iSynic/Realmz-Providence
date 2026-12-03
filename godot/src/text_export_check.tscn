@@ -1,116 +1,324 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
+
 [ext_resource type="Script" path="res://src/text_export_check.gd" id="1"]
 [ext_resource type="PackedScene" path="res://src/text_resource_dialog.tscn" id="2"]
-[node name="Export Check" type="HSplitContainer"]
+[ext_resource type="Theme" path="res://src/text_workbench_theme.tres" id="3"]
+[ext_resource type="PackedScene" path="res://src/string_catalog.tscn" id="4"]
+
+[node name="Export Check" type="VBoxContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-split_offset = 430
+theme = ExtResource("3")
 script = ExtResource("1")
-[node name="ExportIssueBrowser" type="VBoxContainer" parent="."]
+
+[node name="Page" type="HBoxContainer" parent="."]
 layout_mode = 2
-custom_minimum_size = Vector2(400, 0)
-theme_override_constants/separation = 10
-[node name="ExportCheckHeader" type="Label" parent="ExportIssueBrowser"]
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="Body" type="HSplitContainer" parent="Page"]
 layout_mode = 2
-text = "CHECK TEXT EXPORT"
-theme_type_variation = "StoryTitle"
-[node name="ExportSummary" type="Label" parent="ExportIssueBrowser"]
+size_flags_horizontal = 3
+split_offset = 60
+
+[node name="RightGutter" type="Control" parent="Page"]
+layout_mode = 2
+custom_minimum_size = Vector2(12, 0)
+
+[node name="SidebarPanel" type="PanelContainer" parent="Page/Body"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(300, 0)
+metadata/max_width = 560.0
+theme_type_variation = &"DocumentPanel"
+
+[node name="ExportIssueBrowser" type="VBoxContainer" parent="Page/Body/SidebarPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderRow" type="HBoxContainer" parent="Page/Body/SidebarPanel/ExportIssueBrowser"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ExportCheckHeader" type="Label" parent="Page/Body/SidebarPanel/ExportIssueBrowser/HeaderRow"]
+layout_mode = 2
+text = "EXPORT CHECK"
+size_flags_horizontal = 3
+theme_type_variation = &"SectionHeading"
+
+[node name="Refresh" type="Button" parent="Page/Body/SidebarPanel/ExportIssueBrowser/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Check"
+
+[node name="ExportSummary" type="Label" parent="Page/Body/SidebarPanel/ExportIssueBrowser"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
 autowrap_mode = 3
-[node name="IssueSearch" type="LineEdit" parent="ExportIssueBrowser"]
+theme_type_variation = &"ItemName"
+
+[node name="IssueSearch" type="LineEdit" parent="Page/Body/SidebarPanel/ExportIssueBrowser"]
 unique_name_in_owner = true
 layout_mode = 2
-placeholder_text = "Filter name, number or complete text…"
-[node name="IssueFilters" type="HBoxContainer" parent="ExportIssueBrowser"]
+placeholder_text = "Filter name, number or text…"
+clear_button_enabled = true
+
+[node name="IssueFilters" type="VBoxContainer" parent="Page/Body/SidebarPanel/ExportIssueBrowser"]
 layout_mode = 2
-[node name="IssueFamily" type="OptionButton" parent="ExportIssueBrowser/IssueFilters"]
+theme_override_constants/separation = 6
+
+[node name="FamilyChips" type="HFlowContainer" parent="Page/Body/SidebarPanel/ExportIssueBrowser/IssueFilters"]
 unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+
+[node name="AllFamilies" type="Button" parent="Page/Body/SidebarPanel/ExportIssueBrowser/IssueFilters/FamilyChips"]
+layout_mode = 2
+text = "All"
+toggle_mode = true
+
+[node name="StringsFamily" type="Button" parent="Page/Body/SidebarPanel/ExportIssueBrowser/IssueFilters/FamilyChips"]
+layout_mode = 2
+text = "Strings"
+toggle_mode = true
+
+[node name="OptionLabelsFamily" type="Button" parent="Page/Body/SidebarPanel/ExportIssueBrowser/IssueFilters/FamilyChips"]
+layout_mode = 2
+text = "Option labels"
+toggle_mode = true
+
+[node name="ScrollingFamily" type="Button" parent="Page/Body/SidebarPanel/ExportIssueBrowser/IssueFilters/FamilyChips"]
+layout_mode = 2
+text = "Scrolling text"
+toggle_mode = true
+
+[node name="IssueFamily" type="OptionButton" parent="Page/Body/SidebarPanel/ExportIssueBrowser/IssueFilters"]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
 size_flags_horizontal = 3
 item_count = 4
 selected = 0
-popup/item_0/text = "All text families"
+popup/item_0/text = "All text"
 popup/item_0/id = 0
 popup/item_1/text = "Strings"
 popup/item_1/id = 1
-popup/item_2/text = "Option Labels"
+popup/item_2/text = "Option labels"
 popup/item_2/id = 2
-popup/item_3/text = "Scrolling TEXT"
+popup/item_3/text = "Scrolling text"
 popup/item_3/id = 3
-[node name="IncludeClean" type="CheckButton" parent="ExportIssueBrowser/IssueFilters"]
+
+[node name="IncludeClean" type="CheckBox" parent="Page/Body/SidebarPanel/ExportIssueBrowser/IssueFilters"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Include clean"
-[node name="ExportIssueTable" type="ItemList" parent="ExportIssueBrowser"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-allow_reselect = true
-[node name="IssueCount" type="Label" parent="ExportIssueBrowser"]
-unique_name_in_owner = true
-layout_mode = 2
-autowrap_mode = 3
-[node name="Paging" type="HBoxContainer" parent="ExportIssueBrowser"]
-layout_mode = 2
-[node name="Previous" type="Button" parent="ExportIssueBrowser/Paging"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Previous"
-[node name="Refresh" type="Button" parent="ExportIssueBrowser/Paging"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-text = "Refresh"
-[node name="Next" type="Button" parent="ExportIssueBrowser/Paging"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Next"
-[node name="ExportIssueDetail" type="VBoxContainer" parent="."]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 12
-[node name="IssueIdentity" type="Label" parent="ExportIssueDetail"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = "StoryTitle"
-[node name="Scope" type="Label" parent="ExportIssueDetail"]
-layout_mode = 2
-text = "Classic text encoding and byte limits · this check does not certify runtime readiness."
-autowrap_mode = 3
-[node name="MessagePreview" type="TextEdit" parent="ExportIssueDetail"]
+text = "Show clean text too"
+theme_type_variation = &"WorkbenchCheck"
+
+[node name="ExportIssueTable" parent="Page/Body/SidebarPanel/ExportIssueBrowser" instance=ExtResource("4")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
+
+[node name="Paging" type="HBoxContainer" parent="Page/Body/SidebarPanel/ExportIssueBrowser"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Previous" type="Button" parent="Page/Body/SidebarPanel/ExportIssueBrowser/Paging"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "‹"
+tooltip_text = "Previous page"
+
+[node name="IssueCount" type="Label" parent="Page/Body/SidebarPanel/ExportIssueBrowser/Paging"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+size_flags_horizontal = 3
+horizontal_alignment = 1
+clip_text = true
+theme_type_variation = &"HelpText"
+
+[node name="Next" type="Button" parent="Page/Body/SidebarPanel/ExportIssueBrowser/Paging"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "›"
+tooltip_text = "Next page"
+
+[node name="EditorPanel" type="PanelContainer" parent="Page/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(520, 0)
+theme_type_variation = &"DocumentPanel"
+
+[node name="DetailCap" type="HBoxContainer" parent="Page/Body/EditorPanel"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="ExportIssueDetail" type="VBoxContainer" parent="Page/Body/EditorPanel/DetailCap"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="DetailHeader" type="HBoxContainer" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="IssueIdentity" type="Label" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/DetailHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+size_flags_horizontal = 3
+clip_text = true
+text_overrun_behavior = 3
+theme_type_variation = &"DocumentTitle"
+
+[node name="IssueBytes" type="Label" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/DetailHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+theme_type_variation = &"HelpText"
+
+[node name="OpenOwner" type="Button" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/DetailHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Open to Fix →"
+disabled = true
+
+[node name="Scope" type="Label" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail"]
+layout_mode = 2
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
+text = "Checks Strings, Option labels and scrolling text for characters Classic Realmz cannot store and for text that is too long. Text written in Scenario Actions is not checked here."
+
+[node name="EmptyState" type="PanelContainer" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+theme_type_variation = &"SectionCard"
+
+[node name="EmptyContent" type="VBoxContainer" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/EmptyState"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 10
+
+[node name="EmptyTitle" type="Label" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/EmptyState/EmptyContent"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+theme_type_variation = &"DocumentTitle"
+
+[node name="EmptyHelp" type="Label" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/EmptyState/EmptyContent"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+custom_minimum_size = Vector2(560, 0)
+horizontal_alignment = 1
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
+
+[node name="EmptyActions" type="HBoxContainer" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/EmptyState/EmptyContent"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 8
+
+[node name="CheckAgainEmpty" type="Button" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/EmptyState/EmptyContent/EmptyActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Check"
+
+[node name="ShowClean" type="Button" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/EmptyState/EmptyContent/EmptyActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Show clean text"
+
+[node name="OpenStringEditor" type="Button" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/EmptyState/EmptyContent/EmptyActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Open String Editor"
+theme_type_variation = &"LinkAction"
+
+[node name="OpenScenarioActions" type="Button" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/EmptyState/EmptyContent/EmptyActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Open Scenario Actions"
+visible = false
+theme_type_variation = &"LinkAction"
+
+[node name="PreviewCaption" type="Label" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Read-only preview · Open to Fix edits it in its owner"
+theme_type_variation = &"HelpText"
+
+[node name="MessagePreview" type="TextEdit" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 220)
 editable = false
 wrap_mode = 1
-[node name="IssueDetails" type="Label" parent="ExportIssueDetail"]
+
+[node name="ProblemsCard" type="PanelContainer" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"SectionCard"
+
+[node name="ProblemsContent" type="VBoxContainer" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/ProblemsCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ProblemsHeading" type="Label" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/ProblemsCard/ProblemsContent"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "PROBLEMS"
+theme_type_variation = &"SectionHeading"
+
+[node name="ProblemList" type="ItemList" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/ProblemsCard/ProblemsContent"]
+unique_name_in_owner = true
+layout_mode = 2
+auto_height = true
+max_text_lines = 2
+custom_minimum_size = Vector2(0, 32)
+
+[node name="IssueDetails" type="Label" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/ProblemsCard/ProblemsContent"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
 autowrap_mode = 3
-[node name="IssueIndex" type="SpinBox" parent="ExportIssueDetail"]
+theme_type_variation = &"HelpText"
+
+[node name="IssueIndex" type="SpinBox" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail/ProblemsCard/ProblemsContent"]
 unique_name_in_owner = true
 layout_mode = 2
+visible = false
 min_value = 1.0
 max_value = 1.0
 value = 1.0
 prefix = "Issue"
 editable = false
-[node name="RepairExplanation" type="Label" parent="ExportIssueDetail"]
-layout_mode = 2
-autowrap_mode = 3
-text = "Open the exact owning field, correct the text and Apply. Back returns to these filters; Refresh checks the saved project again. No characters are replaced automatically."
-[node name="IssueActions" type="HBoxContainer" parent="ExportIssueDetail"]
-layout_mode = 2
-[node name="OpenOwner" type="Button" parent="ExportIssueDetail/IssueActions"]
+
+[node name="RepairExplanation" type="Label" parent="Page/Body/EditorPanel/DetailCap/ExportIssueDetail"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Open owning field →"
-disabled = true
+autowrap_mode = 3
+theme_type_variation = &"HelpText"
+text = "Open to Fix jumps to the exact character in its owning editor. Correct it, Apply, then Check Again. Nothing is replaced automatically."
+
+[node name="DetailSpacer" type="Control" parent="Page/Body/EditorPanel/DetailCap"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.001
+mouse_filter = 2
+
 [node name="FilterTimer" type="Timer" parent="."]
 unique_name_in_owner = true
 wait_time = 0.2
 one_shot = true
+
 [node name="TextRepair" parent="." instance=ExtResource("2")]
 unique_name_in_owner = true

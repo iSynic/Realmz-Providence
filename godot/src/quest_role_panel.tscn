@@ -9,7 +9,8 @@ script = ExtResource("1")
 [node name="RoleTitle" type="Label" parent="Body"]
 unique_name_in_owner = true
 theme_type_variation = &"ChecksHeading"
-text = "CALLERS / CHECKS"
+theme_override_font_sizes/font_size = 12
+text = "CHECKS THE VALUE"
 [node name="RoleFilter" type="LineEdit" parent="Body"]
 unique_name_in_owner = true
 placeholder_text = "Filter source, effect or condition…"
@@ -19,7 +20,7 @@ text = "No known uses"
 autowrap_mode = 3
 [node name="QuestFlow" type="Tree" parent="Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 220)
+custom_minimum_size = Vector2(0, 120)
 size_flags_horizontal = 3
 size_flags_vertical = 3
 hide_root = true

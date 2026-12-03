@@ -2,6 +2,7 @@ use super::*;
 use crate::codecs::{decode_caste_rules, decode_race_rules, read_caste_native_fields};
 use crate::model::{BlobId, ClassicSourceBlob, ProjectOrigin};
 use crate::session::{EditorCommand, EditorSession, ExpectedRevisionCommand, Revision};
+use crate::validation::FieldSegment;
 mod eligibility;
 
 struct Fixture {
@@ -280,6 +281,16 @@ fn copies_preserve_unchanged_malformed_ranges_but_reject_new_invalid_pairs() {
         .err()
         .unwrap()
         .contains("minimum")
+    );
+    let issues = rule_draft_field_issues(&draft, &fixture.sources(), &fixture.baseline());
+    assert_eq!(
+        issues.iter().map(|issue| &issue.field).collect::<Vec<_>>(),
+        vec![&vec![
+            FieldSegment::from("definition"),
+            FieldSegment::from("attributeLimits"),
+            FieldSegment::from(0)
+        ]],
+        "only the changed pair is keyed; the unchanged malformed pair stays evidence"
     );
 }
 

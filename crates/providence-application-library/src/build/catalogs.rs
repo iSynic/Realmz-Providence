@@ -290,6 +290,7 @@ fn portable_item_placeholders() -> Vec<RebuiltV3ItemDefinition> {
                 special,
                 weight_per_charge,
                 drop_on_empty: true,
+                script_hooks: None,
             }
         },
     )

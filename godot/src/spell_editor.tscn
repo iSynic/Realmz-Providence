@@ -1,401 +1,466 @@
 [gd_scene load_steps=5 format=3]
+
 [ext_resource type="Script" path="res://src/spell_editor.gd" id="1"]
 [ext_resource type="Script" path="res://src/spell_form.gd" id="2"]
-[ext_resource type="Theme" path="res://src/item_theme.tres" id="3"]
-[ext_resource type="PackedScene" path="res://src/character_navigation.tscn" id="4"]
+[ext_resource type="Theme" path="res://src/rules_theme.tres" id="3"]
+[ext_resource type="Script" path="res://src/record_script_hooks_panel.gd" id="4"]
 
-[node name="SpellEditor" type="HBoxContainer"]
+[node name="SpellEditor" type="MarginContainer"]
 custom_minimum_size = Vector2(900, 0)
 size_flags_horizontal = 3
 size_flags_vertical = 3
 script = ExtResource("1")
 theme = ExtResource("3")
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
 
-[node name="Catalog" type="VBoxContainer" parent="."]
+[node name="Split" type="HSplitContainer" parent="."]
 layout_mode = 2
-custom_minimum_size = Vector2(270, 0)
+size_flags_horizontal = 3
+size_flags_vertical = 3
+split_offset = 60
 
-[node name="CatalogTitle" type="Label" parent="Catalog"]
+[node name="Catalog" type="VBoxContainer" parent="Split"]
 layout_mode = 2
+custom_minimum_size = Vector2(260, 0)
+metadata/max_width = 560.0
+theme_override_constants/separation = 8
+
+[node name="CatalogHeader" type="HBoxContainer" parent="Split/Catalog"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CatalogTitle" type="Label" parent="Split/Catalog/CatalogHeader"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
 text = "SPELLS"
-theme_type_variation = "ItemTitle"
+theme_type_variation = "ItemEquipmentHeading"
 
-[node name="Routes" parent="Catalog" instance=ExtResource("4")]
-layout_mode = 2
-
-[node name="CatalogHelp" type="Label" parent="Catalog"]
-visible = false
-layout_mode = 2
-text = "Stock is a copy source. Custom is yours."
-autowrap_mode = 2
-theme_type_variation = "ItemContext"
-
-[node name="SpellClassFilter" type="OptionButton" parent="Catalog"]
+[node name="NewCustomSpell" type="Button" parent="Split/Catalog/CatalogHeader"]
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 unique_name_in_owner = true
+text = "+ New spell"
+tooltip_text = "Create a scenario-owned spell in the next free custom slot"
 
-[node name="SpellLevelFilter" type="OptionButton" parent="Catalog"]
+[node name="SpellSearch" type="LineEdit" parent="Split/Catalog"]
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 unique_name_in_owner = true
-
-[node name="SearchTitle" type="Label" parent="Catalog"]
-layout_mode = 2
-text = "SEARCH NAME OR PACKED ID"
-theme_type_variation = "ItemFieldLabel"
-
-[node name="ShowUnusedSpells" type="CheckButton" parent="Catalog"]
-layout_mode = 2
-unique_name_in_owner = true
-text = "Show unused slots"
-tooltip_text = "Show unnamed, empty spell slots with no callers. Populated and referenced spells remain visible."
-
-[node name="SpellSearch" type="LineEdit" parent="Catalog"]
-layout_mode = 2
-unique_name_in_owner = true
-placeholder_text = "Name, ID or note…"
+placeholder_text = "Search name, ID or note…"
 clear_button_enabled = true
 
-[node name="SpellRecordStatus" type="Label" parent="Catalog"]
+[node name="Filters" type="HBoxContainer" parent="Split/Catalog"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SpellClassFilter" type="OptionButton" parent="Split/Catalog/Filters"]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+size_flags_horizontal = 3
+unique_name_in_owner = true
+tooltip_text = "Spell class"
+
+[node name="SpellLevelFilter" type="OptionButton" parent="Split/Catalog/Filters"]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+size_flags_horizontal = 3
+unique_name_in_owner = true
+tooltip_text = "Spell level"
+
+[node name="ShowUnusedSpells" type="CheckBox" parent="Split/Catalog"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "Open a project to browse spells."
-autowrap_mode = 2
+text = "Show empty custom slots"
+tooltip_text = "Show unnamed, empty spell slots with no callers. Populated and referenced spells remain visible."
 
-[node name="SpellRecordList" type="ItemList" parent="Catalog"]
+[node name="SpellRecordList" type="ItemList" parent="Split/Catalog"]
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_vertical = 3
-custom_minimum_size = Vector2(270, 200)
+custom_minimum_size = Vector2(0, 200)
 allow_reselect = true
 
-[node name="CatalogPages" type="HBoxContainer" parent="Catalog"]
+[node name="CatalogPages" type="HBoxContainer" parent="Split/Catalog"]
+visible = false
 layout_mode = 2
 
-[node name="PreviousSpellsPage" type="Button" parent="Catalog/CatalogPages"]
+[node name="PreviousSpellsPage" type="Button" parent="Split/Catalog/CatalogPages"]
 visible = false
 layout_mode = 2
 unique_name_in_owner = true
 text = "‹ Previous"
 
-[node name="CatalogPage" type="Label" parent="Catalog/CatalogPages"]
+[node name="CatalogPage" type="Label" parent="Split/Catalog/CatalogPages"]
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
 horizontal_alignment = 1
 
-[node name="NextSpellsPage" type="Button" parent="Catalog/CatalogPages"]
+[node name="NextSpellsPage" type="Button" parent="Split/Catalog/CatalogPages"]
 visible = false
 layout_mode = 2
 unique_name_in_owner = true
 text = "Next ›"
 
-[node name="Main" type="VBoxContainer" parent="."]
+[node name="SpellRecordStatus" type="Label" parent="Split/Catalog"]
+layout_mode = 2
+unique_name_in_owner = true
+text = "Open a project to browse spells."
+autowrap_mode = 2
+theme_type_variation = "RuleFooterStatus"
+
+[node name="Main" type="VBoxContainer" parent="Split"]
+custom_minimum_size = Vector2(640, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
+theme_override_constants/separation = 10
 
-[node name="RulesHeader" type="HBoxContainer" parent="Main"]
+[node name="RulesHeader" type="HBoxContainer" parent="Split/Main"]
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="Title" type="Label" parent="Main/RulesHeader"]
-layout_mode = 2
-text = "SPELL EDITOR"
-size_flags_horizontal = 3
-theme_type_variation = "ItemTitle"
-
-[node name="NewCustomSpell" type="Button" parent="Main/RulesHeader"]
-layout_mode = 2
-unique_name_in_owner = true
-text = "New Custom…"
-
-[node name="CopyToCustomSpell" type="Button" parent="Main/RulesHeader"]
-layout_mode = 2
-unique_name_in_owner = true
-text = "Duplicate…"
-
-[node name="ClearScenarioCustom" type="Button" parent="Main/RulesHeader"]
-layout_mode = 2
-unique_name_in_owner = true
-text = "Clear Custom…"
-
-[node name="Subtitle" type="Label" parent="Main"]
-visible = false
-layout_mode = 2
-text = ""
-theme_type_variation = "ItemContext"
-
-[node name="IdentityRow" type="HBoxContainer" parent="Main"]
-layout_mode = 2
-
-[node name="IdentityText" type="VBoxContainer" parent="Main/IdentityRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="SpellIdentity" type="Label" parent="Main/IdentityRow/IdentityText"]
+[node name="SpellIdentity" type="Label" parent="Split/Main/RulesHeader"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "Select a spell"
-theme_type_variation = "ItemName"
+theme_type_variation = "ItemTitle"
 
-[node name="SpellSource" type="Label" parent="Main/IdentityRow/IdentityText"]
+[node name="SpellIdChip" type="Label" parent="Split/Main/RulesHeader"]
 layout_mode = 2
+size_flags_vertical = 4
+unique_name_in_owner = true
+theme_type_variation = "RuleChip"
+
+[node name="SpellClassChip" type="Label" parent="Split/Main/RulesHeader"]
+layout_mode = 2
+size_flags_vertical = 4
+unique_name_in_owner = true
+theme_type_variation = "RuleChip"
+
+[node name="SpellSource" type="Label" parent="Split/Main/RulesHeader"]
+layout_mode = 2
+size_flags_vertical = 4
 unique_name_in_owner = true
 text = "No spell selected"
-theme_type_variation = "ItemContext"
+theme_type_variation = "RuleChip"
 
-[node name="PreviousSpell" type="Button" parent="Main/IdentityRow"]
+[node name="HeaderSpacer" type="Control" parent="Split/Main/RulesHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PreviousSpell" type="Button" parent="Split/Main/RulesHeader"]
+custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 unique_name_in_owner = true
+tooltip_text = "Previous spell in the list"
 text = "‹"
 
-[node name="NextSpell" type="Button" parent="Main/IdentityRow"]
+[node name="NextSpell" type="Button" parent="Split/Main/RulesHeader"]
+custom_minimum_size = Vector2(30, 30)
 layout_mode = 2
 unique_name_in_owner = true
+tooltip_text = "Next spell in the list"
 text = "›"
 
-[node name="DraftStatus" type="Label" parent="Main"]
+[node name="CopyToCustomSpell" type="Button" parent="Split/Main/RulesHeader"]
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 unique_name_in_owner = true
-text = "Changes stay local until Apply."
+text = "Duplicate"
 
-[node name="SubmissionNotice" type="Label" parent="Main"]
+[node name="ClearScenarioCustom" type="Button" parent="Split/Main/RulesHeader"]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+unique_name_in_owner = true
+text = "Clear…"
+tooltip_text = "Clear this custom spell slot; its number and callers are kept"
+
+[node name="ReadOnlyNotice" type="Label" parent="Split/Main"]
+visible = false
+layout_mode = 2
+unique_name_in_owner = true
+autowrap_mode = 2
+theme_type_variation = "RuleNotice"
+
+[node name="SubmissionNotice" type="Label" parent="Split/Main"]
 layout_mode = 2
 unique_name_in_owner = true
 visible = false
 autowrap_mode = 2
 
-[node name="CheckOriginalResult" type="Button" parent="Main"]
+[node name="Recovery" type="HBoxContainer" parent="Split/Main"]
+layout_mode = 2
+
+[node name="CheckOriginalResult" type="Button" parent="Split/Main/Recovery"]
 layout_mode = 2
 unique_name_in_owner = true
 visible = false
 text = "Check original result"
 
-[node name="ReviewSavedVersion" type="Button" parent="Main"]
+[node name="ReviewSavedVersion" type="Button" parent="Split/Main/Recovery"]
 layout_mode = 2
 unique_name_in_owner = true
 visible = false
 text = "Review saved version…"
 
-[node name="SpellDetailScroll" type="ScrollContainer" parent="Main"]
+[node name="SectionTabs" type="HBoxContainer" parent="Split/Main"]
+visible = false
+layout_mode = 2
+unique_name_in_owner = true
+theme_override_constants/separation = 6
+
+[node name="MechanicsTab" type="Button" parent="Split/Main/SectionTabs"]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+unique_name_in_owner = true
+toggle_mode = true
+button_pressed = true
+text = "Mechanics"
+
+[node name="HooksTab" type="Button" parent="Split/Main/SectionTabs"]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+unique_name_in_owner = true
+toggle_mode = true
+text = "Script hooks (0)"
+tooltip_text = "Scenario Actions that run when this spell is cast or resolves (Rebuilt Enhanced)"
+
+[node name="EnhancedTag" type="Label" parent="Split/Main/SectionTabs"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+text = "Rebuilt Enhanced"
+theme_type_variation = "RuleEnhancedTag"
+
+[node name="ScriptHooks" type="HBoxContainer" parent="Split/Main"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+unique_name_in_owner = true
+script = ExtResource("4")
+
+[node name="SpellDetailScroll" type="ScrollContainer" parent="Split/Main"]
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="SpellForm" type="HBoxContainer" parent="Main/SpellDetailScroll"]
+[node name="SpellForm" type="HBoxContainer" parent="Split/Main/SpellDetailScroll"]
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
+theme_override_constants/separation = 12
 script = ExtResource("2")
 
-[node name="Presentation" type="PanelContainer" parent="Main/SpellDetailScroll/SpellForm"]
+[node name="Presentation" type="PanelContainer" parent="Split/Main/SpellDetailScroll/SpellForm"]
 layout_mode = 2
+size_flags_vertical = 0
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.3
 theme_type_variation = "ItemRestrictionsPanel"
 
-[node name="Margin" type="MarginContainer" parent="Main/SpellDetailScroll/SpellForm/Presentation"]
+[node name="Margin" type="MarginContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation"]
 layout_mode = 2
 
-[node name="Fields" type="VBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin"]
+[node name="Fields" type="VBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 4
+theme_override_constants/separation = 6
 
-[node name="SectionHeading" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="SectionHeading" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
 
-[node name="Heading" type="Label" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/SectionHeading"]
+[node name="Heading" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/SectionHeading"]
 layout_mode = 2
-text = "NAME, TEXT AND PRESENTATION"
+text = "NAME & PRESENTATION"
 theme_type_variation = "ItemRestrictionsHeading"
 size_flags_horizontal = 3
 
-[node name="Values" type="PanelContainer" parent="Main/SpellDetailScroll/SpellForm"]
+[node name="Values" type="PanelContainer" parent="Split/Main/SpellDetailScroll/SpellForm"]
 layout_mode = 2
+size_flags_vertical = 0
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.0
 theme_type_variation = "ItemEquipmentPanel"
 
-[node name="Margin" type="MarginContainer" parent="Main/SpellDetailScroll/SpellForm/Values"]
+[node name="Margin" type="MarginContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values"]
 layout_mode = 2
 
-[node name="Fields" type="VBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin"]
+[node name="Fields" type="VBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 4
+theme_override_constants/separation = 6
 
-[node name="SectionHeading" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="SectionHeading" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
 
-[node name="Heading" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/SectionHeading"]
+[node name="Heading" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/SectionHeading"]
 layout_mode = 2
 text = "SPELL VALUES"
 theme_type_variation = "ItemEquipmentHeading"
 size_flags_horizontal = 3
 
-[node name="canRotate" type="CheckBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/SectionHeading"]
-layout_mode = 2
-unique_name_in_owner = true
-text = "Rotate"
-metadata/field_name = "canRotate"
-
-[node name="Target" type="PanelContainer" parent="Main/SpellDetailScroll/SpellForm"]
+[node name="TargetColumn" type="VBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.05
+theme_override_constants/separation = 12
+
+[node name="Target" type="PanelContainer" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn"]
+layout_mode = 2
+size_flags_vertical = 0
+size_flags_horizontal = 3
 theme_type_variation = "ItemSpecialPanel"
 
-[node name="Margin" type="MarginContainer" parent="Main/SpellDetailScroll/SpellForm/Target"]
+[node name="Margin" type="MarginContainer" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target"]
 layout_mode = 2
 
-[node name="Fields" type="VBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Target/Margin"]
+[node name="Fields" type="VBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 4
+theme_override_constants/separation = 6
 
-[node name="SectionHeading" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields"]
+[node name="SectionHeading" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields"]
 layout_mode = 2
 
-[node name="Heading" type="Label" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields/SectionHeading"]
+[node name="Heading" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/SectionHeading"]
 layout_mode = 2
-text = "CLASS AND TARGET"
+text = "CLASS & TARGET"
 theme_type_variation = "ItemSpecialHeading"
 size_flags_horizontal = 3
 
-[node name="NameTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="NameTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
-text = "NAME"
+text = "Name"
 theme_type_variation = "ItemFieldLabel"
 
-[node name="name" type="LineEdit" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="name" type="LineEdit" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
 unique_name_in_owner = true
 metadata/field_name = "name"
 
-[node name="NameFeedback" type="Label" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="NameFeedback" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
 unique_name_in_owner = true
-text = "255 MacRoman bytes maximum"
+text = "255 characters maximum"
 theme_type_variation = "ItemContext"
 
-[node name="NoteTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="NoteTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
-text = "DESCRIPTION / NOTE · EDITOR ONLY"
+unique_name_in_owner = true
+text = "Editor note (not shown to players)"
 theme_type_variation = "ItemFieldLabel"
 
-[node name="description" type="TextEdit" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="description" type="TextEdit" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 52)
 metadata/field_name = "description"
 
-[node name="soundStartTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="soundStartTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
-text = "CASTING SOUND"
+text = "Casting sound"
 theme_type_variation = "ItemFieldLabel"
 
-[node name="soundStartControls" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="soundStartControls" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
 
-[node name="ChoosesoundStart" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundStartControls"]
+[node name="ChoosesoundStart" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundStartControls"]
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
 text = "None · Choose…"
 text_overrun_behavior = 3
 
-[node name="PlaysoundStart" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundStartControls"]
+[node name="PlaysoundStart" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundStartControls"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "▶"
 disabled = true
 
-[node name="StopsoundStart" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundStartControls"]
+[node name="StopsoundStart" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundStartControls"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "■"
 disabled = true
 
-[node name="OpensoundStart" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundStartControls"]
+[node name="OpensoundStart" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundStartControls"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "Open"
 disabled = true
 
-[node name="soundEndTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="soundEndTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
-text = "RESOLUTION SOUND"
+text = "Resolution sound"
 theme_type_variation = "ItemFieldLabel"
 
-[node name="soundEndControls" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="soundEndControls" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
 
-[node name="ChoosesoundEnd" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundEndControls"]
+[node name="ChoosesoundEnd" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundEndControls"]
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
 text = "None · Choose…"
 text_overrun_behavior = 3
 
-[node name="PlaysoundEnd" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundEndControls"]
+[node name="PlaysoundEnd" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundEndControls"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "▶"
 disabled = true
 
-[node name="StopsoundEnd" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundEndControls"]
+[node name="StopsoundEnd" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundEndControls"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "■"
 disabled = true
 
-[node name="OpensoundEnd" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundEndControls"]
+[node name="OpensoundEnd" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/soundEndControls"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "Open"
 disabled = true
 
-[node name="lookStartTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="lookStartTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
-text = "CAST ANIMATION"
+text = "Cast animation"
 theme_type_variation = "ItemFieldLabel"
 
-[node name="lookStartControls" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="lookStartControls" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
 
-[node name="ChooselookStart" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartControls"]
+[node name="ChooselookStart" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartControls"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "Choose animation…"
 text_overrun_behavior = 3
 size_flags_horizontal = 3
 
-[node name="PlaylookStart" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartControls"]
+[node name="PlaylookStart" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartControls"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "▶"
 disabled = true
 
-[node name="StoplookStart" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartControls"]
+[node name="StoplookStart" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartControls"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "■"
 disabled = true
 
-[node name="lookStartFrames" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="lookStartFrames" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+visible = false
 layout_mode = 2
 unique_name_in_owner = true
 
-[node name="lookStartFrame0" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
-layout_mode = 2
-unique_name_in_owner = true
-custom_minimum_size = Vector2(28, 32)
-ignore_texture_size = true
-stretch_mode = 5
-size_flags_horizontal = 3
-
-[node name="lookStartFrame1" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
+[node name="lookStartFrame0" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 32)
@@ -403,7 +468,7 @@ ignore_texture_size = true
 stretch_mode = 5
 size_flags_horizontal = 3
 
-[node name="lookStartFrame2" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
+[node name="lookStartFrame1" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 32)
@@ -411,7 +476,7 @@ ignore_texture_size = true
 stretch_mode = 5
 size_flags_horizontal = 3
 
-[node name="lookStartFrame3" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
+[node name="lookStartFrame2" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 32)
@@ -419,7 +484,7 @@ ignore_texture_size = true
 stretch_mode = 5
 size_flags_horizontal = 3
 
-[node name="lookStartFrame4" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
+[node name="lookStartFrame3" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 32)
@@ -427,7 +492,7 @@ ignore_texture_size = true
 stretch_mode = 5
 size_flags_horizontal = 3
 
-[node name="lookStartFrame5" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
+[node name="lookStartFrame4" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 32)
@@ -435,7 +500,7 @@ ignore_texture_size = true
 stretch_mode = 5
 size_flags_horizontal = 3
 
-[node name="lookStartFrame6" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
+[node name="lookStartFrame5" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 32)
@@ -443,7 +508,7 @@ ignore_texture_size = true
 stretch_mode = 5
 size_flags_horizontal = 3
 
-[node name="lookStartFrame7" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
+[node name="lookStartFrame6" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 32)
@@ -451,7 +516,15 @@ ignore_texture_size = true
 stretch_mode = 5
 size_flags_horizontal = 3
 
-[node name="lookStartMeaning" type="Label" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="lookStartFrame7" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookStartFrames"]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(28, 32)
+ignore_texture_size = true
+stretch_mode = 5
+size_flags_horizontal = 3
+
+[node name="lookStartMeaning" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
 unique_name_in_owner = true
 visible = false
@@ -459,46 +532,39 @@ text = "Exact eight-frame resource preview"
 autowrap_mode = 2
 theme_type_variation = "ItemContext"
 
-[node name="lookEndTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="lookEndTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
-text = "RESOLUTION ANIMATION"
+text = "Resolution animation"
 theme_type_variation = "ItemFieldLabel"
 
-[node name="lookEndControls" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="lookEndControls" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
 
-[node name="ChooselookEnd" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndControls"]
+[node name="ChooselookEnd" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndControls"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "Choose animation…"
 text_overrun_behavior = 3
 size_flags_horizontal = 3
 
-[node name="PlaylookEnd" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndControls"]
+[node name="PlaylookEnd" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndControls"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "▶"
 disabled = true
 
-[node name="StoplookEnd" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndControls"]
+[node name="StoplookEnd" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndControls"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "■"
 disabled = true
 
-[node name="lookEndFrames" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="lookEndFrames" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+visible = false
 layout_mode = 2
 unique_name_in_owner = true
 
-[node name="lookEndFrame0" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
-layout_mode = 2
-unique_name_in_owner = true
-custom_minimum_size = Vector2(28, 32)
-ignore_texture_size = true
-stretch_mode = 5
-size_flags_horizontal = 3
-
-[node name="lookEndFrame1" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
+[node name="lookEndFrame0" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 32)
@@ -506,7 +572,7 @@ ignore_texture_size = true
 stretch_mode = 5
 size_flags_horizontal = 3
 
-[node name="lookEndFrame2" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
+[node name="lookEndFrame1" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 32)
@@ -514,7 +580,7 @@ ignore_texture_size = true
 stretch_mode = 5
 size_flags_horizontal = 3
 
-[node name="lookEndFrame3" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
+[node name="lookEndFrame2" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 32)
@@ -522,7 +588,7 @@ ignore_texture_size = true
 stretch_mode = 5
 size_flags_horizontal = 3
 
-[node name="lookEndFrame4" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
+[node name="lookEndFrame3" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 32)
@@ -530,7 +596,7 @@ ignore_texture_size = true
 stretch_mode = 5
 size_flags_horizontal = 3
 
-[node name="lookEndFrame5" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
+[node name="lookEndFrame4" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 32)
@@ -538,7 +604,7 @@ ignore_texture_size = true
 stretch_mode = 5
 size_flags_horizontal = 3
 
-[node name="lookEndFrame6" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
+[node name="lookEndFrame5" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 32)
@@ -546,7 +612,7 @@ ignore_texture_size = true
 stretch_mode = 5
 size_flags_horizontal = 3
 
-[node name="lookEndFrame7" type="TextureButton" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
+[node name="lookEndFrame6" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(28, 32)
@@ -554,7 +620,15 @@ ignore_texture_size = true
 stretch_mode = 5
 size_flags_horizontal = 3
 
-[node name="lookEndMeaning" type="Label" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="lookEndFrame7" type="TextureButton" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/lookEndFrames"]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(28, 32)
+ignore_texture_size = true
+stretch_mode = 5
+size_flags_horizontal = 3
+
+[node name="lookEndMeaning" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
 unique_name_in_owner = true
 visible = false
@@ -562,193 +636,194 @@ text = "Exact eight-frame resource preview"
 autowrap_mode = 2
 theme_type_variation = "ItemContext"
 
-[node name="QueueTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="QueueTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
-text = "QUEUE ICON"
+text = "Battle queue icon"
 theme_type_variation = "ItemFieldLabel"
 
-[node name="QueueControls" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
+[node name="QueueControls" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields"]
 layout_mode = 2
 
-[node name="ChoosequeueIcon" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/QueueControls"]
+[node name="ChoosequeueIcon" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/QueueControls"]
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
 text = "0 · Blank · Choose…"
 
-[node name="QueuePreview" type="TextureRect" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/QueueControls"]
+[node name="QueuePreview" type="TextureRect" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/QueueControls"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(40,40)
 expand_mode = 1
 stretch_mode = 5
 
-[node name="OpenqueueIcon" type="Button" parent="Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/QueueControls"]
+[node name="OpenqueueIcon" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/Presentation/Margin/Fields/QueueControls"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "Open"
 disabled = true
 
-[node name="rangeMinRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="rangeMinRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
 
-[node name="rangeMinTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/rangeMinRow"]
+[node name="rangeMinTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/rangeMinRow"]
 layout_mode = 2
-text = "Fixed Range"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+text = "Fixed range"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="rangeMin" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/rangeMinRow"]
+[node name="rangeMin" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/rangeMinRow"]
 layout_mode = 2
 unique_name_in_owner = true
 metadata/field_name = "rangeMin"
 min_value = 0
 max_value = 255
-custom_minimum_size = Vector2(86, 0)
+custom_minimum_size = Vector2(110, 0)
 
-[node name="rangeMaxRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="rangeMaxRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
 
-[node name="rangeMaxTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/rangeMaxRow"]
+[node name="rangeMaxTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/rangeMaxRow"]
 layout_mode = 2
-text = "Power Range"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+text = "Power range"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="rangeMax" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/rangeMaxRow"]
+[node name="rangeMax" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/rangeMaxRow"]
 layout_mode = 2
 unique_name_in_owner = true
 metadata/field_name = "rangeMax"
 min_value = 0
 max_value = 255
-custom_minimum_size = Vector2(86, 0)
+custom_minimum_size = Vector2(110, 0)
 
-[node name="toHitBonusRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="toHitBonusRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
 
-[node name="toHitBonusTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/toHitBonusRow"]
+[node name="toHitBonusTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/toHitBonusRow"]
 layout_mode = 2
-text = "To Hit %"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+text = "To-hit bonus %"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="toHitBonus" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/toHitBonusRow"]
+[node name="toHitBonus" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/toHitBonusRow"]
 layout_mode = 2
 unique_name_in_owner = true
 metadata/field_name = "toHitBonus"
 min_value = -128
 max_value = 127
-custom_minimum_size = Vector2(86, 0)
+custom_minimum_size = Vector2(110, 0)
 
-[node name="saveBonusRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="saveBonusRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
 
-[node name="saveBonusTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/saveBonusRow"]
+[node name="saveBonusTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/saveBonusRow"]
 layout_mode = 2
-text = "DRV %"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+text = "DRV bonus %"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="saveBonus" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/saveBonusRow"]
+[node name="saveBonus" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/saveBonusRow"]
 layout_mode = 2
 unique_name_in_owner = true
 metadata/field_name = "saveBonus"
 min_value = -128
 max_value = 127
-custom_minimum_size = Vector2(86, 0)
+custom_minimum_size = Vector2(110, 0)
 
-[node name="fixedTargetCountRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="fixedTargetCountRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
 
-[node name="fixedTargetCountTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/fixedTargetCountRow"]
+[node name="fixedTargetCountTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/fixedTargetCountRow"]
 layout_mode = 2
-text = "No. of Attacks"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+text = "Number of attacks"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="fixedTargetCount" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/fixedTargetCountRow"]
+[node name="fixedTargetCount" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/fixedTargetCountRow"]
 layout_mode = 2
 unique_name_in_owner = true
 metadata/field_name = "fixedTargetCount"
 min_value = 0
 max_value = 255
-custom_minimum_size = Vector2(86, 0)
+custom_minimum_size = Vector2(110, 0)
 
-[node name="resistanceAdjustRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="resistanceAdjustRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
 
-[node name="resistanceAdjustTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/resistanceAdjustRow"]
+[node name="resistanceAdjustTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/resistanceAdjustRow"]
 layout_mode = 2
-text = "Resist / Level"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+text = "Resist per level"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="resistanceAdjust" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/resistanceAdjustRow"]
+[node name="resistanceAdjust" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/resistanceAdjustRow"]
 layout_mode = 2
 unique_name_in_owner = true
 metadata/field_name = "resistanceAdjust"
 min_value = -128
 max_value = 127
-custom_minimum_size = Vector2(86, 0)
+custom_minimum_size = Vector2(110, 0)
 
-[node name="saveAdjustRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="saveAdjustRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
 
-[node name="saveAdjustTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/saveAdjustRow"]
+[node name="saveAdjustTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/saveAdjustRow"]
 layout_mode = 2
-text = "DRV / Level"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+text = "DRV per level"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="saveAdjust" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/saveAdjustRow"]
+[node name="saveAdjust" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/saveAdjustRow"]
 layout_mode = 2
 unique_name_in_owner = true
 metadata/field_name = "saveAdjust"
 min_value = -128
 max_value = 127
-custom_minimum_size = Vector2(86, 0)
+custom_minimum_size = Vector2(110, 0)
 
-[node name="cannotRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="cannotRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
 
-[node name="cannotTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/cannotRow"]
+[node name="cannotTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/cannotRow"]
 layout_mode = 2
 text = "Resistance checks"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="cannot" type="OptionButton" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/cannotRow"]
+[node name="cannot" type="OptionButton" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/cannotRow"]
 layout_mode = 2
+size_flags_horizontal = 3
 unique_name_in_owner = true
 metadata/field_name = "cannot"
 
-[node name="costRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="costRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
 
-[node name="costTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/costRow"]
+[node name="costTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/costRow"]
 layout_mode = 2
-text = "Base SP Cost"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+text = "Base SP cost"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="cost" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/costRow"]
+[node name="cost" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/costRow"]
 layout_mode = 2
 unique_name_in_owner = true
 metadata/field_name = "cost"
 min_value = 0
 max_value = 255
-custom_minimum_size = Vector2(86, 0)
+custom_minimum_size = Vector2(110, 0)
 
-[node name="damagePair" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="damagePair" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
 
-[node name="damageTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/damagePair"]
+[node name="damageTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/damagePair"]
 layout_mode = 2
-text = "Fixed Damage · Lo/Hi"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+text = "Fixed damage (lo / hi)"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="damageMin" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/damagePair"]
+[node name="damageMin" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/damagePair"]
 layout_mode = 2
 unique_name_in_owner = true
 max_value = 255.0
@@ -756,7 +831,7 @@ custom_minimum_size = Vector2(70,0)
 tooltip_text = "Fixed Damage Low"
 metadata/field_name = "damageMin"
 
-[node name="damageMax" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/damagePair"]
+[node name="damageMax" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/damagePair"]
 layout_mode = 2
 unique_name_in_owner = true
 max_value = 255.0
@@ -764,16 +839,16 @@ custom_minimum_size = Vector2(70,0)
 tooltip_text = "Fixed Damage High"
 metadata/field_name = "damageMax"
 
-[node name="powerDamagePair" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="powerDamagePair" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
 
-[node name="powerDamageTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/powerDamagePair"]
+[node name="powerDamageTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/powerDamagePair"]
 layout_mode = 2
-text = "Power Damage · Lo/Hi"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+text = "Power damage (lo / hi)"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="powerDamageMin" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/powerDamagePair"]
+[node name="powerDamageMin" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/powerDamagePair"]
 layout_mode = 2
 unique_name_in_owner = true
 max_value = 255.0
@@ -781,7 +856,7 @@ custom_minimum_size = Vector2(70,0)
 tooltip_text = "Power Damage Low"
 metadata/field_name = "powerDamageMin"
 
-[node name="powerDamageMax" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/powerDamagePair"]
+[node name="powerDamageMax" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/powerDamagePair"]
 layout_mode = 2
 unique_name_in_owner = true
 max_value = 255.0
@@ -789,16 +864,16 @@ custom_minimum_size = Vector2(70,0)
 tooltip_text = "Power Damage High"
 metadata/field_name = "powerDamageMax"
 
-[node name="durationPair" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="durationPair" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
 
-[node name="durationTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/durationPair"]
+[node name="durationTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/durationPair"]
 layout_mode = 2
-text = "Fixed Duration · Lo/Hi"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+text = "Fixed duration (lo / hi)"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="durationMin" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/durationPair"]
+[node name="durationMin" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/durationPair"]
 layout_mode = 2
 unique_name_in_owner = true
 max_value = 255.0
@@ -806,7 +881,7 @@ custom_minimum_size = Vector2(70,0)
 tooltip_text = "Fixed Duration Low"
 metadata/field_name = "durationMin"
 
-[node name="durationMax" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/durationPair"]
+[node name="durationMax" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/durationPair"]
 layout_mode = 2
 unique_name_in_owner = true
 max_value = 255.0
@@ -814,16 +889,16 @@ custom_minimum_size = Vector2(70,0)
 tooltip_text = "Fixed Duration High"
 metadata/field_name = "durationMax"
 
-[node name="powerDurationPair" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="powerDurationPair" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
 
-[node name="powerDurationTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/powerDurationPair"]
+[node name="powerDurationTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/powerDurationPair"]
 layout_mode = 2
-text = "Power Duration · Lo/Hi"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+text = "Power duration (lo / hi)"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="powerDurationMin" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/powerDurationPair"]
+[node name="powerDurationMin" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/powerDurationPair"]
 layout_mode = 2
 unique_name_in_owner = true
 max_value = 255.0
@@ -831,7 +906,7 @@ custom_minimum_size = Vector2(70,0)
 tooltip_text = "Power Duration Low"
 metadata/field_name = "powerDurationMin"
 
-[node name="powerDurationMax" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/powerDurationPair"]
+[node name="powerDurationMax" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/powerDurationPair"]
 layout_mode = 2
 unique_name_in_owner = true
 max_value = 255.0
@@ -839,192 +914,270 @@ custom_minimum_size = Vector2(70,0)
 tooltip_text = "Power Duration High"
 metadata/field_name = "powerDurationMax"
 
-[node name="spellClassRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="spellClassRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
 
-[node name="spellClassTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/spellClassRow"]
+[node name="spellClassTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/spellClassRow"]
+unique_name_in_owner = true
 layout_mode = 2
-text = "Spell Class / Summon ID"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+text = "Spell class"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="spellClass" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/spellClassRow"]
+[node name="spellClass" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/spellClassRow"]
 layout_mode = 2
 unique_name_in_owner = true
 metadata/field_name = "spellClass"
 min_value = 0
 max_value = 255
-custom_minimum_size = Vector2(86, 0)
+custom_minimum_size = Vector2(70, 0)
 
-[node name="damageTypeRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
+[node name="spellClassMeaning" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/spellClassRow"]
+unique_name_in_owner = true
 layout_mode = 2
-
-[node name="damageTypeTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/damageTypeRow"]
-layout_mode = 2
-text = "Damage Type"
 size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+clip_text = true
+text_overrun_behavior = 3
+theme_type_variation = "RuleMuted"
 
-[node name="damageType" type="OptionButton" parent="Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/damageTypeRow"]
+[node name="damageTypeRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields"]
 layout_mode = 2
+
+[node name="damageTypeTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/damageTypeRow"]
+layout_mode = 2
+text = "Damage type"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
+
+[node name="damageType" type="OptionButton" parent="Split/Main/SpellDetailScroll/SpellForm/Values/Margin/Fields/damageTypeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
 unique_name_in_owner = true
 metadata/field_name = "damageType"
 
-[node name="inCombatRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields"]
+[node name="inCombatRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields"]
 layout_mode = 2
 
-[node name="inCombatTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields/inCombatRow"]
+[node name="inCombatTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/inCombatRow"]
 layout_mode = 2
 text = "Can cast in combat"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="inCombat" type="CheckBox" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields/inCombatRow"]
+[node name="inCombat" type="CheckBox" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/inCombatRow"]
 layout_mode = 2
 unique_name_in_owner = true
 metadata/field_name = "inCombat"
 
-[node name="inCampRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields"]
+[node name="inCampRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields"]
 layout_mode = 2
 
-[node name="inCampTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields/inCampRow"]
+[node name="inCampTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/inCampRow"]
 layout_mode = 2
 text = "Can cast in camp"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="inCamp" type="CheckBox" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields/inCampRow"]
+[node name="inCamp" type="CheckBox" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/inCampRow"]
 layout_mode = 2
 unique_name_in_owner = true
 metadata/field_name = "inCamp"
 
-[node name="IdTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields"]
+[node name="canRotateRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields"]
 layout_mode = 2
-text = "PACKED ID · IMMUTABLE"
+
+[node name="canRotateTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/canRotateRow"]
+layout_mode = 2
+text = "Can rotate"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
+tooltip_text = "Let the caster choose the pattern's orientation"
+mouse_filter = 1
+
+[node name="canRotate" type="CheckBox" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/canRotateRow"]
+layout_mode = 2
+unique_name_in_owner = true
+metadata/field_name = "canRotate"
+
+[node name="idRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields"]
+layout_mode = 2
+
+[node name="IdTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/idRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(176, 0)
+text = "Spell ID (fixed)"
 theme_type_variation = "ItemFieldLabel"
 
-[node name="PackedSpellId" type="Label" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields"]
+[node name="PackedSpellId" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/idRow"]
 layout_mode = 2
 unique_name_in_owner = true
 
-[node name="ClassTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields"]
+[node name="classRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields"]
 layout_mode = 2
-text = "CLASS / LEVEL / SLOT"
+
+[node name="ClassTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/classRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(176, 0)
+text = "Class · level · slot"
 theme_type_variation = "ItemFieldLabel"
 
-[node name="ClassLevelSlot" type="Label" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields"]
+[node name="ClassLevelSlot" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/classRow"]
 layout_mode = 2
 unique_name_in_owner = true
 
-[node name="targetTypeRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields"]
+[node name="targetTypeRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields"]
 layout_mode = 2
 
-[node name="targetTypeTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields/targetTypeRow"]
+[node name="targetTypeTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/targetTypeRow"]
 layout_mode = 2
 text = "Target type"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="targetType" type="OptionButton" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields/targetTypeRow"]
+[node name="targetType" type="OptionButton" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/targetTypeRow"]
 layout_mode = 2
+size_flags_horizontal = 3
 unique_name_in_owner = true
 metadata/field_name = "targetType"
 
-[node name="sizeRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields"]
+[node name="sizeRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields"]
 layout_mode = 2
 
-[node name="sizeTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields/sizeRow"]
+[node name="sizeTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/sizeRow"]
 layout_mode = 2
 text = "Spell size"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="size" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields/sizeRow"]
+[node name="size" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/sizeRow"]
 layout_mode = 2
 unique_name_in_owner = true
 metadata/field_name = "size"
 min_value = 0
 max_value = 255
-custom_minimum_size = Vector2(86, 0)
+custom_minimum_size = Vector2(110, 0)
 
-[node name="specialRow" type="HBoxContainer" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields"]
+[node name="specialRow" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields"]
 layout_mode = 2
 
-[node name="specialTitle" type="Label" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields/specialRow"]
+[node name="specialTitle" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/specialRow"]
 layout_mode = 2
 text = "Spell effect"
-size_flags_horizontal = 3
-theme_type_variation = "ItemContext"
+custom_minimum_size = Vector2(176, 0)
+theme_type_variation = "ItemFieldLabel"
 
-[node name="special" type="SpinBox" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields/specialRow"]
+[node name="special" type="SpinBox" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields/specialRow"]
 layout_mode = 2
 unique_name_in_owner = true
 metadata/field_name = "special"
 min_value = 0
 max_value = 255
-custom_minimum_size = Vector2(86, 0)
+custom_minimum_size = Vector2(110, 0)
 
-[node name="ChoosespellClass" type="Button" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields"]
+[node name="ChoosespellClass" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "Choose summon monster…"
 
-[node name="TargetMeaning" type="Label" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields"]
+[node name="TargetMeaning" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields"]
 layout_mode = 2
 unique_name_in_owner = true
 autowrap_mode = 2
 
-[node name="TargetHelp" type="Button" parent="Main/SpellDetailScroll/SpellForm/Target/Margin/Fields"]
+[node name="TargetHelp" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/Target/Margin/Fields"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "Open target help"
 
-[node name="UsesPanel" type="VBoxContainer" parent="Main"]
+[node name="UsesPanel" type="PanelContainer" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn"]
+layout_mode = 2
+unique_name_in_owner = true
+theme_type_variation = "ItemUsesPanel"
+
+[node name="Body" type="VBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/UsesPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="UsesHeader" type="HBoxContainer" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/UsesPanel/Body"]
 layout_mode = 2
 
-[node name="UsesHeader" type="HBoxContainer" parent="Main/UsesPanel"]
-layout_mode = 2
-
-[node name="UsedByCount" type="Label" parent="Main/UsesPanel/UsesHeader"]
+[node name="UsedByCount" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/UsesPanel/Body/UsesHeader"]
 layout_mode = 2
 unique_name_in_owner = true
 text = "USED BY · 0"
 size_flags_horizontal = 3
 theme_type_variation = "ItemUsesHeading"
 
-[node name="UsesPrevious" type="Button" parent="Main/UsesPanel/UsesHeader"]
+[node name="UsesPrevious" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/UsesPanel/Body/UsesHeader"]
 layout_mode = 2
 unique_name_in_owner = true
+tooltip_text = "Previous page of callers"
 text = "‹"
 
-[node name="UsesNext" type="Button" parent="Main/UsesPanel/UsesHeader"]
+[node name="UsesNext" type="Button" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/UsesPanel/Body/UsesHeader"]
 layout_mode = 2
 unique_name_in_owner = true
+tooltip_text = "Next page of callers"
 text = "›"
 
-[node name="Uses" type="ItemList" parent="Main/UsesPanel"]
+[node name="Uses" type="ItemList" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/UsesPanel/Body"]
 layout_mode = 2
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0,44)
+size_flags_vertical = 3
+custom_minimum_size = Vector2(0, 90)
 
-[node name="DraftActions" type="HBoxContainer" parent="Main"]
-layout_mode = 2
-
-[node name="CommitSpellEdit" type="Button" parent="Main/DraftActions"]
-layout_mode = 2
-unique_name_in_owner = true
-text = "Apply Spell"
-
-[node name="DiscardSpell" type="Button" parent="Main/DraftActions"]
-layout_mode = 2
-unique_name_in_owner = true
-text = "Discard"
-
-[node name="DraftHelp" type="Label" parent="Main/DraftActions"]
+[node name="UsesEmpty" type="Label" parent="Split/Main/SpellDetailScroll/SpellForm/TargetColumn/UsesPanel/Body"]
 visible = false
 layout_mode = 2
-text = ""
+unique_name_in_owner = true
+text = "Nothing in this scenario uses this spell yet. Scripts, items, monsters and casters that teach or cast it appear here; double-click one to open it."
+autowrap_mode = 2
 theme_type_variation = "ItemContext"
+
+[node name="DraftActions" type="PanelContainer" parent="Split/Main"]
+layout_mode = 2
+theme_type_variation = "RuleFooter"
+
+[node name="Row" type="HBoxContainer" parent="Split/Main/DraftActions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DraftStatus" type="Label" parent="Split/Main/DraftActions/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+unique_name_in_owner = true
+text = "Changes stay local until Apply."
+text_overrun_behavior = 3
+theme_type_variation = "RuleFooterStatus"
+
+[node name="IssueCount" type="Label" parent="Split/Main/DraftActions/Row"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+unique_name_in_owner = true
+theme_type_variation = "RuleFieldError"
+
+[node name="FirstIssue" type="Button" parent="Split/Main/DraftActions/Row"]
+visible = false
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+unique_name_in_owner = true
+text = "Go to first"
+
+[node name="DiscardSpell" type="Button" parent="Split/Main/DraftActions/Row"]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+unique_name_in_owner = true
+text = "Revert"
+tooltip_text = "Discard unapplied changes to this spell"
+
+[node name="CommitSpellEdit" type="Button" parent="Split/Main/DraftActions/Row"]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_type_variation = "RulePrimary"
+unique_name_in_owner = true
+text = "Apply spell"
 
 [node name="SoundPlayer" type="AudioStreamPlayer" parent="."]
 layout_mode = 2
@@ -1035,7 +1188,7 @@ layout_mode = 2
 wait_time = 0.2
 one_shot = true
 
-[node name="AnimationTimer" type="Timer" parent="Main/SpellDetailScroll/SpellForm"]
+[node name="AnimationTimer" type="Timer" parent="Split/Main/SpellDetailScroll/SpellForm"]
 layout_mode = 2
 unique_name_in_owner = true
 wait_time = 0.12

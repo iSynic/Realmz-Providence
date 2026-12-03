@@ -11,6 +11,9 @@ signal action_point_activated(identity: String)
 signal scrolling_text_requested(resource_id: int)
 signal picture_preview_requested(resource_id: int)
 signal publish_recovery_requested(action: String)
+signal authoring_target_changed(target: String)
+signal script_action_open_requested(action_id: String)
+signal new_hook_action_requested(required_context: String)
 
 const Workbench = preload("res://src/workbench_controller.gd")
 const ReadonlyEditors = preload("res://src/readonly_editor_registry.gd")
@@ -61,6 +64,7 @@ var encounter_commands: Array[ProvidenceEncounterAuthoringController] = []
 var dungeon_cells := preload("res://src/dungeon_cell_controller.gd").new()
 var layout_commands := preload("res://src/land_layout_controller.gd").new()
 var player_map_commands := preload("res://src/player_maps_controller.gd").new()
+var _authoring_target := ""
 var reference_commands := preload("res://src/reference_strings_controller.gd").new()
 var quest_commands := preload("res://src/quest_controller.gd").new()
 var treasure_commands := preload("res://src/economy_record_controller.gd").new()
@@ -68,8 +72,9 @@ var shop_commands := preload("res://src/economy_record_controller.gd").new()
 var battle_commands := preload("res://src/battle_authoring_controller.gd").new()
 var spell_commands := preload("res://src/spell_workbench_controller.gd").new()
 var rule_commands := preload("res://src/rule_workbenches.gd").new()
+var status_effect_commands := preload("res://src/status_effect_controller.gd").new()
+var script_hooks_bridge := preload("res://src/record_script_hooks_bridge.gd").new()
 var _publish_recovery := preload("res://src/publish_recovery_router.gd").new()
-var _economy_navigation := preload("res://src/economy_navigation_controller.gd").new()
 
 var _registry
 var _operations: ProvidenceEditorOperation
@@ -83,6 +88,7 @@ var _diagnostic_commands: Callable
 var _preview: ProvidenceRebuiltPreviewSelection
 var _project_backed := false
 var _bridge: RefCounted
+var _publish_views: Array[ProvidencePublishWorkbench] = []
 
 
 func initialize(registry, operations: ProvidenceEditorOperation, navigation, inspector) -> void:
@@ -159,6 +165,13 @@ func _bind_catalog() -> void:
 	_registry.on_realize("text.text-resources", _bind_reference_strings)
 	_registry.on_realize("text.spell-check", _bind_text_export)
 	_registry.on_realize_group(RULE_ROUTES, _bind_rules)
+	_registry.on_realize("rules.status-effects", _bind_status_effects)
+	script_hooks_bridge.initialize(_registry, _operations, _read_context, _read_bridge, _accept_draft)
+	script_hooks_bridge.projection_applied.connect(projection_applied.emit)
+	script_hooks_bridge.open_script_requested.connect(script_action_open_requested.emit)
+	script_hooks_bridge.open_status_effect_requested.connect(open_status_effect)
+	script_hooks_bridge.new_action_requested.connect(new_hook_action_requested.emit)
+	script_hooks_bridge.failed.connect(failed.emit)
 	_registry.on_realize_group(SCENARIO_ROUTES, _bind_scenario_sections)
 	_registry.on_realize_group(ENCOUNTER_ROUTES, _bind_encounter_authoring)
 	_registry.on_realize("combat.battles", _bind_battle)
@@ -185,6 +198,7 @@ func _show_message(message: Dictionary, page: ProvidenceStringEditor) -> void:
 
 
 func _bind_quests(page: Control) -> void:
+	page.set_authoring_target(_authoring_target)
 	quest_commands.initialize(page, _operations, _read_context, _read_bridge, _accept_draft)
 	quest_commands.projection_applied.connect(projection_applied.emit)
 	quest_commands.status_changed.connect(status_changed.emit)
@@ -197,10 +211,12 @@ func _bind_quests(page: Control) -> void:
 func _bind_reference_strings(page: Control) -> void:
 	reference_commands.initialize(page, _preview, _operations, _read_bridge)
 	reference_commands.selection_changed.connect(selection_changed.emit)
+	page.route_requested.connect(_navigation.select_tab)
 	_registry.register_controller("text.text-resources", Workbench.new("text.text-resources", page, reference_commands.reload, reference_commands.teardown))
 
 
 func _bind_text_export(page: Control) -> void:
+	page.set_authoring_target(_authoring_target)
 	page.configure_navigation(_navigation, _accept_draft, projection_applied.emit)
 	ReadonlyEditors.bind_workbenches([page], _registry, _operations, _read_bridge)
 
@@ -217,13 +233,71 @@ func _bind_scenario_sections(pages: Array[Control]) -> void:
 
 func _bind_rules(pages: Array[Control]) -> void:
 	for editor in pages: editor.route_requested.connect(_navigation.select_tab)
-	rule_commands.bind(_registry, _operations, _navigation, _read_context, _read_bridge, _accept_draft, projection_applied.emit)
+	rule_commands.bind(_registry, _operations, _navigation, _read_context, _read_bridge, _accept_draft, projection_applied.emit, status_changed.emit)
 	var spells: ProvidenceSpellEditor = pages[0]
 	spell_commands.initialize(spells, _operations, _read_context, _read_bridge, _accept_draft)
 	spell_commands.configure_navigation(_navigation.open_script_source, _navigation.open_script_target)
 	spell_commands.projection_applied.connect(projection_applied.emit)
+	spell_commands.status_changed.connect(status_changed.emit)
+	spells.status_requested.connect(status_changed.emit)
 	spells.navigation_requested.connect(func(action: Callable): await _navigation.request_authoring_navigation(action, "opening a linked Spell destination"))
 	_registry.register_controller("rules.spells", Workbench.new("rules.spells", spells, spell_commands.reload, spell_commands.teardown))
+
+
+func _bind_status_effects(page: Control) -> void:
+	status_effect_commands.initialize(page, _operations, _read_context, _read_bridge, _accept, _accept_draft)
+	status_effect_commands.configure_navigation(_navigation.open_script_target)
+	status_effect_commands.projection_applied.connect(projection_applied.emit)
+	status_effect_commands.authoring_target_changed.connect(func(target: String):
+		script_hooks_bridge.update_target(target)
+		_apply_publish_target(target)
+		authoring_target_changed.emit(target))
+	status_effect_commands.failed.connect(failed.emit)
+	status_effect_commands.status_changed.connect(status_changed.emit)
+	page.status_requested.connect(status_changed.emit)
+	page.route_requested.connect(_navigation.select_tab)
+	page.open_script_requested.connect(script_action_open_requested.emit)
+	page.navigation_requested.connect(func(action: Callable, destination: String): await _navigation.request_authoring_navigation(action, destination))
+	page.caller_open_requested.connect(_open_status_effect_caller)
+	if _bridge != null: status_effect_commands.attach_session(_bridge)
+	_registry.register_controller("rules.status-effects", Workbench.new("rules.status-effects", page, status_effect_commands.reload, status_effect_commands.teardown))
+
+
+func set_authoring_target(target: String) -> void:
+	_authoring_target = target
+	var text_export: Control = _registry.peek("text.spell-check")
+	if text_export != null: text_export.set_authoring_target(target)
+	if _registry.peek("economy.items") != null: _registry.view("economy.items").set_authoring_target(target)
+	for controller in encounter_commands: controller.view().set_authoring_target(target)
+	var quests: Control = _registry.peek("scripts.quests")
+	if quests != null: quests.set_authoring_target(target)
+	status_effect_commands.set_authoring_target(target)
+	script_hooks_bridge.update_target(target)
+	_apply_publish_target(target)
+
+
+func _apply_publish_target(target: String) -> void:
+	_authoring_target = target
+	for view in _publish_views: view.set_authoring_target(target)
+
+
+func open_status_effect(effect_id: String) -> void:
+	await _navigation.select_route("rules.status-effects")
+	await status_effect_commands.open_effect(effect_id)
+
+
+func _open_status_effect_caller(source: String) -> void:
+	if source.begins_with("scenario-action:"):
+		script_action_open_requested.emit(source.trim_prefix("scenario-action:"))
+	elif source.begins_with("classic.spell."):
+		await _navigation.select_route("rules.spells")
+		var sp: Control = _registry.view("rules.spells")
+		if sp.is_visible_in_tree(): await sp.open_spell(source)
+	elif source.begins_with("classic.item."):
+		await _open_economy_item(source)
+	elif source.begins_with("classic.monster."):
+		var nid := source.trim_prefix("classic.monster.").to_int()
+		await _navigation.open_script_target("monster", nid, "monster:0:%d" % nid, {})
 
 
 func _bind_battle(page: Control) -> void:
@@ -245,6 +319,8 @@ func _bind_encounter_authoring(pages: Array[Control]) -> void:
 		controller.projection_applied.connect(projection_applied.emit)
 		controller.failed.connect(failed.emit)
 		view.selection_changed.connect(func(_record, _references): selection_changed.emit())
+		view.scenario_actions_requested.connect(func(): script_action_open_requested.emit(""))
+		view.set_authoring_target(_authoring_target)
 		encounter_commands.append(controller)
 		_registry.register_controller(view.route_identity(), Workbench.new(view.route_identity(), view, controller.reload, controller.teardown))
 
@@ -256,7 +332,11 @@ func _bind_publish_workbenches(pages: Array[Control]) -> void:
 		controller.status_changed.connect(status_changed.emit)
 		controller.failed.connect(failed.emit)
 		view.route_requested.connect(_navigation.select_route)
+		view.source_open_requested.connect(func(reference: Dictionary):
+			await _navigation.request_authoring_navigation(func(): await preload("res://src/source_navigation.gd").open(_navigation, reference), "the blocking record"))
 		view.recovery_requested.connect(publish_recovery_requested.emit)
+		_publish_views.append(view)
+		view.set_authoring_target(_authoring_target)
 		# A page realized after startup is already in the tree and takes the
 		# session-open step it missed; startup pages get it when a session opens.
 		if view.is_inside_tree(): controller.attach_session()
@@ -272,7 +352,6 @@ func configure_publish_recovery(current_view: Callable, open_project: Callable, 
 func _bind_economy(pages: Array[Control]) -> void:
 	_bind_economy_editor(pages[0], treasure_commands)
 	_bind_economy_editor(pages[1], shop_commands)
-	_economy_navigation.initialize([pages[0], _registry.view("economy.items"), pages[1]], _operations, _read_bridge, _navigation.select_route)
 
 
 func _bind_economy_editor(editor: ProvidenceEconomyRecordEditor, controller: ProvidenceEconomyRecordController) -> void:
@@ -340,12 +419,16 @@ func attach_session(bridge: RefCounted) -> void:
 	if _registry.peek("player-maps.map-records") != null: player_map_commands.attach_session(bridge)
 	dungeon_cells.attach_session(bridge)
 	if _registry.peek("maps.layout") != null: layout_commands.attach_session(bridge)
+	if _registry.peek("rules.status-effects") != null: status_effect_commands.attach_session(bridge)
+	script_hooks_bridge.attach_session(bridge)
 	for controller in publish_commands: controller.attach_session()
 
 
 func teardown() -> void:
 	_bridge = null
 	if _registry.peek("player-maps.map-records") != null: player_map_commands.teardown()
+	if _registry.peek("rules.status-effects") != null: status_effect_commands.teardown()
+	script_hooks_bridge.teardown()
 	dungeon_cells.teardown()
 
 
@@ -421,11 +504,13 @@ func _bind_compile_capabilities() -> void:
 
 func _apply_compile_capability(page: Control, route: String) -> void:
 	page.set_compile_available(_project_backed, COMPILE_CONTRACTS[route])
+	if route == "economy.items": page.set_authoring_target(_authoring_target)
 
 
 func dispose() -> void:
-	_economy_navigation.dispose()
 	if _registry.peek("rules.spells") != null: spell_commands.dispose()
+	if _registry.peek("rules.status-effects") != null: status_effect_commands.dispose()
+	script_hooks_bridge.dispose()
 	rule_commands.dispose()
 	if _registry.peek("maps.layout") != null: layout_commands.dispose()
 	for controller in encounter_commands: controller.teardown()
@@ -446,7 +531,6 @@ func _bind_decoded_records(records: Control) -> void:
 	ReadonlyEditors.bind_workbenches([records], _registry, _operations, _read_bridge)
 	records.status_changed.connect(status_changed.emit)
 	records.configure_navigation(_navigation)
-	records.route_requested.connect(_navigation.select_route)
 	records.find_uses_requested.connect(_find_uses)
 	records.finding_requested.connect(_open_finding)
 	records.evidence_requested.connect(_open_evidence)
@@ -455,9 +539,8 @@ func _bind_decoded_records(records: Control) -> void:
 func _bind_evidence(evidence: Control) -> void:
 	ReadonlyEditors.bind_workbenches([evidence], _registry, _operations, _read_bridge)
 	evidence.status_changed.connect(status_changed.emit)
-	evidence.route_requested.connect(_navigation.select_route)
 	evidence.records_requested.connect(_open_records.bind("filter_source"))
-	evidence.assets_requested.connect(_navigation.select_route.bind("assets.project-assets"))
+	evidence.assets_requested.connect(_navigation.route_requested.bind("assets.project-assets", "asset-scenario", "Scenario Assets"))
 
 
 func _bind_issues(issues: Control) -> void:

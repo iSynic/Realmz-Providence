@@ -197,8 +197,19 @@ func _read_media(operation: ProvidenceEditorOperation, identity: String) -> Dict
 	if not opened.get("ok", false): return opened
 	var preview := await operation.request(_prefix + ".preview", {"identity": identity})
 	if preview.get("outcomeUnknown", false): return preview
+	var document: Dictionary = opened.result
+	if _prefix != "special-land":
+		# Special land reports its map cells itself; other media read their uses from
+		# the shared asset catalog. A failed read leaves Used By empty, not the page.
+		var uses := await operation.request("project-asset.open", {"identity": identity, "offset": 0, "limit": 32})
+		if uses.get("outcomeUnknown", false): return uses
+		var found: Variant = uses.get("result", {})
+		if uses.get("ok", false) and found is Dictionary:
+			document = document.duplicate()
+			document["useTargets"] = found.get("useTargets", [])
+			document["usedByTotal"] = int(found.get("paging", {}).get("usedByTotal", (found.get("useTargets", []) as Array).size()))
 	# Unsupported previews do not prevent metadata editing or repair of the resource.
-	return {"ok": true, "document": opened.result, "preview": preview.get("result", {})}
+	return {"ok": true, "document": document, "preview": preview.get("result", {})}
 
 
 func _read_thumbnails(operation: ProvidenceEditorOperation, items: Array, selected: String, selected_preview: Dictionary) -> Dictionary:

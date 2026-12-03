@@ -13,7 +13,6 @@ var _landlook: SpinBox
 var _base_tile: SpinBox
 var _landlook_enabled: CheckBox
 var _base_tile_enabled: CheckBox
-var _uses: RichTextLabel
 var _missing_notice: Label
 var _used_by: Array = []
 var _world_context := false
@@ -50,14 +49,10 @@ func restore_navigation_state(state: Dictionary) -> bool:
 
 func set_tiles(result: Dictionary, revision: int, preferred_identity: String = "") -> void:
 	set_pictures(result, revision, preferred_identity)
-	_count.text = "%d SPECIAL LAND TILE%s" % [_pictures.size(), "" if _pictures.size() == 1 else "S"]
 	var missing := result.get("missingTargets", []) as Array
 	_missing_notice.visible = not missing.is_empty()
-	_missing_notice.text = "%d MAP CELL%s NEED%s A MISSING CICN TARGET — IMPORT OR RETARGET" % [
-		missing.size(),
-		"" if missing.size() == 1 else "S",
-		"S" if missing.size() == 1 else "",
-	]
+	_missing_notice.text = "%d map cell%s use%s a tile this scenario does not have. Import the tile or repaint the cell%s." % [
+		missing.size(), "" if missing.size() == 1 else "s", "s" if missing.size() == 1 else "", "" if missing.size() == 1 else "s"]
 
 
 func set_document(result: Dictionary) -> void:
@@ -70,12 +65,12 @@ func set_document(result: Dictionary) -> void:
 	_base_tile_enabled.button_pressed = base_tile != null
 	_landlook.value = 0 if landlook == null else int(landlook)
 	_base_tile.value = 0 if base_tile == null else int(base_tile)
-	_landlook.editable = _landlook_enabled.button_pressed
-	_base_tile.editable = _base_tile_enabled.button_pressed
-	_dimensions.text = "32 × 32 transparent overlay"
+	_present_overrides()
+	_dimensions.text = "32 × 32, transparent"
 	_scope.text = "Scenario.rsrc  ·  cicn %d" % int(_selected_picture.get("resourceId", 0))
 	_used_by = (result.get("usedBy", []) as Array).duplicate(true)
-	_render_uses()
+	_frame.present_uses(_used_by.map(_map_use), _used_by.size())
+	_update_draft()
 
 
 func has_unapplied_changes() -> bool:
@@ -83,7 +78,7 @@ func has_unapplied_changes() -> bool:
 		return false
 	return (
 		_name.text != str(_selected_picture.get("label", ""))
-		or int(_resource_id.value) != int(_selected_picture.get("resourceId", 0))
+		or _number() != int(_selected_picture.get("resourceId", 0))
 		or _optional_spin_value(_landlook_enabled, _landlook) != _selected_picture.get("landlook")
 		or _optional_spin_value(_base_tile_enabled, _base_tile) != _selected_picture.get("baseTile")
 	)
@@ -93,15 +88,15 @@ func discard_draft() -> void:
 	if _selected_picture.is_empty():
 		return
 	_name.text = str(_selected_picture.get("label", ""))
-	_resource_id.value = int(_selected_picture.get("resourceId", DEFAULT_TILE_ID))
+	_set_number(int(_selected_picture.get("resourceId", DEFAULT_TILE_ID)))
 	var landlook: Variant = _selected_picture.get("landlook")
 	var base_tile: Variant = _selected_picture.get("baseTile")
 	_landlook_enabled.button_pressed = landlook != null
 	_base_tile_enabled.button_pressed = base_tile != null
 	_landlook.value = 0 if landlook == null else int(landlook)
 	_base_tile.value = 0 if base_tile == null else int(base_tile)
-	_landlook.editable = _landlook_enabled.button_pressed
-	_base_tile.editable = _base_tile_enabled.button_pressed
+	_present_overrides()
+	_update_draft()
 
 
 func commit_selected() -> void:
@@ -115,7 +110,7 @@ func commit_selected() -> void:
 	tile_update_requested.emit(
 		_selected_identity,
 		_name.text.strip_edges(),
-		int(_resource_id.value),
+		_number(),
 		_optional_spin_value(_landlook_enabled, _landlook),
 		_optional_spin_value(_base_tile_enabled, _base_tile)
 	)
@@ -153,28 +148,40 @@ func _content_scene() -> PackedScene:
 	return preload("res://src/special_land_content.tscn")
 
 
-func _connect_route_actions() -> void:
-	pass
+# An unchecked override shows a sentence instead of a disabled number the tile ignores.
+func _present_overrides() -> void:
+	_landlook.visible = _landlook_enabled.button_pressed
+	_base_tile.visible = _base_tile_enabled.button_pressed
+	_surface.get_node("%LandlookInherited").visible = not _landlook.visible
+	_surface.get_node("%BaseTileInherited").visible = not _base_tile.visible
+
+
+func _toggle_from_caption(event: InputEvent, box: CheckBox) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not box.disabled:
+		box.button_pressed = not box.button_pressed
 
 
 func _configure_surface() -> void:
-	_resource_id.value = DEFAULT_TILE_ID
-	_empty_preview.text = "No special artwork selected"
+	_set_number(DEFAULT_TILE_ID)
 	_configure_import()
 	_landlook = _surface.get_node("%SpecialLandLandlook")
 	_base_tile = _surface.get_node("%SpecialLandBaseTile")
 	_landlook_enabled = _surface.get_node("%UseSpecialLandLandlook")
 	_base_tile_enabled = _surface.get_node("%UseSpecialLandBaseTile")
-	_uses = _surface.get_node("%SpecialLandUsedBy")
 	_missing_notice = _surface.get_node("%MissingSpecialLandTargets")
-	_landlook_enabled.toggled.connect(func(enabled: bool): _landlook.editable = enabled)
-	_base_tile_enabled.toggled.connect(func(enabled: bool): _base_tile.editable = enabled)
+	_landlook_enabled.toggled.connect(func(_enabled: bool): _present_overrides(); _update_draft())
+	# The caption belongs to its checkbox, so clicking the word toggles the override too.
+	for pair in [["%LandlookCaption", _landlook_enabled], ["%BaseTileCaption", _base_tile_enabled]]:
+		_surface.get_node(pair[0]).gui_input.connect(_toggle_from_caption.bind(pair[1]))
+	_base_tile_enabled.toggled.connect(func(_enabled: bool): _present_overrides(); _update_draft())
+	_landlook.value_changed.connect(func(_value: float): _update_draft())
+	_base_tile.value_changed.connect(func(_value: float): _update_draft())
 	_surface.get_node("%SelectSpecialLandForPainting").pressed.connect(_select_for_painting)
 
 
 func _select_for_painting() -> void:
 	if not _selected_identity.is_empty():
-		paint_tile_requested.emit(int(_resource_id.value))
+		paint_tile_requested.emit(_number())
 
 
 func _configure_import() -> void:
@@ -184,9 +191,9 @@ func _configure_import() -> void:
 	_import_dialog.title = _file_dialog.title
 	_import_dialog.ok_button_text = "Import Tile"
 	_import_name.placeholder_text = "Special Land Tile label"
-	_import_id.min_value = -32768
-	_import_id.max_value = -1
-	_import_id.value = DEFAULT_TILE_ID
+	_import_id.min_value = 1
+	_import_id.max_value = 32768
+	_import_id.value = -DEFAULT_TILE_ID
 	_import_dither.visible = false
 	var note := _import_dialog.find_child("ImportNote", true, false) as Label
 	note.text = ""
@@ -197,36 +204,31 @@ func _optional_spin_value(enabled: CheckBox, field: SpinBox) -> Variant:
 	return int(field.value) if enabled.button_pressed else null
 
 
-func _render_gallery(preferred_identity: String) -> void:
-	var query := _search.text.strip_edges().to_lower()
-	_gallery.clear()
-	var selection := -1
-	for value in _pictures:
-		var tile := value as Dictionary
-		var haystack := "%s %s" % [str(tile.get("label", "")), str(tile.get("resourceId", ""))]
-		if not query.is_empty() and not haystack.to_lower().contains(query):
-			continue
-		var text := "cicn %d  ·  %s" % [
-			int(tile.get("resourceId", 0)),
-			str(tile.get("label", "Untitled Special Land Tile")),
-		]
-		var index := _gallery.add_item(text, _placeholder_texture(tile))
-		_gallery.set_item_tooltip(index, "%s\ncicn %d · %d map use%s\nScenario.rsrc" % [
-			str(tile.get("label", "Untitled Special Land Tile")),
-			int(tile.get("resourceId", 0)),
-			int(tile.get("uses", 0)),
-			"" if int(tile.get("uses", 0)) == 1 else "s",
-		])
-		_gallery.set_item_metadata(index, tile.duplicate(true))
-		if str(tile.get("identity", "")) == preferred_identity:
-			selection = index
-	if _gallery.item_count == 0:
-		_clear_selection()
-		return
-	if selection < 0:
-		selection = 0
-	_gallery.select(selection)
-	_select_gallery_item(selection)
+func _copy() -> Dictionary:
+	return {"singular": "tile", "plural": "tiles", "record": "tile",
+		"emptyTitle": "No special land tiles yet",
+		"emptyBody": "Special land tiles draw over a land map's terrain. Import a transparent 32 × 32 image to add one.",
+		"emptyAction": "Import tile…"}
+
+
+func _number_sign() -> int:
+	return -1
+
+
+func _caption(row: Dictionary) -> String:
+	return "%d · %s" % [-int(row.get("resourceId", 0)), str(row.get("label", "Untitled"))]
+
+
+func _tooltip(row: Dictionary) -> String:
+	var uses := int(row.get("uses", 0))
+	return "%s\nSpecial tile %d · %d map use%s" % [str(row.get("label", "")), -int(row.get("resourceId", 0)), uses, "" if uses == 1 else "s"]
+
+
+# Map-cell uses name their map and cell; the map opens through the source opener.
+func _map_use(value: Variant) -> Dictionary:
+	var reference := (value as Dictionary).duplicate()
+	reference["label"] = "%s · %s" % [ProvidencePublishBlockerLanguage.record_label(str(reference.get("source", "map:"))), str(reference.get("field", "tile"))]
+	return reference
 
 
 func _next_picture_id() -> int:
@@ -242,30 +244,12 @@ func _next_picture_id() -> int:
 	return -32768
 
 
-func _render_uses() -> void:
-	if _used_by.is_empty():
-		_uses.text = "No map cells currently use this tile."
-		return
-	var lines: Array[String] = []
-	for value in _used_by.slice(0, 8):
-		var reference := value as Dictionary
-		lines.append("[color=#9dcfff]%s[/color]  %s" % [
-			str(reference.get("source", "map")),
-			str(reference.get("field", "tile")),
-		])
-	if _used_by.size() > 8:
-		lines.append("+ %d more uses" % (_used_by.size() - 8))
-	_uses.text = "\n".join(lines)
-
-
 func _clear_selection() -> void:
 	super()
 	if _landlook != null:
 		_landlook.value = 0
 	if _base_tile != null:
 		_base_tile.value = 0
-	if _uses != null:
-		_uses.text = "No artwork selected."
 
 
 func _confirm_remove() -> void:

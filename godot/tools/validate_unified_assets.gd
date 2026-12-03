@@ -19,6 +19,8 @@ func _run() -> void:
 	var image := Image.create(1, 1, false, Image.FORMAT_RGBA8); image.fill(Color.WHITE)
 	bridge.png = Marshalls.raw_to_base64(image.save_png_to_buffer())
 	panel = workbench.get_node("%Gallery")
+	# A fixed page size; validate_asset_catalog.gd covers pages sized to the gallery.
+	panel.find_child("Gallery", true, false).grid_changed.disconnect(panel.find_child("Paging", true, false).fit_grid)
 	await workbench.reload(bridge)
 	await _browse()
 	await _filters_and_paging()
@@ -115,6 +117,8 @@ func _uses() -> void:
 	workbench.set_item_opener(func(identity): opened.append(identity))
 	workbench.set_source_opener(func(reference): sources.append(reference))
 	var menu = panel.get_node("%ItemUsesMenu")
+	for pair in [["iconId", "Icon"], ["body[3].arguments.picture", "Picture"], ["combatIconId", "Combat Icon"], ["", ""]]:
+		assert(menu.field_words(pair[0]) == pair[1], "Find uses shows %s as %s" % pair)
 	await menu.show_uses(bridge, "Scenario Ruby", panel.get_node("%FindScenarioUses"))
 	await menu._activate(0)
 	assert(opened == ["classic.item.800"])

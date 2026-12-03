@@ -22,7 +22,11 @@ func _run() -> void:
 	var reviewed := bridge.request("spell.allocation.review", {"expectedRevision": 0})
 	var draft: Dictionary = reviewed.result.allocation.draft
 	draft.definition.merge({"name": "Linked Moon Gate", "lookEnd": 0, "soundStart": 1, "queueIcon": 10}, true)
-	if not _check(bridge.request("spell.draft.apply", {"expectedRevision": 0, "draft": draft, "operationId": "a".repeat(64)}).get("ok", false), "Apply connected fixture"): return
+	var applied := bridge.request("spell.draft.apply", {"expectedRevision": 0, "draft": draft, "operationId": "a".repeat(64)})
+	if not _check(applied.get("ok", false), "Apply connected fixture: " + str(applied.get("error", applied))):
+		bridge.stop()
+		quit(1)
+		return
 	bridge.stop()
 	_shell = load("res://src/editor_shell.tscn").instantiate(); root.add_child(_shell); await _shell.startup_completed
 	await _shell._project_session.open_project(project)

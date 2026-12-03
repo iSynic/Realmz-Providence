@@ -138,12 +138,27 @@ fn read_original(
     let receipt = receipt_store(project, library, personal, &domain)?
         .lookup(&id)
         .map_err(|error| error.to_string())?;
-    if receipt["outcome"] != "unknown" && receipt["intent"] != *expected {
+    if receipt["outcome"] != "unknown" && !same_intent(&receipt["intent"], expected) {
         return Ok(
             json!({"operationId": id, "outcome": "unknown", "reason": "The receipt does not identify the original submitted operation."}),
         );
     }
     Ok(receipt)
+}
+
+/// The editor stamps `baseRevision` onto a mutation sent while a record draft
+/// is open; the caller's retained intent predates that stamp. The base only
+/// narrows when the session accepts the operation, so it never distinguishes
+/// one submitted operation from another.
+fn same_intent(recorded: &Value, expected: &Value) -> bool {
+    let without_base = |intent: &Value| {
+        let mut intent = intent.clone();
+        if let Some(params) = intent.get_mut("params").and_then(Value::as_object_mut) {
+            params.remove("baseRevision");
+        }
+        intent
+    };
+    without_base(recorded) == without_base(expected)
 }
 
 fn receipt_store(
@@ -261,6 +276,7 @@ fn reply(id: u64, result: Result<Value, String>) -> Response {
             result: Some(result),
             error: None,
             outcome_unknown: None,
+            error_detail: None,
         },
         Err(error) => Response {
             id,
@@ -268,6 +284,7 @@ fn reply(id: u64, result: Result<Value, String>) -> Response {
             result: None,
             error: Some(error),
             outcome_unknown: None,
+            error_detail: None,
         },
     }
 }

@@ -205,7 +205,7 @@ fn undo_reopened_project(root: &std::path::Path) {
     let undo = json!({
         "id": 2,
         "method": "history.undo",
-        "params": { "expectedRevision": 1 }
+        "params": { "expectedRevision": 1, "confirmOtherClient": true }
     });
     let mut undo_output = Vec::new();
     serve_io(
@@ -230,7 +230,7 @@ fn redo_reopened_project(root: &std::path::Path) {
     let redo = json!({
         "id": 3,
         "method": "history.redo",
-        "params": { "expectedRevision": 2 }
+        "params": { "expectedRevision": 2, "confirmOtherClient": true }
     });
     let mut redo_output = Vec::new();
     serve_io(

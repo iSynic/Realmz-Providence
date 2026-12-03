@@ -282,3 +282,74 @@ fn v7_schema_bytes_are_pinned_and_only_imported_manifest_recompilation_preserves
     assert_eq!(rebuilt.manifest.schema_version, 7);
     assert_eq!(rebuilt.manifest.schema_hash, REBUILT_V7_SCHEMA_SHA256);
 }
+
+#[test]
+fn v8_schema_bytes_are_pinned_and_support_phase3_capabilities() {
+    let schema = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../contracts/realmz2/realmz2-package-v8.schema.json");
+    assert_eq!(
+        sha256_hex(&std::fs::read(&schema).unwrap()),
+        REBUILT_V8_SCHEMA_SHA256
+    );
+    assert_eq!(
+        std::fs::read_to_string(schema.with_extension("sha256"))
+            .unwrap()
+            .trim(),
+        REBUILT_V8_SCHEMA_SHA256
+    );
+    let capabilities = vec![
+        "realmz.core.classic-rules-v1".into(),
+        "realmz.scenario.classic-vm-v1".into(),
+        "realmz.scenario.companions-v1".into(),
+        "realmz.scenario.rule-hooks-v1".into(),
+        "realmz.scenario.safe-actions-v1".into(),
+        "realmz.scenario.status-effects-v1".into(),
+        "realmz.world.topology-v2".into(),
+    ];
+    let authored =
+        compile_rebuilt_v8_manifest(&snapshot(), &compiler(), &capabilities, &documents()).unwrap();
+    assert_eq!(authored.manifest.schema_version, 8);
+    assert_eq!(authored.manifest.schema_hash, REBUILT_V8_SCHEMA_SHA256);
+    let rebuilt =
+        recompile_rebuilt_manifest(&authored.manifest, &compiler(), &documents()).unwrap();
+    assert_eq!(rebuilt.manifest.schema_version, 8);
+    assert_eq!(rebuilt.manifest.schema_hash, REBUILT_V8_SCHEMA_SHA256);
+}
+
+#[test]
+fn v9_schema_bytes_are_pinned_and_carry_monster_sides_for_either_origin() {
+    let schema = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../contracts/realmz2/realmz2-package-v9.schema.json");
+    let bytes = std::fs::read(&schema).unwrap();
+    assert_eq!(sha256_hex(&bytes), REBUILT_V9_SCHEMA_SHA256);
+    assert_eq!(
+        std::fs::read_to_string(schema.with_extension("sha256"))
+            .unwrap()
+            .trim(),
+        REBUILT_V9_SCHEMA_SHA256
+    );
+    let contract: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let monster = &contract["$defs"]["monsterDefinition"];
+    assert!(
+        monster["required"]
+            .as_array()
+            .unwrap()
+            .contains(&"classicTraitor".into())
+    );
+    assert_eq!(monster["properties"]["classicTraitor"]["minimum"], -128);
+    assert_eq!(monster["properties"]["classicTraitor"]["maximum"], 127);
+    let mut imported = snapshot();
+    imported.origin = ProjectOrigin::Imported {
+        compatibility_annex: BlobId(format!("sha256:{}", "a".repeat(64))),
+    };
+    for project in [snapshot(), imported] {
+        let manifest =
+            compile_rebuilt_v9_manifest(&project, &compiler(), &[], &documents()).unwrap();
+        assert_eq!(manifest.manifest.schema_version, 9);
+        assert_eq!(manifest.manifest.schema_hash, REBUILT_V9_SCHEMA_SHA256);
+        let rebuilt =
+            recompile_rebuilt_manifest(&manifest.manifest, &compiler(), &documents()).unwrap();
+        assert_eq!(rebuilt.manifest.schema_version, 9);
+        assert_eq!(rebuilt.manifest.schema_hash, REBUILT_V9_SCHEMA_SHA256);
+    }
+}

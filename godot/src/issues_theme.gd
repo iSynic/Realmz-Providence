@@ -18,6 +18,10 @@ func _rebuild() -> void:
 	set_color("selected_problem", "Issues", selected_problem)
 	set_color("secondary", "Issues", palette[4])
 	set_color("gold", "Issues", gold)
+	# Links take the accent of each mode, so light and high contrast keep a readable link cue.
+	set_color("font_color", "LinkButton", palette[6])
+	set_color("font_hover_color", "LinkButton", palette[6].lightened(0.25) if mode == "dark" else palette[6].darkened(0.25) if mode == "light" else palette[6])
+	set_color("font_pressed_color", "LinkButton", palette[6])
 	for name in ["IssuesRoot", "IssuesPanel"]:
 		set_type_variation(name, "PanelContainer")
 	set_stylebox("panel", "IssuesRoot", make_panel_style(app, Color.TRANSPARENT, 0, 0, 0, 0))
@@ -46,5 +50,9 @@ func _rebuild() -> void:
 	set_stylebox("hover_pressed", "IssuesRow", make_panel_style(selected, palette[6], 1, 5, 8, 0))
 	set_stylebox("hover", "IssuesRow", make_panel_style(palette[1], palette[6], 1, 5, 8, 0))
 	set_stylebox("focus", "IssuesRow", make_panel_style(Color.TRANSPARENT, palette[6], 2, 5, 8, 0))
+	# Issues reads like the rest of Validate & Publish: sans text; section headings
+	# come from the base theme and the page title from the shared page_title.tscn.
+	default_font = preload("res://theme/control_fonts.gd").get_font(PackedStringArray(["Source Sans 3", "Segoe UI"]), 400)
+	set_color("font_color", "SectionHeading", palette[6])
 	set_block_signals(false)
 	emit_changed()

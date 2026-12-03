@@ -61,7 +61,7 @@ pub(crate) fn validate(
     for map in &world.maps {
         let expected = usize::from(map.width) * usize::from(map.height);
         let valid = match (version, &map.classic_tile_values) {
-            (6..=7, Some(values)) => values.len() == expected && expected != 0,
+            (6..=9, Some(values)) => values.len() == expected && expected != 0,
             (3..=5, None) => true,
             _ => false,
         };

@@ -25,11 +25,11 @@ var editor: TextEdit:
 
 func configure_operations(operations: ProvidenceEditorOperation) -> void:
 	_operations = operations
-	if not operations.completed.is_connected(_operation_completed): operations.completed.connect(_operation_completed)
+	if not operations.busy_changed.is_connected(_busy_changed): operations.busy_changed.connect(_busy_changed)
 
 
-func _operation_completed(_response: Dictionary) -> void:
-	if visible and not _busy and not _checking and not _valid: %ValidationTimer.start()
+func _busy_changed(busy: bool, _label: String) -> void:
+	if not busy and visible and not _busy and not _checking and not _valid: %ValidationTimer.start()
 
 
 func discard_draft() -> void:

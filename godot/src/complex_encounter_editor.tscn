@@ -1,369 +1,625 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource path="res://src/complex_encounter_editor.gd" type="Script" id="1"]
+
 [ext_resource path="res://src/simple_encounter_step_dialog.tscn" type="PackedScene" id="2"]
-[ext_resource path="res://src/simple_encounter_result_column.tscn" type="PackedScene" id="3"]
+
+[ext_resource type="PackedScene" path="res://src/encounter_result_programs.tscn" id="3"]
+
 [ext_resource path="res://src/simple_encounter_copy_dialog.tscn" type="PackedScene" id="4"]
+
+[ext_resource path="res://src/encounter_enhanced_results.gd" type="Script" id="5"]
+
+[ext_resource type="Theme" path="res://theme/encounter_authoring_theme.tres" id="theme"]
+
+[ext_resource type="PackedScene" path="res://src/encounter_empty_state.tscn" id="empty"]
 
 [node name="Complex Encounters" type="HSplitContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-split_offset = 245
+split_offset = 60
 script = ExtResource("1")
+theme = ExtResource("theme")
+theme_override_constants/separation = 8
 
-[node name="EncounterMaster" type="VBoxContainer" parent="."]
-custom_minimum_size = Vector2(245, 0)
+[node name="EncounterMaster" type="MarginContainer" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 6
-[node name="Heading" type="Label" parent="EncounterMaster"]
+custom_minimum_size = Vector2(240, 0)
+theme_override_constants/margin_left = 12
+metadata/max_width = 560.0
+
+[node name="MasterLayout" type="VBoxContainer" parent="EncounterMaster"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.839216, 0.721569, 0.458824, 1)
-theme_override_font_sizes/font_size = 16
-text = "COMPLEX ENCOUNTERS"
-[node name="Description" type="Label" parent="EncounterMaster"]
+theme_override_constants/separation = 8
+
+[node name="MasterHeader" type="HBoxContainer" parent="EncounterMaster/MasterLayout"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
-text = "Physical, magic, item, word, and Rogue responses."
-autowrap_mode = 2
-[node name="EncounterSearch" type="LineEdit" parent="EncounterMaster"]
+theme_override_constants/separation = 8
+
+[node name="SidebarTitle" type="Label" parent="EncounterMaster/MasterLayout/MasterHeader"]
+layout_mode = 2
+theme_type_variation = &"EncounterSidebarTitle"
+text = "Complex encounters"
+size_flags_horizontal = 3
+vertical_alignment = 1
+
+[node name="NewEncounter" type="Button" parent="EncounterMaster/MasterLayout/MasterHeader"]
+layout_mode = 2
+text = "+ New"
+theme_type_variation = &"EncounterPrimary"
+custom_minimum_size = Vector2(0, 30)
+tooltip_text = "Create a new Complex Encounter"
+
+[node name="EncounterSearch" type="LineEdit" parent="EncounterMaster/MasterLayout"]
 unique_name_in_owner = true
 layout_mode = 2
-placeholder_text = "Filter encounter ID or response…"
-[node name="EncounterCollection" type="ItemList" parent="EncounterMaster"]
+placeholder_text = "Search ID or response text…"
+custom_minimum_size = Vector2(0, 30)
+clear_button_enabled = true
+
+[node name="CollectionCount" type="Label" parent="EncounterMaster/MasterLayout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"EncounterHint"
+text = "0 encounters"
+
+[node name="EncounterCollection" type="ItemList" parent="EncounterMaster/MasterLayout"]
+theme_override_constants/v_separation = 12
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="EncounterDetailScroll" type="ScrollContainer" parent="."]
+[node name="DocumentMargin" type="MarginContainer" parent="."]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 3
-horizontal_scroll_mode = 0
-[node name="EncounterDetail" type="VBoxContainer" parent="EncounterDetailScroll"]
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_top = 4
+
+[node name="EncounterDocument" type="VBoxContainer" parent="DocumentMargin"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="RecordToolbar" type="HBoxContainer" parent="EncounterDetailScroll/EncounterDetail"]
+[node name="RecordToolbar" type="HBoxContainer" parent="DocumentMargin/EncounterDocument"]
 layout_mode = 2
-[node name="EncounterIdentity" type="Label" parent="EncounterDetailScroll/EncounterDetail/RecordToolbar"]
+custom_minimum_size = Vector2(0, 40)
+theme_override_constants/separation = 8
+
+[node name="EncounterIdentity" type="Label" parent="DocumentMargin/EncounterDocument/RecordToolbar"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.839216, 0.721569, 0.458824, 1)
-theme_override_font_sizes/font_size = 15
 text = "Select a Complex Encounter"
-[node name="PreviousEncounter" type="Button" parent="EncounterDetailScroll/EncounterDetail/RecordToolbar"]
+theme_type_variation = &"EncounterTitle"
+
+[node name="PreviousEncounter" type="Button" parent="DocumentMargin/EncounterDocument/RecordToolbar"]
+tooltip_text = "Previous encounter"
 layout_mode = 2
 text = "‹"
-[node name="NextEncounter" type="Button" parent="EncounterDetailScroll/EncounterDetail/RecordToolbar"]
+custom_minimum_size = Vector2(30, 30)
+
+[node name="NextEncounter" type="Button" parent="DocumentMargin/EncounterDocument/RecordToolbar"]
+tooltip_text = "Next encounter"
 layout_mode = 2
 text = "›"
-[node name="Callers" type="Button" parent="EncounterDetailScroll/EncounterDetail/RecordToolbar"]
+custom_minimum_size = Vector2(30, 30)
+
+[node name="Callers" type="Button" parent="DocumentMargin/EncounterDocument/RecordToolbar"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(90, 32)
+custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
 disabled = true
 text = "Callers…"
 tooltip_text = "Find exact fields that call this record; follow Uses and Trace from Links."
 
-[node name="ViewFlow" type="Button" parent="EncounterDetailScroll/EncounterDetail/RecordToolbar"]
+[node name="ViewFlow" type="Button" parent="DocumentMargin/EncounterDocument/RecordToolbar"]
 text = "View Flow…"
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
 
-[node name="CopyEncounter" type="Button" parent="EncounterDetailScroll/EncounterDetail/RecordToolbar"]
+[node name="CopyEncounter" type="Button" parent="DocumentMargin/EncounterDocument/RecordToolbar"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Copy From…"
-[node name="NewEncounter" type="Button" parent="EncounterDetailScroll/EncounterDetail/RecordToolbar"]
-layout_mode = 2
-text = "New Encounter"
+custom_minimum_size = Vector2(0, 30)
 
-[node name="PromptSettings" type="HBoxContainer" parent="EncounterDetailScroll/EncounterDetail"]
+[node name="DuplicateEncounter" type="Button" parent="DocumentMargin/EncounterDocument/RecordToolbar"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 6
-[node name="PromptField" type="VBoxContainer" parent="EncounterDetailScroll/EncounterDetail/PromptSettings"]
+custom_minimum_size = Vector2(0, 30)
+text = "Duplicate"
+tooltip_text = "Create a new encounter from this one"
+
+[node name="EmptyState" parent="DocumentMargin/EncounterDocument" instance=ExtResource("empty")]
+unique_name_in_owner = true
+layout_mode = 2
+kind = "complex"
+covers = Array[NodePath]([NodePath("../RecordToolbar"), NodePath("../EncounterDetailScroll"), NodePath("../DraftFooter")])
+
+[node name="EncounterDetailScroll" type="ScrollContainer" parent="DocumentMargin/EncounterDocument"]
 layout_mode = 2
 size_flags_horizontal = 3
-[node name="Label" type="Label" parent="EncounterDetailScroll/EncounterDetail/PromptSettings/PromptField"]
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+unique_name_in_owner = true
+
+[node name="EncounterDetail" type="VBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.560784, 0.721569, 0.9, 1)
-text = "PROMPT MESSAGE"
-[node name="PromptMessage" type="LineEdit" parent="EncounterDetailScroll/EncounterDetail/PromptSettings/PromptField"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+custom_minimum_size = Vector2(860, 0)
+
+[node name="PromptSettings" type="HBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PromptLabel" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/PromptSettings"]
+layout_mode = 2
+custom_minimum_size = Vector2(70, 30)
+text = "Prompt"
+vertical_alignment = 1
+
+[node name="PromptMessage" type="LineEdit" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/PromptSettings"]
 unique_name_in_owner = true
 layout_mode = 2
 editable = false
+custom_minimum_size = Vector2(640, 30)
+size_flags_horizontal = 0
+theme_override_colors/font_uneditable_color = Color(0.929, 0.957, 0.984, 1)
 placeholder_text = "Choose a message…"
-[node name="FindPrompt" type="Button" parent="EncounterDetailScroll/EncounterDetail/PromptSettings"]
+
+[node name="FindPrompt" type="Button" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/PromptSettings"]
 layout_mode = 2
 text = "Find…"
-[node name="PreviewPrompt" type="Button" parent="EncounterDetailScroll/EncounterDetail/PromptSettings"]
+size_flags_vertical = 8
+custom_minimum_size = Vector2(0, 30)
+
+[node name="PreviewPrompt" type="Button" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/PromptSettings"]
 layout_mode = 2
 text = "Preview"
-[node name="EditPrompt" type="Button" parent="EncounterDetailScroll/EncounterDetail/PromptSettings"]
+size_flags_vertical = 8
+custom_minimum_size = Vector2(0, 30)
+
+[node name="EditPrompt" type="Button" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/PromptSettings"]
 layout_mode = 2
 text = "Edit String"
-[node name="CanBackOut" type="CheckBox" parent="EncounterDetailScroll/EncounterDetail/PromptSettings"]
+size_flags_vertical = 8
+custom_minimum_size = Vector2(0, 30)
+
+[node name="PromptOptions" type="HBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Can back out"
-[node name="MaximumTimes" type="SpinBox" parent="EncounterDetailScroll/EncounterDetail/PromptSettings"]
+theme_override_constants/separation = 8
+
+[node name="OptionsLabel" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/PromptOptions"]
+layout_mode = 2
+custom_minimum_size = Vector2(70, 30)
+text = "Options"
+vertical_alignment = 1
+
+[node name="CanBackOut" type="CheckBox" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/PromptOptions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Player can back out"
+size_flags_vertical = 8
+custom_minimum_size = Vector2(0, 30)
+
+[node name="MaximumTimes" type="SpinBox" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/PromptOptions"]
+tooltip_text = "How many times the party may try; after the final failed attempt the encounter runs Result 3."
 unique_name_in_owner = true
 custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
 min_value = -128.0
 max_value = 127.0
 prefix = "Attempts  "
-[node name="TechnicalDetails" type="Button" parent="EncounterDetailScroll/EncounterDetail/PromptSettings"]
-layout_mode = 2
-toggle_mode = true
-text = "Technical details"
-[node name="TechnicalText" type="Label" parent="EncounterDetailScroll/EncounterDetail"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
-autowrap_mode = 2
+size_flags_vertical = 8
 
-[node name="ResponseHeading" type="Label" parent="EncounterDetailScroll/EncounterDetail"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.839216, 0.721569, 0.458824, 1)
-text = "RESPONSE AUTHORING  ·  ORDERED CLASSIC FIELDS"
-[node name="ResponseColumns" type="GridContainer" parent="EncounterDetailScroll/EncounterDetail"]
-layout_mode = 2
-columns = 2
-theme_override_constants/separation = 6
-
-[node name="PhysicalPanel" type="PanelContainer" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns"]
+[node name="OptionsHelp" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/PromptOptions"]
 layout_mode = 2
 size_flags_horizontal = 3
-[node name="Layout" type="VBoxContainer" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/PhysicalPanel"]
+text = "Attempts: how many tries the party gets; after the last failure the encounter runs Result 3."
+vertical_alignment = 1
+text_overrun_behavior = 3
+theme_type_variation = &"EncounterHint"
+
+[node name="ResponseHeading" type="HBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail"]
 layout_mode = 2
-[node name="Header" type="HBoxContainer" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/PhysicalPanel/Layout"]
+theme_override_constants/separation = 8
+
+[node name="ResponseTitle" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseHeading"]
 layout_mode = 2
-[node name="Title" type="Label" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/PhysicalPanel/Layout/Header"]
+theme_type_variation = &"EncounterSection"
+text = "PLAYER RESPONSES"
+
+[node name="ResponseHint" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseHeading"]
+layout_mode = 2
+theme_type_variation = &"EncounterHint"
+text = "Each test sends the party to one of four results"
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+
+[node name="ResponseColumns" type="GridContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail"]
+layout_mode = 2
+columns = 4
+theme_override_constants/separation = 6
+
+[node name="PhysicalPanel" type="PanelContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns"]
+size_flags_vertical = 0
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(250, 0)
+
+[node name="Layout" type="VBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/PhysicalPanel"]
+layout_mode = 2
+
+[node name="Header" type="HBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/PhysicalPanel/Layout"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/PhysicalPanel/Layout/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.94, 0.49, 0.49, 1)
-text = "PHYSICAL · EXACT SET"
-[node name="PhysicalResult" type="OptionButton" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/PhysicalPanel/Layout/Header"]
+text = "PHYSICAL ACTIONS"
+
+[node name="PhysicalOutcome" type="HBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/PhysicalPanel/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="OutcomeLabel" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/PhysicalPanel/Layout/PhysicalOutcome"]
+layout_mode = 2
+theme_type_variation = &"EncounterFieldLabel"
+text = "Exact match runs"
+vertical_alignment = 1
+
+[node name="PhysicalResult" type="OptionButton" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/PhysicalPanel/Layout/PhysicalOutcome"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(105, 0)
 layout_mode = 2
-[node name="PhysicalRows" type="VBoxContainer" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/PhysicalPanel/Layout"]
+size_flags_horizontal = 3
+
+[node name="PhysicalRows" type="VBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/PhysicalPanel/Layout"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 2
-[node name="Hint" type="Label" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/PhysicalPanel/Layout"]
+
+[node name="AddPhysicalAction" type="Button" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/PhysicalPanel/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 30)
+alignment = 0
+text = "+ Add physical action"
+
+[node name="Hint" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/PhysicalPanel/Layout"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
-text = "Success requires exactly the checked actions."
+text = "Succeeds only when the party picks exactly the checked actions."
 autowrap_mode = 2
 
-[node name="MagicPanel" type="PanelContainer" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns"]
+[node name="MagicPanel" type="PanelContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns"]
+size_flags_vertical = 0
 layout_mode = 2
 size_flags_horizontal = 3
-[node name="Layout" type="VBoxContainer" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/MagicPanel"]
+
+[node name="Layout" type="VBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/MagicPanel"]
 layout_mode = 2
-[node name="Title" type="Label" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/MagicPanel/Layout"]
+
+[node name="Title" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/MagicPanel/Layout"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.94, 0.76, 0.3, 1)
-text = "MAGIC · 10 ORDERED TESTS"
-[node name="MagicRows" type="VBoxContainer" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/MagicPanel/Layout"]
+text = "SPELLS"
+
+[node name="MagicRows" type="VBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/MagicPanel/Layout"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 2
-[node name="Hint" type="Label" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/MagicPanel/Layout"]
+
+[node name="AddSpellTest" type="Button" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/MagicPanel/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 30)
+text = "+ Add test"
+alignment = 0
+
+[node name="Hint" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/MagicPanel/Layout"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
-text = "Slot 1 enables Cast Spell / Use Scroll."
+text = "Checked in order. The first test enables Cast Spell and Use Scroll."
 autowrap_mode = 2
 
-[node name="ItemPanel" type="PanelContainer" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns"]
+[node name="ItemPanel" type="PanelContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns"]
+size_flags_vertical = 0
 layout_mode = 2
 size_flags_horizontal = 3
-[node name="Layout" type="VBoxContainer" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/ItemPanel"]
+
+[node name="Layout" type="VBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/ItemPanel"]
 layout_mode = 2
-[node name="Title" type="Label" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/ItemPanel/Layout"]
+
+[node name="Title" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/ItemPanel/Layout"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.49, 0.79, 0.64, 1)
-text = "ITEMS · 5 ORDERED TESTS"
-[node name="ItemRows" type="VBoxContainer" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/ItemPanel/Layout"]
+text = "ITEMS"
+
+[node name="ItemRows" type="VBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/ItemPanel/Layout"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 2
-[node name="Hint" type="Label" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/ItemPanel/Layout"]
+
+[node name="AddItemTest" type="Button" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/ItemPanel/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 30)
+text = "+ Add test"
+alignment = 0
+
+[node name="Hint" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/ItemPanel/Layout"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
-text = "Slot 1 enables Use Item; unmatched → Result 4."
+text = "Checked in order. The first test enables Use Item; no match runs Result 4."
 autowrap_mode = 2
 
-[node name="TypedRoguePanel" type="PanelContainer" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns"]
+[node name="TypedRoguePanel" type="PanelContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns"]
+size_flags_vertical = 0
 layout_mode = 2
 size_flags_horizontal = 3
-[node name="Layout" type="VBoxContainer" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel"]
+
+[node name="Layout" type="VBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel"]
 tooltip_text = "Classic lowercases input and compares only up to the first authored space."
 layout_mode = 2
 theme_override_constants/separation = 5
-[node name="TypedTitle" type="Label" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
+
+[node name="TypedTitle" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74, 0.49, 1, 1)
-text = "TYPED REPLY"
-[node name="TypedReply" type="LineEdit" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
+text = "TYPED WORD"
+
+[node name="TypedReply" type="LineEdit" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
 unique_name_in_owner = true
 layout_mode = 2
 placeholder_text = "Type the accepted word…"
-[node name="TypedTools" type="HBoxContainer" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
+
+[node name="TypedTools" type="HBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
 layout_mode = 2
-[node name="TypedCount" type="Label" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/TypedTools"]
+
+[node name="TypedCount" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/TypedTools"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-text = "0 / 39 bytes"
-[node name="Lowercase" type="Button" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/TypedTools"]
+text = "0/39"
+
+[node name="Lowercase" type="Button" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/TypedTools"]
 layout_mode = 2
-text = "lowercase"
-[node name="TypedResult" type="OptionButton" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/TypedTools"]
+text = "Lowercase"
+tooltip_text = "Classic lowercases what the player types before comparing, so an uppercase letter here can never match."
+
+[node name="TypedOutcome" type="HBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TypedOutcomeLabel" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/TypedOutcome"]
+layout_mode = 2
+theme_type_variation = &"EncounterFieldLabel"
+text = "Match runs"
+vertical_alignment = 1
+
+[node name="TypedResult" type="OptionButton" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/TypedOutcome"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(105, 0)
 layout_mode = 2
-[node name="TypedHint" type="Label" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
+size_flags_horizontal = 3
+
+[node name="TypedHint" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
 visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
-text = "Classic lowercases input; matching stops at the first authored space."
+text = "Matching ignores case and stops at the first space."
 autowrap_mode = 2
-[node name="RogueTitle" type="Label" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
+
+[node name="RogueTitle" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.41, 0.78, 0.91, 1)
 text = "ROGUE ACTION"
-[node name="RogueEnabled" type="CheckBox" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
+
+[node name="RogueEnabled" type="CheckBox" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Enable Special / Rogue response"
-[node name="RogueChoice" type="Button" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
+text = "Offer a Rogue action"
+
+[node name="RogueRow" type="HBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RogueLabel" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/RogueRow"]
+layout_mode = 2
+theme_type_variation = &"EncounterFieldLabel"
+text = "Rogue encounter"
+vertical_alignment = 1
+
+[node name="RogueChoice" type="Button" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/RogueRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Choose Rogue Encounter…"
-[node name="RoguePreview" type="Label" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
+alignment = 0
+size_flags_horizontal = 3
+
+[node name="OpenRogue" type="Button" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/RogueRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Open"
+custom_minimum_size = Vector2(0, 30)
+tooltip_text = "Open the chosen Rogue Encounter. Offer a Rogue action and choose one first."
+
+[node name="RogueState" type="HBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RogueStateLabel" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/RogueState"]
+layout_mode = 2
+theme_type_variation = &"EncounterFieldLabel"
+text = "State"
+vertical_alignment = 1
+
+[node name="RoguePreview" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/RogueState"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.49, 0.79, 0.64, 1)
 text = "Disabled"
 autowrap_mode = 2
-[node name="RogueTools" type="HBoxContainer" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
-layout_mode = 2
-[node name="RogueReset" type="CheckBox" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/RogueTools"]
-unique_name_in_owner = true
-layout_mode = 2
 size_flags_horizontal = 3
-text = "Reset flag"
-[node name="OpenRogue" type="Button" parent="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/RogueTools"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Open"
 
-[node name="ResultHeader" type="HBoxContainer" parent="EncounterDetailScroll/EncounterDetail"]
+[node name="RogueTools" type="HBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout"]
 layout_mode = 2
-[node name="ResultTitle" type="Label" parent="EncounterDetailScroll/EncounterDetail/ResultHeader"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.839216, 0.721569, 0.458824, 1)
-text = "RESULT PROGRAMS  ·  FOUR COLUMNS × EIGHT ORDERED STEPS"
-[node name="PreviewSound" type="Button" parent="EncounterDetailScroll/EncounterDetail/ResultHeader"]
-layout_mode = 2
-text = "Preview Sound"
-[node name="OpenCodeHelper" type="Button" parent="EncounterDetailScroll/EncounterDetail/ResultHeader"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Code Helper"
-[node name="OpenManual" type="Button" parent="EncounterDetailScroll/EncounterDetail/ResultHeader"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Manual §17"
-[node name="ResultColumns" type="HBoxContainer" parent="EncounterDetailScroll/EncounterDetail"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 485)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
-[node name="Result1" type="PanelContainer" parent="EncounterDetailScroll/EncounterDetail/ResultColumns"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-[node name="Steps" type="VBoxContainer" parent="EncounterDetailScroll/EncounterDetail/ResultColumns/Result1"]
-layout_mode = 2
-[node name="Heading" type="Label" parent="EncounterDetailScroll/EncounterDetail/ResultColumns/Result1/Steps"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.839216, 0.721569, 0.458824, 1)
-text = "RESULT 1"
-[node name="Step1" type="Button" parent="EncounterDetailScroll/EncounterDetail/ResultColumns/Result1/Steps"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-alignment = 0
-[node name="Step2" type="Button" parent="EncounterDetailScroll/EncounterDetail/ResultColumns/Result1/Steps"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-alignment = 0
-[node name="Step3" type="Button" parent="EncounterDetailScroll/EncounterDetail/ResultColumns/Result1/Steps"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-alignment = 0
-[node name="Step4" type="Button" parent="EncounterDetailScroll/EncounterDetail/ResultColumns/Result1/Steps"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-alignment = 0
-[node name="Step5" type="Button" parent="EncounterDetailScroll/EncounterDetail/ResultColumns/Result1/Steps"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-alignment = 0
-[node name="Step6" type="Button" parent="EncounterDetailScroll/EncounterDetail/ResultColumns/Result1/Steps"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-alignment = 0
-[node name="Step7" type="Button" parent="EncounterDetailScroll/EncounterDetail/ResultColumns/Result1/Steps"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-alignment = 0
-[node name="Step8" type="Button" parent="EncounterDetailScroll/EncounterDetail/ResultColumns/Result1/Steps"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-alignment = 0
-[node name="Result2Column" parent="EncounterDetailScroll/EncounterDetail/ResultColumns" instance=ExtResource("3")]
-unique_name_in_owner = true
-[node name="Result3Column" parent="EncounterDetailScroll/EncounterDetail/ResultColumns" instance=ExtResource("3")]
-unique_name_in_owner = true
-[node name="Result4Column" parent="EncounterDetailScroll/EncounterDetail/ResultColumns" instance=ExtResource("3")]
-unique_name_in_owner = true
 
-[node name="FlowSummary" type="Button" parent="EncounterDetailScroll/EncounterDetail"]
+[node name="RogueReset" type="CheckBox" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/RogueTools"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Reset the Rogue flag after use"
+
+[node name="ResultHeader" type="HBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail"]
+layout_mode = 2
+unique_name_in_owner = true
+theme_override_constants/separation = 8
+
+[node name="ResultTitle" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResultHeader"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "RESULT PROGRAMS"
+theme_type_variation = &"EncounterSection"
+
+[node name="ResultHint" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResultHeader"]
+layout_mode = 2
+theme_type_variation = &"EncounterHint"
+text = "Click a step to edit it · each result holds up to eight steps"
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+
+[node name="PreviewSound" type="Button" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResultHeader"]
+layout_mode = 2
+text = "Preview step sound"
+custom_minimum_size = Vector2(0, 30)
+tooltip_text = "Play the sound of the selected Play Sound step"
+
+[node name="OpenCodeHelper" type="Button" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResultHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Action help"
+custom_minimum_size = Vector2(0, 30)
+tooltip_text = "Explain the Classic action of the selected step"
+
+[node name="OpenManual" type="Button" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResultHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Divinity manual"
+custom_minimum_size = Vector2(0, 30)
+tooltip_text = "Open the Divinity manual page for this encounter type"
+
+[node name="ResultColumns" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail" instance=ExtResource("3")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="EnhancedResultSection" type="VBoxContainer" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("5")
+
+[node name="FlowSummary" type="Button" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail"]
 layout_mode = 2
 text = "▸  RESULT FLOW SUMMARY"
 alignment = 0
-[node name="FlowText" type="Label" parent="EncounterDetailScroll/EncounterDetail"]
+
+[node name="FlowText" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.615686, 0.811765, 1, 1)
 autowrap_mode = 2
-[node name="StatusRow" type="HBoxContainer" parent="EncounterDetailScroll/EncounterDetail"]
+
+[node name="TechnicalDetails" type="Button" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail"]
 layout_mode = 2
-[node name="EncounterDraftValidation" type="Label" parent="EncounterDetailScroll/EncounterDetail/StatusRow"]
+toggle_mode = true
+text = "▸  Developer details"
+unique_name_in_owner = true
+flat = true
+alignment = 0
+theme_override_colors/font_color = Color(0.557, 0.62, 0.682, 1)
+size_flags_horizontal = 0
+
+[node name="TechnicalText" type="Label" parent="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
+autowrap_mode = 2
+
+[node name="DraftFooter" type="PanelContainer" parent="DocumentMargin/EncounterDocument"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"EncounterFooter"
+
+[node name="StatusRow" type="HBoxContainer" parent="DocumentMargin/EncounterDocument/DraftFooter"]
+layout_mode = 2
+unique_name_in_owner = true
+theme_override_constants/separation = 8
+
+[node name="DraftState" type="Label" parent="DocumentMargin/EncounterDocument/DraftFooter/StatusRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(170, 0)
+text = "No unapplied changes"
+vertical_alignment = 1
+
+[node name="EncounterDraftValidation" type="Label" parent="DocumentMargin/EncounterDocument/DraftFooter/StatusRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-[node name="ApplyEncounter" type="Button" parent="EncounterDetailScroll/EncounterDetail/StatusRow"]
+text_overrun_behavior = 3
+vertical_alignment = 1
+
+[node name="GoToIssue" type="Button" parent="DocumentMargin/EncounterDocument/DraftFooter/StatusRow"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Apply Complex Encounter  Ctrl+Enter"
-[node name="CompileEncounterSlice" type="Button" parent="EncounterDetailScroll/EncounterDetail/StatusRow"]
+visible = false
+custom_minimum_size = Vector2(0, 30)
+text = "Go to first"
+tooltip_text = "Show the field with the first problem"
+
+[node name="ReopenEncounter" type="Button" parent="DocumentMargin/EncounterDocument/DraftFooter/StatusRow"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+custom_minimum_size = Vector2(0, 30)
+text = "Reopen"
+tooltip_text = "Load the record and its result steps again, discarding unapplied edits"
+
+[node name="RevertEncounter" type="Button" parent="DocumentMargin/EncounterDocument/DraftFooter/StatusRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 30)
+text = "Revert"
+tooltip_text = "Discard unapplied changes to this encounter"
+
+[node name="CompileEncounterSlice" type="Button" parent="DocumentMargin/EncounterDocument/DraftFooter/StatusRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Validate + Compile"
+custom_minimum_size = Vector2(0, 30)
+
+[node name="ApplyEncounter" type="Button" parent="DocumentMargin/EncounterDocument/DraftFooter/StatusRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Apply encounter"
+tooltip_text = "Apply this encounter draft (Ctrl+Enter)"
+theme_type_variation = &"EncounterPrimary"
+custom_minimum_size = Vector2(0, 30)
 
 [node name="PromptPicker" type="PopupPanel" parent="."]
 unique_name_in_owner = true
 size = Vector2i(620, 430)
+
 [node name="Layout" type="VBoxContainer" parent="PromptPicker"]
 anchors_preset = 15
 anchor_right = 1.0
@@ -372,10 +628,12 @@ offset_left = 10.0
 offset_top = 10.0
 offset_right = -10.0
 offset_bottom = -10.0
+
 [node name="Search" type="LineEdit" parent="PromptPicker/Layout"]
 unique_name_in_owner = true
 layout_mode = 2
 placeholder_text = "Search messages by number or text…"
+
 [node name="Results" type="ItemList" parent="PromptPicker/Layout"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -384,6 +642,7 @@ size_flags_vertical = 3
 [node name="ResponsePicker" type="PopupPanel" parent="."]
 unique_name_in_owner = true
 size = Vector2i(680, 480)
+
 [node name="Layout" type="VBoxContainer" parent="ResponsePicker"]
 anchors_preset = 15
 anchor_right = 1.0
@@ -392,14 +651,17 @@ offset_left = 10.0
 offset_top = 10.0
 offset_right = -10.0
 offset_bottom = -10.0
+
 [node name="ResponsePickerHeading" type="Label" parent="ResponsePicker/Layout"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "CHOOSE CONTENT"
+
 [node name="ResponsePickerSearch" type="LineEdit" parent="ResponsePicker/Layout"]
 unique_name_in_owner = true
 layout_mode = 2
 placeholder_text = "Search by name or ID…"
+
 [node name="ResponsePickerResults" type="ItemList" parent="ResponsePicker/Layout"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -407,29 +669,58 @@ size_flags_vertical = 3
 
 [node name="SimpleEncounterStepDialog" parent="." instance=ExtResource("2")]
 unique_name_in_owner = true
+
 [node name="SimpleEncounterCopyDialog" parent="." instance=ExtResource("4")]
 unique_name_in_owner = true
 
-[connection signal="text_changed" from="EncounterMaster/EncounterSearch" to="." method="_on_search_changed"]
-[connection signal="item_selected" from="EncounterMaster/EncounterCollection" to="." method="_select_summary"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/RecordToolbar/PreviousEncounter" to="." method="_previous"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/RecordToolbar/NextEncounter" to="." method="_next"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/RecordToolbar/CopyEncounter" to="." method="_copy"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/RecordToolbar/NewEncounter" to="." method="_create"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/PromptSettings/FindPrompt" to="." method="_find_prompt"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/PromptSettings/PreviewPrompt" to="." method="_preview_prompt"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/PromptSettings/EditPrompt" to="." method="_edit_prompt"]
-[connection signal="toggled" from="EncounterDetailScroll/EncounterDetail/PromptSettings/TechnicalDetails" to="." method="_toggle_technical"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/TypedTools/Lowercase" to="." method="_lowercase_typed"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/RogueChoice" to="." method="_choose_rogue"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/RogueTools/OpenRogue" to="." method="_open_rogue"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/ResultHeader/PreviewSound" to="." method="_preview_selected_sound"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/ResultHeader/OpenCodeHelper" to="." method="_open_code_helper"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/ResultHeader/OpenManual" to="." method="_open_manual"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/FlowSummary" to="." method="_toggle_flow"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/StatusRow/ApplyEncounter" to="." method="commit_selected"]
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/StatusRow/CompileEncounterSlice" to="." method="_on_compile_pressed"]
+[connection signal="text_changed" from="EncounterMaster/MasterLayout/EncounterSearch" to="." method="_on_search_changed"]
 
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/RecordToolbar/Callers" to="." method="emit_signal" binds= ["discovery_requested", "incoming"]]
+[connection signal="item_selected" from="EncounterMaster/MasterLayout/EncounterCollection" to="." method="_select_summary"]
 
-[connection signal="pressed" from="EncounterDetailScroll/EncounterDetail/RecordToolbar/ViewFlow" to="." method="emit_signal" binds= ["discovery_requested", "flow"]]
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/RecordToolbar/PreviousEncounter" to="." method="_previous"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/RecordToolbar/NextEncounter" to="." method="_next"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/RecordToolbar/CopyEncounter" to="." method="_copy"]
+
+[connection signal="pressed" from="EncounterMaster/MasterLayout/MasterHeader/NewEncounter" to="." method="_create"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/PromptSettings/FindPrompt" to="." method="_find_prompt"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/PromptSettings/PreviewPrompt" to="." method="_preview_prompt"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/PromptSettings/EditPrompt" to="." method="_edit_prompt"]
+
+[connection signal="toggled" from="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/TechnicalDetails" to="." method="_toggle_technical"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/TypedTools/Lowercase" to="." method="_lowercase_typed"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/RogueRow/RogueChoice" to="." method="_choose_rogue"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResponseColumns/TypedRoguePanel/Layout/RogueRow/OpenRogue" to="." method="_open_rogue"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResultHeader/PreviewSound" to="." method="_preview_selected_sound"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResultHeader/OpenCodeHelper" to="." method="_open_code_helper"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/ResultHeader/OpenManual" to="." method="_open_manual"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/EncounterDetailScroll/EncounterDetail/FlowSummary" to="." method="_toggle_flow"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/DraftFooter/StatusRow/ApplyEncounter" to="." method="commit_selected"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/DraftFooter/StatusRow/CompileEncounterSlice" to="." method="_on_compile_pressed"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/RecordToolbar/Callers" to="." method="emit_signal" binds= ["discovery_requested", "incoming"]]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/RecordToolbar/ViewFlow" to="." method="emit_signal" binds= ["discovery_requested", "flow"]]
+
+[connection signal="create_requested" from="DocumentMargin/EncounterDocument/EmptyState" to="." method="_create"]
+
+[connection signal="scenario_actions_requested" from="DocumentMargin/EncounterDocument/EmptyState" to="." method="emit_signal" binds= ["scenario_action_open_requested", ""]]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/DraftFooter/StatusRow/RevertEncounter" to="." method="discard_draft"]
+
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/DraftFooter/StatusRow/GoToIssue" to="." method="_go_to_issue"]
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/RecordToolbar/DuplicateEncounter" to="." method="_duplicate"]
+[connection signal="pressed" from="DocumentMargin/EncounterDocument/DraftFooter/StatusRow/ReopenEncounter" to="." method="reopen_after_refusal"]

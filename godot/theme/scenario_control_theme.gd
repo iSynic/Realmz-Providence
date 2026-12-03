@@ -66,6 +66,36 @@ func _rebuild() -> void:
 		set_type_variation(variation, "Label")
 	set_color("font_color", "ScenarioSecondary", colors[4])
 	set_color("font_color", "ScenarioDiagnostic", colors[7])
+	# Page titles use page_title.tscn directly so nested workbench themes cannot shrink them.
+	var sans := PackedStringArray(["Source Sans 3", "Segoe UI"])
+	set_type_variation("SectionHeading", "Label")
+	set_font("font", "SectionHeading", preload("res://theme/control_fonts.gd").get_font(sans, 600))
+	set_font_size("font_size", "SectionHeading", 12)
+	set_color("font_color", "SectionHeading", colors[6])
+
+
+# One primary action palette for every workbench theme built on this one: fill, accent,
+# then the muted fill, line and text of a disabled primary action.
+const PRIMARY_ACTION := {
+	"dark": ["10283d", "9dcfff", "171b20", "27313c", "9eb1c2"],
+	"light": ["ddefff", "005fa8", "e9eef3", "b6c3ce", "42596e"],
+	"high-contrast": ["003866", "7ad7ff", "131313", "ffffff", "ffffff"],
+}
+
+
+# Normal, hover and pressed share the primary fill; muted_disabled drops the accent fill so a
+# disabled primary action cannot read as available.
+func add_primary_action(variation: String, padding: float, muted_disabled := true) -> void:
+	if not PRIMARY_ACTION.has(mode): return
+	var c: Array = PRIMARY_ACTION[mode].map(func(hex: String): return Color(hex))
+	set_type_variation(variation, "Button")
+	set_stylebox("normal", variation, make_panel_style(c[0], c[1], 1, padding, 12))
+	# A pale light-theme fill cannot lighten visibly, so its hover darkens instead.
+	var hover: Color = c[0].lightened(0.12) if c[0].get_luminance() < 0.5 else c[0].darkened(0.08)
+	set_stylebox("hover", variation, make_panel_style(hover, c[1], 1, padding, 12))
+	set_stylebox("pressed", variation, make_panel_style(c[0].darkened(0.15), c[1], 1, padding, 12))
+	set_stylebox("disabled", variation, make_panel_style(c[2] if muted_disabled else c[0], c[3], 1, padding, 12))
+	if muted_disabled: set_color("font_disabled_color", variation, Color(c[4], 0.55))
 
 
 func make_panel_style(fill: Color, border: Color, width: int, vertical: float, horizontal := 8.0, radius := 4) -> StyleBoxFlat:

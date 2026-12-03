@@ -1,6 +1,23 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
+[ext_resource type="PackedScene" path="res://src/page_title.tscn" id="page_title"]
 [ext_resource type="Script" path="res://src/source_evidence_workbench.gd" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="DeveloperBannerStyle"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+bg_color = Color(0.0784314, 0.0705882, 0.101961, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.227451, 0.192157, 0.313725, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
 
 [node name="TechnicalDetails" type="VBoxContainer"]
 layout_mode = 2
@@ -9,65 +26,73 @@ size_flags_vertical = 3
 script = ExtResource("1")
 theme_override_constants/separation = 10
 
-[node name="DiagnosticRoutes" type="HBoxContainer" parent="."]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="IssuesRoute" type="Button" parent="DiagnosticRoutes"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Issues"
-custom_minimum_size = Vector2(0, 30)
-
-[node name="RecordsRoute" type="Button" parent="DiagnosticRoutes"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Decoded Records"
-custom_minimum_size = Vector2(0, 30)
-
-[node name="EvidenceRoute" type="Button" parent="DiagnosticRoutes"]
-unique_name_in_owner = true
+[node name="PageTitle" parent="." instance=ExtResource("page_title")]
 layout_mode = 2
 text = "Technical Details"
-custom_minimum_size = Vector2(0, 30)
 
-[node name="Purpose" type="Label" parent="."]
-visible = false
+[node name="DeveloperBanner" type="PanelContainer" parent="."]
 unique_name_in_owner = true
 layout_mode = 2
-text = ""
-theme_type_variation = &"ItemContext"
+theme_override_styles/panel = SubResource("DeveloperBannerStyle")
 
-[node name="Body" type="HBoxContainer" parent="."]
+[node name="Row" type="HBoxContainer" parent="DeveloperBanner"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Tag" type="Label" parent="DeveloperBanner/Row"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.662745, 0.607843, 0.815686, 1)
+theme_override_font_sizes/font_size = 11
+text = "DEVELOPER DIAGNOSTICS"
+
+[node name="DeveloperPurpose" type="Label" parent="DeveloperBanner/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.619608, 0.694118, 0.760784, 1)
+theme_override_font_sizes/font_size = 12
+text = "Imported Classic files kept byte-for-byte for compatibility. Nothing here changes the scenario."
+autowrap_mode = 3
+
+[node name="AuthoredEmpty" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+alignment = 1
+theme_override_constants/separation = 12
+
+[node name="AuthoredMessage" type="Label" parent="AuthoredEmpty"]
+layout_mode = 2
+text = "This scenario was created here, so it has no imported Classic files."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="AuthoredAssets" type="Button" parent="AuthoredEmpty"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(0, 30)
+text = "Open Scenario Assets"
+
+[node name="Body" type="HSplitContainer" parent="."]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="CatalogPanel" type="PanelContainer" parent="Body"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 0
+size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.0
-custom_minimum_size = Vector2(510,0)
+custom_minimum_size = Vector2(420,0)
 theme_type_variation = &"ItemPanel"
 
 [node name="Catalog" type="VBoxContainer" parent="Body/CatalogPanel"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 10
-
-[node name="CatalogHeading" type="Label" parent="Body/CatalogPanel/Catalog"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "RETAINED CLASSIC SOURCES"
-theme_type_variation = &"StoryMacroHeading"
-
-[node name="CatalogScope" type="Label" parent="Body/CatalogPanel/Catalog"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Imported originals · read-only preservation"
-theme_type_variation = &"ItemContext"
 
 [node name="Facets" type="HBoxContainer" parent="Body/CatalogPanel/Catalog"]
 unique_name_in_owner = true
@@ -116,7 +141,7 @@ horizontal_scroll_mode = 0
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 7
+theme_override_constants/separation = 0
 
 [node name="CatalogPager" type="HBoxContainer" parent="Body/CatalogPanel/Catalog"]
 unique_name_in_owner = true
@@ -161,7 +186,8 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.2
 theme_type_variation = &"ItemPanel"
-custom_minimum_size = Vector2(550, 0)
+custom_minimum_size = Vector2(380, 0)
+metadata/max_width = 560.0
 
 [node name="Inspector" type="VBoxContainer" parent="Body/InspectorPanel"]
 unique_name_in_owner = true
@@ -171,7 +197,7 @@ theme_override_constants/separation = 12
 [node name="InspectorHeading" type="Label" parent="Body/InspectorPanel/Inspector"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "TECHNICAL DETAILS"
+text = "SELECTED SOURCE"
 theme_type_variation = &"StoryMacroHeading"
 
 [node name="DetailScroll" type="ScrollContainer" parent="Body/InspectorPanel/Inspector"]

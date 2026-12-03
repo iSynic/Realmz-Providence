@@ -1,4 +1,5 @@
 use super::*;
+use crate::history_steps::confirmed;
 use crate::{dispatch_result_with_store, transport::serve_io};
 use providence_core::{
     model::{ClassicSourceBlob, ProjectSnapshot, StableId},
@@ -174,10 +175,10 @@ fn repair_preview_is_bounded_and_repaired_history_survives_reopen() {
     );
     assert_eq!(reopened.snapshot().scenario_spells.len(), 105);
     assert_eq!(reopened.undo_history().len(), 1);
-    crate::dispatch_result(&mut reopened, "history.undo", json!({"expectedRevision":1})).unwrap();
+    crate::dispatch_result(&mut reopened, "history.undo", confirmed(1)).unwrap();
     assert_eq!(reopened.snapshot().import_interpretation_version, 0);
     assert!(reopened.snapshot().scenario_spells.is_empty());
-    crate::dispatch_result(&mut reopened, "history.redo", json!({"expectedRevision":2})).unwrap();
+    crate::dispatch_result(&mut reopened, "history.redo", confirmed(2)).unwrap();
     assert_eq!(reopened.snapshot().scenario_spells.len(), 105);
 }
 
@@ -285,6 +286,6 @@ fn a_lost_repair_reply_does_not_lose_the_durable_change_or_undo() {
     assert_eq!(reopened.revision().0, 1);
     assert_eq!(reopened.snapshot().scenario_spells.len(), 105);
     assert_eq!(reopened.undo_history().len(), 1);
-    crate::dispatch_result(&mut reopened, "history.undo", json!({"expectedRevision":1})).unwrap();
+    crate::dispatch_result(&mut reopened, "history.undo", confirmed(1)).unwrap();
     assert!(reopened.snapshot().scenario_spells.is_empty());
 }

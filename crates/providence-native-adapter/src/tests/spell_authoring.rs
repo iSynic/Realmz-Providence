@@ -52,6 +52,21 @@ fn spell_draft_commands_create_validate_apply_acknowledge_save_reopen_and_compil
         json!({"expectedRevision":0,"draft":draft}),
     );
     assert_eq!(prepared["valid"], true);
+    let mut invalid = draft.clone();
+    invalid["definition"]["damageMin"] = json!(9);
+    invalid["definition"]["damageMax"] = json!(2);
+    let rejected = exchange(
+        &mut session,
+        &store,
+        "spell.draft.prepare",
+        json!({"expectedRevision":0,"draft":invalid}),
+    );
+    assert_eq!(rejected["valid"], false);
+    assert_eq!(
+        rejected["fieldIssues"][0]["field"],
+        json!(["definition", "damageMin"]),
+        "{rejected}"
+    );
     let params = json!({"expectedRevision":0,"draft":draft,"operationId":"b".repeat(64)});
     let applied = exchange(&mut session, &store, "spell.draft.apply", params.clone());
     assert_eq!(applied["document"]["definition"]["cost"], 255);
@@ -95,14 +110,14 @@ fn assert_spell_reopen_compile_and_history(project: &std::path::Path) {
         &mut reopened,
         &store,
         "history.undo",
-        json!({"expectedRevision":1}),
+        json!({"expectedRevision":1,"confirmOtherClient":true}),
     );
     assert!(reopened.snapshot().scenario_spells.is_empty());
     exchange(
         &mut reopened,
         &store,
         "history.redo",
-        json!({"expectedRevision":2}),
+        json!({"expectedRevision":2,"confirmOtherClient":true}),
     );
     assert_eq!(
         reopened.snapshot().scenario_spells[104].definition.name,

@@ -15,7 +15,11 @@ pub(super) fn dispatch(
     params: Value,
 ) -> Result<Value, String> {
     match method {
-        "item.list" | "item.open" => crate::item_catalog::dispatch(session, None, method, params),
+        // Requests with an open store resolve in stored_routes first; this storeless path
+        // has no retained source bytes, so only whole-definition emptiness applies here.
+        "item.list" | "item.open" => {
+            crate::item_catalog::dispatch(session, None, None, method, params)
+        }
         "item-rules.list" => item_rules_list(session, params),
         "scenario-item-rules.list" => scenario_item_rules_list(session, params),
         "scenario-item.update" => scenario_item_update(session, params),

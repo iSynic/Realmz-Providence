@@ -70,7 +70,7 @@ fn item_draft_fresh_create_edit_durable_reopen_undo_redo_and_classic_text_round_
             &mut reopened,
             &store,
             "history.undo",
-            json!({"expectedRevision": 1})
+            json!({"expectedRevision": 1,"confirmOtherClient":true})
         )["ok"],
         true
     );
@@ -80,7 +80,7 @@ fn item_draft_fresh_create_edit_durable_reopen_undo_redo_and_classic_text_round_
             &mut reopened,
             &store,
             "history.redo",
-            json!({"expectedRevision": 2})
+            json!({"expectedRevision": 2,"confirmOtherClient":true})
         )["ok"],
         true
     );
@@ -213,4 +213,34 @@ fn item_draft_operation_status_identifies_original_intent_without_replaying() {
         false
     );
     assert_eq!(session.revision(), Revision(1));
+}
+
+#[test]
+fn operation_status_matches_an_intent_the_editor_stamped_with_a_record_base() {
+    let temporary = tempfile::tempdir().unwrap();
+    let store = ProjectStore::create(temporary.path(), &fresh()).unwrap();
+    let mut session = EditorSession::new(fresh());
+    let mut draft = allocate(&mut session, &store);
+    draft["definition"]["name"] = json!("Based operation");
+    let retained = json!({"expectedRevision": 0, "operationId": "3".repeat(64), "draft": draft});
+    let mut sent = retained.clone();
+    sent["baseRevision"] = json!(0);
+    assert_eq!(
+        exchange(&mut session, &store, "item.draft.apply", sent)["ok"],
+        true
+    );
+    let mut params = json!({"operationId": "3".repeat(64), "domain": "project",
+        "expectedIntent": {"method": "item.draft.apply", "params": retained}});
+    let receipt = exchange(
+        &mut session,
+        &store,
+        "item.operation.status",
+        params.clone(),
+    );
+    assert_eq!(receipt["result"]["outcome"], "committed");
+    params["expectedIntent"]["params"]["draft"]["definition"]["name"] = json!("Another");
+    assert_eq!(
+        exchange(&mut session, &store, "item.operation.status", params)["result"]["outcome"],
+        "unknown"
+    );
 }

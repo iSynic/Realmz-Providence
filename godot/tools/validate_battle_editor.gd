@@ -16,6 +16,8 @@ func _run() -> void:
 	root.add_child(_editor)
 	_editor.size = Vector2(1600, 900)
 	await process_frame
+	await _create_from_empty()
+	if _failed: return
 	_populate()
 	await _move_and_erase()
 	if _failed: return
@@ -28,6 +30,23 @@ func _run() -> void:
 	print("PROVIDENCE_BATTLE_EDITOR_OK cells=169 move-sign edge-anchor overlap-erase keyboard-delete gesture-cancel teardown preview=lockstep-ready")
 	_editor.queue_free()
 	quit(0)
+
+
+# The create-first card's + New battle must reveal the new draft, not author it out of sight.
+func _create_from_empty() -> void:
+	_editor.set_inventory({"items": [], "offset": 0, "total": 0, "catalogTotal": 0})
+	await process_frame
+	if not _check(_editor.get_node("%BattleEmptyState").visible and not _editor.get_node("AuthorPage/Author").visible and not _editor.get_node("%BattleRecordList").visible and not _editor.get_node("%BattleSearch").visible, "An empty project did not show only the create-first card"): return
+	var requested: Array = []
+	_editor.operation_requested.connect(func(operation): requested.append(operation), CONNECT_ONE_SHOT)
+	_editor.get_node("%CreateFirstBattle").pressed.emit()
+	if not _check(requested == ["new"], "+ New battle did not request a new Battle"): return
+	var grid: Array = []; grid.resize(169); grid.fill(0)
+	_editor.allocate_document({"revision": 0, "allocation": {"battle": {"identity": "battle:0", "nativeId": 0, "grid": grid,
+		"distance": 0.0, "messageBefore": 0, "messageAfter": 0, "battleMacro": 0}}})
+	await process_frame
+	_check(_editor.get_node("AuthorPage/Author").visible and not _editor.get_node("%BattleEmptyState").visible and _editor.get_node("%Distance").has_focus(), "The new Battle draft stayed hidden behind the create-first card")
+	_editor.set_inventory({"items": [], "offset": 0, "total": 1, "catalogTotal": 1})
 
 
 func _populate(grid: Array = []) -> void:

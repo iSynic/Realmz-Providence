@@ -125,7 +125,9 @@ func _ap_placement(shell, map_identity: String) -> void:
 	placement.view.cancel(); await _frames(2)
 	_check(shell._session_view.revision==revision and not placement.has_unapplied_changes(),"AP Cancel changed the map")
 	await _input_click(canvas,Vector2i(17,23)); await _settle(shell)
-	_check(_mutate(shell,"map.create",{"levelType":"land"}),"Competing edit failed")
+	# Another edit to the same map makes the reviewed placement stale; edits to other records do not.
+	var competing := {"identity":map_identity,"x":40,"y":40,"primitive":"column","enabled":true} if map_identity.begins_with("dungeon") else {"identity":map_identity,"x":40,"y":40,"tile":14}
+	_check(_mutate(shell,"dungeon-cell.update-primitive" if map_identity.begins_with("dungeon") else "map.update-cell",competing),"Competing edit failed")
 	await placement.commit_selected(); await _settle(shell)
 	_check(placement.has_unapplied_changes() and placement._pending.is_empty(),"Stale placement created an AP")
 	await placement.review_again(); await _settle(shell)

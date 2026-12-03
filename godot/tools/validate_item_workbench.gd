@@ -30,11 +30,15 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	if not _check(args.size() == 1 and DirAccess.dir_exists_absolute(args[0]), "Expected disposable fixture root"): return
+	if not _check(args.size() == 1 and DirAccess.dir_exists_absolute(args[0]), "Expected disposable fixture root"):
+		_abort()
+		return
 	root.size = Vector2i(1600, 900); root.gui_embed_subwindows = true
 	_bridge = FaultBridge.new(args[0].path_join("settings.cfg"))
 	_operations = ProvidenceEditorOperation.new(); root.add_child(_operations)
-	if not _ok(_bridge.create_project("item-failure-boundaries", args[0].path_join("project"))): return
+	if not _ok(_bridge.create_project("item-failure-boundaries", args[0].path_join("project"))):
+		_abort()
+		return
 	_view = load("res://src/item_editor.tscn").instantiate(); root.add_child(_view); _view.size = Vector2(1600, 900)
 	_controller.initialize(_view, _operations, func(): return {"revision": _revision}, func(response): return response.get("ok", false))
 	_controller.projection_applied.connect(func(change): _revision = int(change.revision))
@@ -42,7 +46,9 @@ func _run() -> void:
 	await _controller._records.review_record("new")
 	_controller._records._review.get_node("%UseDraft").pressed.emit()
 	_name("Initial item")
-	if not _ok(await _view.commit_selected()): return
+	if not _ok(await _view.commit_selected()):
+		_abort()
+		return
 	await _idle()
 	await _read_failure_boundaries()
 	if not _failed: await _lost_apply()
@@ -51,6 +57,12 @@ func _run() -> void:
 	_controller.dispose(); _bridge.stop(); _view.queue_free(); _operations.queue_free(); await process_frame
 	if not _failed: print("PROVIDENCE_ITEM_WORKBENCH_OK real-adapter prepare-read-reconnect confirmed-apply-post-read-failure lost-ack-exact-receipt no-replay locked-filters stale-picker full-form-focus queued-open-origin")
 	quit(1 if _failed else 0)
+
+
+## An early failure must still end the headless run; otherwise it idles until the runner's bound.
+func _abort() -> void:
+	if _bridge: _bridge.stop()
+	quit(1)
 
 
 func _read_failure_boundaries() -> void:

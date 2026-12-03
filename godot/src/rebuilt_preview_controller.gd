@@ -35,6 +35,7 @@ var _cancel_requested := false
 var _inspecting := false
 var _helper_worker: Thread
 var _preparing_bridge
+var settings_path := ProvidenceRebuiltPreviewSettings.SETTINGS_PATH
 
 
 func configure_operations(operations: ProvidenceEditorOperation) -> void:
@@ -116,7 +117,7 @@ func _prepare_and_launch(request: Callable, configuration: Dictionary, target_ar
 	if not bool(compiler.get("ok", false)):
 		return _abort_native("compile.compiler-identity", compiler)
 	var compiler_identity := compiler.get("result", {}) as Dictionary
-	var support := ProvidenceRebuiltPackageContext.resolve(_preparing_bridge.current_application_library_root())
+	var support := ProvidenceRebuiltPackageContext.resolve(_preparing_bridge.current_application_library_root(), settings_path)
 	if not support.get("ok", false): return _abort_native("compile.application-support", support)
 	var params := {
 		"path": package_path,
@@ -336,36 +337,73 @@ func _is_canonical_map_identity(identity: String) -> bool:
 	return parsed >= 0 and identity == "%s:%d" % [kind, parsed]
 
 
-func _resolve_configuration() -> Dictionary:
-	var preview_executable := _resolve_file(
+func describe_resolution() -> Dictionary:
+	var preview := _resolve_file_detail(
 		"PROVIDENCE_REBUILT_PREVIEW_PATH",
+		ProvidenceRebuiltPreviewSettings.KEY_PREVIEW_BRIDGE_PATH,
 		PREVIEW_PATH_SETTING,
-		["providence-rebuilt-preview.exe", "providence-rebuilt-preview"]
+		["providence-rebuilt-preview.exe", "providence-rebuilt-preview"],
+		"Preview bridge"
 	)
-	if preview_executable.is_empty():
-		return {"ok": false, "error": "The Providence–Rebuilt preview bridge was not found. Build or install providence-rebuilt-preview."}
-	var rebuilt_root := _resolve_rebuilt_root()
-	if rebuilt_root.is_empty():
-		return {"ok": false, "error": "Configure the Rebuilt project root before previewing."}
-	var godot_executable := _resolve_godot_executable()
-	if godot_executable.is_empty():
-		return {"ok": false, "error": "Configure the Godot executable used to launch the separate Rebuilt process."}
+	var rebuilt := _resolve_rebuilt_root_detail()
+	var godot := _resolve_godot_executable_detail()
+	var ok := bool(preview.ok) and bool(rebuilt.ok) and bool(godot.ok)
+	var error := ""
+	if not bool(preview.ok):
+		error = str(preview.error)
+	elif not bool(rebuilt.ok):
+		error = str(rebuilt.error)
+	elif not bool(godot.ok):
+		error = str(godot.error)
 	return {
-		"ok": true,
-		"previewExecutable": preview_executable,
-		"rebuiltRoot": rebuilt_root,
-		"godotExecutable": godot_executable,
+		"ok": ok,
+		"error": error,
+		"previewExecutable": str(preview.path),
+		"previewSource": str(preview.source),
+		"previewError": str(preview.error),
+		"rebuiltRoot": str(rebuilt.path),
+		"rebuiltSource": str(rebuilt.source),
+		"rebuiltError": str(rebuilt.error),
+		"godotExecutable": str(godot.path),
+		"godotSource": str(godot.source),
+		"godotError": str(godot.error),
 	}
 
 
-func _resolve_file(environment_key: String, setting_key: String, adjacent_names: Array[String]) -> String:
-	var candidates: Array[String] = []
+func _resolve_configuration() -> Dictionary:
+	var resolved := describe_resolution()
+	if not bool(resolved.ok):
+		return {"ok": false, "error": str(resolved.error)}
+	return {
+		"ok": true,
+		"previewExecutable": str(resolved.previewExecutable),
+		"rebuiltRoot": str(resolved.rebuiltRoot),
+		"godotExecutable": str(resolved.godotExecutable),
+	}
+
+
+func _resolve_file(environment_key: String, setting_key: String, adjacent_names: Array[String], preference_key: String = "") -> String:
+	return str(_resolve_file_detail(environment_key, preference_key, setting_key, adjacent_names, "File").path)
+
+
+func _resolve_file_detail(environment_key: String, preference_key: String, setting_key: String, adjacent_names: Array[String], label: String) -> Dictionary:
 	var environment_path := OS.get_environment(environment_key).strip_edges()
 	if not environment_path.is_empty():
-		candidates.append(environment_path)
+		var normalized_env := environment_path.simplify_path()
+		if FileAccess.file_exists(normalized_env):
+			return {"ok": true, "path": normalized_env, "source": "Environment", "error": ""}
+		return {"ok": false, "path": "", "source": "Environment", "error": "%s from %s was not found: %s" % [label, environment_key, normalized_env]}
+	var saved_path := ProvidenceRebuiltPreviewSettings.get_value(preference_key, settings_path) if not preference_key.is_empty() else ""
+	if not saved_path.is_empty():
+		if FileAccess.file_exists(saved_path):
+			return {"ok": true, "path": saved_path, "source": "Preferences", "error": ""}
+		return {"ok": false, "path": "", "source": "Preferences", "error": "%s saved in Edit → Preferences… was not found: %s" % [label, saved_path]}
 	var setting_path := str(ProjectSettings.get_setting(setting_key, "")).strip_edges()
 	if not setting_path.is_empty():
-		candidates.append(setting_path)
+		var normalized_setting := setting_path.simplify_path()
+		if FileAccess.file_exists(normalized_setting):
+			return {"ok": true, "path": normalized_setting, "source": "Project settings", "error": ""}
+	var candidates: Array[String] = []
 	for file_name in adjacent_names:
 		candidates.append(OS.get_executable_path().get_base_dir().path_join(file_name))
 	var cargo_target := OS.get_environment("CARGO_TARGET_DIR").strip_edges()
@@ -379,37 +417,58 @@ func _resolve_file(environment_key: String, setting_key: String, adjacent_names:
 	for candidate in candidates:
 		var normalized := candidate.simplify_path()
 		if FileAccess.file_exists(normalized):
-			return normalized
-	return ""
+			return {"ok": true, "path": normalized, "source": "Auto-detected", "error": ""}
+	var missing := "The Providence–Rebuilt preview bridge was not found. Build or install providence-rebuilt-preview, or set it in Edit → Preferences…." if preference_key == ProvidenceRebuiltPreviewSettings.KEY_PREVIEW_BRIDGE_PATH else "Configure the %s in Edit → Preferences…." % label
+	return {"ok": false, "path": "", "source": "Missing", "error": missing}
 
 
 func _resolve_rebuilt_root() -> String:
-	var candidates: Array[String] = []
+	return str(_resolve_rebuilt_root_detail().path)
+
+
+func _resolve_rebuilt_root_detail() -> Dictionary:
 	var environment_root := OS.get_environment("PROVIDENCE_REBUILT_ROOT").strip_edges()
 	if not environment_root.is_empty():
-		candidates.append(environment_root)
+		var normalized_env := environment_root.simplify_path()
+		if ProvidenceRebuiltPreviewSettings.is_valid_rebuilt_root(normalized_env):
+			return {"ok": true, "path": normalized_env, "source": "Environment", "error": ""}
+		return {"ok": false, "path": "", "source": "Environment", "error": "PROVIDENCE_REBUILT_ROOT is not a valid Rebuilt project directory: %s" % normalized_env}
+	var saved_root := ProvidenceRebuiltPreviewSettings.get_value(ProvidenceRebuiltPreviewSettings.KEY_REBUILT_ROOT, settings_path)
+	if not saved_root.is_empty():
+		if ProvidenceRebuiltPreviewSettings.is_valid_rebuilt_root(saved_root):
+			return {"ok": true, "path": saved_root, "source": "Preferences", "error": ""}
+		return {"ok": false, "path": "", "source": "Preferences", "error": "Rebuilt directory saved in Edit → Preferences… is missing or invalid: %s" % saved_root}
 	var setting_root := str(ProjectSettings.get_setting(REBUILT_ROOT_SETTING, "")).strip_edges()
 	if not setting_root.is_empty():
-		candidates.append(setting_root)
-	candidates.append(ProjectSettings.globalize_path("res://../../Realmz Remake 2.0"))
-	for candidate in candidates:
-		var normalized := candidate.simplify_path()
-		if (
-			FileAccess.file_exists(normalized.path_join("project.godot"))
-			and FileAccess.file_exists(normalized.path_join("tools/development_preview_host.tscn"))
-		):
-			return normalized
-	return ""
+		var normalized_setting := setting_root.simplify_path()
+		if ProvidenceRebuiltPreviewSettings.is_valid_rebuilt_root(normalized_setting):
+			return {"ok": true, "path": normalized_setting, "source": "Project settings", "error": ""}
+	var sibling := ProjectSettings.globalize_path("res://../../Realmz Remake 2.0").simplify_path()
+	if ProvidenceRebuiltPreviewSettings.is_valid_rebuilt_root(sibling):
+		return {"ok": true, "path": sibling, "source": "Auto-detected", "error": ""}
+	return {"ok": false, "path": "", "source": "Missing", "error": "Configure the Rebuilt project directory in Edit → Preferences… before previewing."}
 
 
 func _resolve_godot_executable() -> String:
-	var configured := _resolve_file("PROVIDENCE_REBUILT_GODOT_PATH", GODOT_PATH_SETTING, [])
-	if not configured.is_empty():
+	return str(_resolve_godot_executable_detail().path)
+
+
+func _resolve_godot_executable_detail() -> Dictionary:
+	var configured := _resolve_file_detail(
+		"PROVIDENCE_REBUILT_GODOT_PATH",
+		ProvidenceRebuiltPreviewSettings.KEY_GODOT_PATH,
+		GODOT_PATH_SETTING,
+		[],
+		"Godot executable"
+	)
+	if bool(configured.ok):
+		return configured
+	if str(configured.source) in ["Environment", "Preferences"]:
 		return configured
 	var running_executable := OS.get_executable_path().simplify_path()
 	if running_executable.get_file().to_lower().contains("godot") and FileAccess.file_exists(running_executable):
-		return running_executable
-	return ""
+		return {"ok": true, "path": running_executable, "source": "Running Godot", "error": ""}
+	return {"ok": false, "path": "", "source": "Missing", "error": "Configure the Godot executable in Edit → Preferences… before previewing."}
 
 
 func _create_temp_root() -> Dictionary:

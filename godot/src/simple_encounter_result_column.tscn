@@ -10,37 +10,37 @@ layout_mode = 2
 theme_override_constants/separation = 4
 [node name="Heading" type="Label" parent="Steps"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.839216, 0.721569, 0.458824, 1)
+theme_type_variation = &"EncounterSection"
 text = "RESULT"
 [node name="Step1" type="Button" parent="Steps"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 alignment = 0
 [node name="Step2" type="Button" parent="Steps"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 alignment = 0
 [node name="Step3" type="Button" parent="Steps"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 alignment = 0
 [node name="Step4" type="Button" parent="Steps"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 alignment = 0
 [node name="Step5" type="Button" parent="Steps"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 alignment = 0
 [node name="Step6" type="Button" parent="Steps"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 alignment = 0
 [node name="Step7" type="Button" parent="Steps"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 alignment = 0
 [node name="Step8" type="Button" parent="Steps"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 alignment = 0

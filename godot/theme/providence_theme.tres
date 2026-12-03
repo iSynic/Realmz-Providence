@@ -1,4 +1,8 @@
-[gd_resource type="Theme" load_steps=17 format=3]
+[gd_resource type="Theme" load_steps=23 format=3]
+
+
+[ext_resource type="Texture2D" path="res://theme/split_grip_h.svg" id="split_grip_h"]
+[ext_resource type="Texture2D" path="res://theme/split_grip_v.svg" id="split_grip_v"]
 
 [sub_resource type="SystemFont" id="SystemFont_ui"]
 font_names = PackedStringArray("Source Sans 3", "Segoe UI Variable Text", "Segoe UI", "Arial")
@@ -221,6 +225,41 @@ content_margin_top = 6.0
 content_margin_right = 6.0
 content_margin_bottom = 6.0
 
+[sub_resource type="StyleBoxLine" id="SplitBarH"]
+color = Color(0.153, 0.192, 0.235, 1)
+vertical = true
+
+[sub_resource type="StyleBoxLine" id="SplitBarV"]
+color = Color(0.153, 0.192, 0.235, 1)
+
+[sub_resource type="StyleBoxFlat" id="RouteTabPressed"]
+bg_color = Color(0.0588235, 0.113725, 0.145098, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(0.839216, 0.721569, 0.458824, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+content_margin_left = 14.0
+content_margin_top = 5.0
+content_margin_right = 14.0
+content_margin_bottom = 5.0
+
+[sub_resource type="StyleBoxFlat" id="RouteTabNormal"]
+bg_color = Color(0.071, 0.086, 0.106, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.169, 0.224, 0.286, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+content_margin_left = 14.0
+content_margin_top = 5.0
+content_margin_right = 14.0
+content_margin_bottom = 5.0
+
 [resource]
 default_font = SubResource("SystemFont_ui")
 default_font_size = 14
@@ -299,3 +338,20 @@ Tree/styles/panel = SubResource("PanelInset")
 Tree/styles/selected = SubResource("Selected")
 Window/colors/title_color = Color(0.929, 0.957, 0.984, 1)
 Window/font_sizes/title_font_size = 14
+HSplitContainer/constants/autohide = 0
+HSplitContainer/constants/minimum_grab_thickness = 10
+HSplitContainer/constants/separation = 10
+HSplitContainer/icons/grabber = ExtResource("split_grip_h")
+HSplitContainer/styles/split_bar_background = SubResource("SplitBarH")
+VSplitContainer/constants/autohide = 0
+VSplitContainer/constants/minimum_grab_thickness = 10
+VSplitContainer/constants/separation = 10
+VSplitContainer/icons/grabber = ExtResource("split_grip_v")
+VSplitContainer/styles/split_bar_background = SubResource("SplitBarV")
+RouteTab/base_type = &"Button"
+RouteTab/colors/font_color = Color(0.62, 0.714, 0.808, 1)
+RouteTab/colors/font_pressed_color = Color(0.929, 0.957, 0.984, 1)
+RouteTab/styles/normal = SubResource("RouteTabNormal")
+RouteTab/styles/hover = SubResource("ButtonHover")
+RouteTab/styles/pressed = SubResource("RouteTabPressed")
+RouteTab/styles/hover_pressed = SubResource("RouteTabPressed")

@@ -86,7 +86,9 @@ fn finalize(
     restore_option_labels(artifact, snapshot, retained_bytes)?;
     restore_simple_labels(artifact)?;
     restore_random_slots(artifact, snapshot)?;
-    let assets = align_native_documents(artifact)?;
+    // Imported publication is v7 unless the current export already needed a later superset.
+    let target_schema = artifact.manifest.manifest.schema_version.max(7);
+    let assets = align_native_documents(artifact, target_schema)?;
     validate_media_payloads(&assets.assets, media_payloads)?;
     let inputs = document_file_inputs(
         &artifact.content,
@@ -104,9 +106,14 @@ fn finalize(
         capabilities.push("realmz.scenario.deferred-references-v1".into());
         capabilities.sort();
     }
-    artifact.manifest =
-        compile_rebuilt_v7_manifest(snapshot, compiler_identity, &capabilities, &inputs)
-            .map_err(RebuiltV3DocumentSetError::Manifest)?;
+    artifact.manifest = compile_schema_manifest(
+        target_schema,
+        snapshot,
+        compiler_identity,
+        &capabilities,
+        &inputs,
+    )
+    .map_err(RebuiltV3DocumentSetError::Manifest)?;
     Ok(())
 }
 
@@ -265,6 +272,7 @@ fn restore_random_slots(
 
 fn align_native_documents(
     artifact: &mut RebuiltV3DocumentSetArtifact,
+    schema_version: u8,
 ) -> Result<RebuiltV3AssetIndex, RebuiltV3DocumentSetError> {
     let mut scenario: RebuiltV3ScenarioDocument =
         serde_json::from_slice(&artifact.scenario_json)
@@ -272,7 +280,7 @@ fn align_native_documents(
     let mut assets: RebuiltV3AssetIndex = serde_json::from_slice(&artifact.asset_index_json)
         .map_err(|error| RebuiltV3DocumentSetError::Serialization(error.to_string()))?;
     align_document_schema(
-        7,
+        schema_version,
         &mut artifact.content,
         &mut artifact.world,
         &mut scenario,

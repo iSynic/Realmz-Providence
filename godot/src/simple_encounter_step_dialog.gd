@@ -130,7 +130,8 @@ func _selected_opcode() -> int:
 
 
 func _restore_origin() -> void:
-	if is_instance_valid(_origin):
+	# A rebuilt step list can detach the row that opened the dialog; it has no window then.
+	if is_instance_valid(_origin) and _origin.is_inside_tree():
 		_origin.get_window().grab_focus()
 		_origin.grab_focus()
 

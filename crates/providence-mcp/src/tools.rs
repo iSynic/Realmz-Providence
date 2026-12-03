@@ -63,8 +63,8 @@ fn changes_tools(tools: &mut Vec<Tool>) {
     for (name, description, fields, required) in [
         (
             "providence_changes_prepare",
-            "Prepare 1–64 named native authoring steps atomically. Earlier results may be referenced with {$result:name,pointer:JSON-pointer}. Step session metadata must be omitted or match this exact group envelope; operationId belongs to commit. No live changes occur.",
-            json!({"steps":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"object","properties":{"name":{"type":"string"},"tool":{"enum":capabilities::all().into_iter().filter(|r|r.stageable && !r.method.starts_with("history.")).map(|r|r.name).collect::<Vec<_>>()},"arguments":{"type":"object"}},"required":["name","tool","arguments"],"additionalProperties":false}}}),
+            "Prepare 1–64 named native authoring steps atomically. Earlier results may be referenced with {$result:name,pointer:JSON-pointer}. Step session metadata must be omitted or match this exact group envelope; operationId belongs to commit. An optional label names the Undo entry other clients see. No live changes occur.",
+            json!({"label":{"type":"string","minLength":1,"maxLength":120},"steps":{"type":"array","minItems":1,"maxItems":64,"items":{"type":"object","properties":{"name":{"type":"string"},"tool":{"enum":capabilities::all().into_iter().filter(|r|r.stageable && !r.method.starts_with("history.")).map(|r|r.name).collect::<Vec<_>>()},"arguments":{"type":"object"}},"required":["name","tool","arguments"],"additionalProperties":false}}}),
             vec!["steps"],
         ),
         (

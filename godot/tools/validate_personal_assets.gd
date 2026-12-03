@@ -36,6 +36,8 @@ func _run() -> void:
 	var panel = load("res://src/personal_assets_panel.tscn").instantiate()
 	root.add_child(panel)
 	panel.size = Vector2(1200, 760)
+	# A fixed 25-card page; validate_asset_catalog.gd covers pages sized to the gallery.
+	panel.find_child("Gallery", true, false).grid_changed.disconnect(panel.find_child("Paging", true, false).fit_grid)
 	var bridge := LibraryBridge.new()
 	var image := Image.create(1, 1, false, Image.FORMAT_RGBA8)
 	image.fill(Color.RED)

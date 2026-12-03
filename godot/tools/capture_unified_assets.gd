@@ -53,7 +53,7 @@ func _capture() -> void:
 	assert(supplied.get_node("%ArtworkGallery").is_selected(0))
 	assert(not shell.get_node("%InspectorHost").visible)
 	assert(not shell._domain_sidebar.visible)
-	assert(shell._command_title.text.contains("MEDIA  /  ASSETS"))
+	assert(shell._command_title.text.contains("ASSETS  /  SCENARIO ASSETS"))
 	assert(shell._commit_edit_button.disabled)
 	await shell._navigation.select_tab(4)
 	assert(shell._domain_sidebar.visible)
@@ -62,7 +62,7 @@ func _capture() -> void:
 	await shell._navigation.select_tab(shell._document_tabs.get_tab_count() - 1)
 	assert(not shell._domain_sidebar.visible)
 	assert(not shell.get_node("%InspectorHost").visible)
-	assert(shell._command_title.text.contains("MEDIA  /  ASSETS"))
+	assert(shell._command_title.text.contains("ASSETS  /  SCENARIO ASSETS"))
 	for viewport_size: Vector2i in [Vector2i(1600, 900), Vector2i(1920, 1080)]:
 		root.size = viewport_size
 		root.content_scale_size = viewport_size

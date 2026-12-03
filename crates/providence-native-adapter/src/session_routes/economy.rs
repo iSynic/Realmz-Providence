@@ -108,6 +108,7 @@ fn treasure_open(session: &mut EditorSession, params: Value) -> Result<Value, St
         "treasure": treasure,
         "references": references,
         "diagnostics": diagnostics,
+        "signedAmounts": imported_origin(session),
     }))
 }
 
@@ -202,6 +203,14 @@ fn shop_list(session: &mut EditorSession, params: Value) -> Result<Value, String
     )
 }
 
+/// Imported records keep Classic's signed amounts; fresh projects accept only zero or more.
+fn imported_origin(session: &EditorSession) -> bool {
+    matches!(
+        session.snapshot().origin,
+        providence_core::model::ProjectOrigin::Imported { .. }
+    )
+}
+
 fn shop_open(session: &mut EditorSession, params: Value) -> Result<Value, String> {
     let native_id = required_u32(&params, "nativeId")?;
     let shop = session
@@ -221,7 +230,7 @@ fn shop_open(session: &mut EditorSession, params: Value) -> Result<Value, String
         .filter(|diagnostic| diagnostic.entity.as_ref() == Some(&shop.identity))
         .collect::<Vec<_>>();
     Ok(
-        json!({"revision": session.revision(), "shop": shop, "references": references, "diagnostics": diagnostics}),
+        json!({"revision": session.revision(), "shop": shop, "references": references, "diagnostics": diagnostics, "signedAmounts": imported_origin(session)}),
     )
 }
 

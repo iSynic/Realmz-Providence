@@ -42,6 +42,10 @@ pub struct Response {
     pub error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub outcome_unknown: Option<bool>,
+    /// Structured refusal data, such as `{code, ownerId}` for steps changed
+    /// since they were opened; `error` stays the readable text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_detail: Option<Value>,
 }
 impl Response {
     pub fn success(id: u64, result: Value) -> Self {
@@ -51,6 +55,7 @@ impl Response {
             result: Some(result),
             error: None,
             outcome_unknown: None,
+            error_detail: None,
         }
     }
     pub fn failure(id: u64, message: impl Into<String>) -> Self {
@@ -60,6 +65,7 @@ impl Response {
             result: None,
             error: Some(message.into()),
             outcome_unknown: None,
+            error_detail: None,
         }
     }
 }

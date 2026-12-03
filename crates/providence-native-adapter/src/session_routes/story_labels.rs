@@ -44,14 +44,19 @@ fn option_label_list(session: &mut EditorSession, params: Value) -> Result<Value
         .unwrap_or("")
         .trim()
         .to_lowercase();
+    let minimum = params
+        .get("minimumCharacters")
+        .and_then(Value::as_u64)
+        .unwrap_or(0) as usize;
     let matches = session
         .snapshot()
         .option_labels
         .iter()
         .filter(|label| {
-            query.is_empty()
+            (query.is_empty()
                 || label.native_id.0.to_string().contains(&query)
-                || label.text.to_lowercase().contains(&query)
+                || label.text.to_lowercase().contains(&query))
+                && label.text.chars().count() >= minimum
         })
         .collect::<Vec<_>>();
     let total = matches.len();

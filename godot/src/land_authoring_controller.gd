@@ -254,9 +254,11 @@ func _single_cell_selected(x: int, y: int, _tile: int, _action: Dictionary) -> v
 
 
 func _refresh_selection() -> void:
-	_view.get_node("%Summary").text = "%d selected · Action Point records retained" % selected.size()
+	# Area actions appear only once there is an area to act on.
+	_view.get_node("%Summary").text = "Click a cell to select it; drag, or use Wand, to select an area." if selected.is_empty() else "%d %s selected · Action Points are kept" % [selected.size(), "cell" if selected.size() == 1 else "cells"]
 	for name in ["FillSelection", "ClearSelection", "ReplaceSelection", "ClearAreaSelection", "SelectionActions"]:
 		_view.get_node("%" + name).disabled = selected.is_empty() or not _pending.is_empty()
+		_view.get_node("%" + name).visible = not selected.is_empty()
 	for name in ["FillSelection", "ReplaceSelection"]:
 		_view.get_node("%" + name).disabled = selected.is_empty() or not _pending.is_empty() or _workspace.paint.workspace.current_brush().is_empty()
 
@@ -539,6 +541,8 @@ func _reconcile(operation: ProvidenceEditorOperation, committed: bool) -> Dictio
 	var refreshed := await _map.refresh_history(operation)
 	if refreshed.get("ok", false) and not committed and not _draft.is_empty():
 		_draft.origin.revision = int(response.result.revision); _draft.params.expectedRevision = int(response.result.revision)
+		# The retained draft previews again against the map just read before any retry.
+		if operation.record_sync != null: operation.record_sync.rebase_current(int(response.result.revision))
 	return refreshed
 
 

@@ -63,6 +63,7 @@ func _run() -> void:
 					_fail("%s activity discarded its selected tab %d at %s" % [domain, destination, viewport])
 					return
 				if destination in [30, 31] and not await _verify_monster(shell, tabs, destination, viewport): return
+	if not await _verify_library_highlight(shell): return
 	shell.queue_free()
 	await process_frame
 	print("PROVIDENCE_DOMAIN_NAVIGATION_OK viewports=2 scope=mapped-activity-entry-and-retention")
@@ -117,3 +118,17 @@ func _enter() -> void:
 func _fail(message: String) -> void:
 	push_error("PROVIDENCE_DOMAIN_NAVIGATION_FAILED: %s" % message)
 	quit(1)
+
+
+# Scenario Assets and Reference Libraries share one browser; each scope lights its own route.
+func _verify_library_highlight(shell: Control) -> bool:
+	for scope in ["stock", "scenario"]:
+		await shell._navigation.route_requested("", "asset-stock" if scope == "stock" else "asset-scenario", "")
+		await _settle(shell)
+		shell._navigation.activate_domain("assets", false)
+		var pressed: Array = shell._domain_navigation._route_buttons.filter(func(button: Button): return button.button_pressed)
+		var expected := "asset-stock" if scope == "stock" else "asset-scenario"
+		if pressed.size() != 1 or str(pressed[0].get_meta("route_action")) != expected:
+			_fail("The %s library did not highlight its own Assets route" % scope)
+			return false
+	return true

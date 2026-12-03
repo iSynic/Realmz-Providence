@@ -35,10 +35,30 @@ func initialize(navigation: Control, sidebar: Control, primary: SplitContainer,
 	_inspector_host = inspector_host
 	_document_split.resized.connect(resize_inspector)
 	_document_split.dragged.connect(_inspector_dragged)
+	_primary.drag_ended.connect(_explorer_dragged)
+
+
+# The Maps explorer is the one shell sidebar an author can widen; its width is
+# remembered per profile like the inspector's.
+func _explorer_dragged() -> void:
+	if not _sidebar.visible: return
+	var preferences := ConfigFile.new()
+	preferences.load(PREFERENCES)
+	preferences.set_value("explorer", _profile, _primary.split_offset)
+	preferences.save(PREFERENCES)
 
 
 func _inspector_dragged(offset: int) -> void:
-	if _profile != "land": return
+	if _profile != "land":
+		# Other profiles anchor the inspector to the right edge; remember the
+		# author's width for this profile instead of restoring the default.
+		var width := clampi(int(_document_split.size.x) - offset - _document_split.get_theme_constant("separation"), 240, 640)
+		_inspector_width = width
+		var preferences := ConfigFile.new()
+		preferences.load(PREFERENCES)
+		preferences.set_value("inspector", _profile, width)
+		preferences.save(PREFERENCES)
+		return
 	_inspector_width = clampi(int((_document_split.size.x - _document_split.get_theme_constant("separation")) / 2) - offset, 136, 640)
 	inspector_width_dragged.emit(_inspector_width)
 
@@ -46,12 +66,30 @@ func _inspector_dragged(offset: int) -> void:
 func set_domain(domain: String) -> void:
 	_domain = domain
 	if _profile == "standard": _apply_standard()
+	_limit_sidebar_to_maps()
+
+
+# Sibling routes live in the document route tabs; the explorer sidebar remains
+# only as the Maps tool context, so every other domain shows the rail alone.
+func _limit_sidebar_to_maps() -> void:
+	var explorer := _domain == "maps" and _sidebar.visible
+	_primary.dragging_enabled = explorer
+	_primary.dragger_visibility = SplitContainer.DRAGGER_VISIBLE if explorer else SplitContainer.DRAGGER_HIDDEN_COLLAPSED
+	if explorer: return
+	_sidebar.hide()
+	_set_explorer_width(76, 76)
+	if _profile == "issues": return
+	# The rail keeps one width in every domain.
+	var panel: StyleBox = _navigation.get_theme_stylebox("panel").duplicate()
+	panel.content_margin_left = 0
+	panel.content_margin_right = 0
+	_navigation.add_theme_stylebox_override("panel", panel)
 
 
 func activate(profile: String, viewport_width: float = 1920) -> void:
 	_profile = profile
 	_inspector_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL if profile == "land" else Control.SIZE_FILL
-	if _output_dock != null: _output_dock.visible = profile in ["issues", "diagnostics"]
+	if _output_dock != null: _output_dock.visible = _output_dock_shown(profile)
 	if profile != "issues": _navigation.remove_theme_stylebox_override("panel")
 	_sidebar.visible = profile not in ["assets", "monsters", "issues", "economy-authoring", "item-authoring", "encounter-authoring"]
 	match profile:
@@ -84,6 +122,7 @@ func activate(profile: String, viewport_width: float = 1920) -> void:
 			set_inspector_visible(false)
 		_:
 			_apply_standard()
+	_limit_sidebar_to_maps()
 
 
 func reset() -> void:
@@ -93,6 +132,9 @@ func reset() -> void:
 
 
 func set_inspector_width(width: int) -> void:
+	if _profile != "land":
+		var preferences := ConfigFile.new()
+		if preferences.load(PREFERENCES) == OK: width = int(preferences.get_value("inspector", _profile, width))
 	_inspector_width = width
 	_inspector_host.custom_minimum_size.x = mini(width, 352) if _profile == "land" else width
 	resize_inspector()
@@ -118,6 +160,10 @@ func _apply_standard() -> void:
 
 
 func _set_explorer_width(minimum: int, split: int) -> void:
+	if split > minimum:
+		var preferences := ConfigFile.new()
+		if preferences.load(PREFERENCES) == OK and preferences.has_section_key("explorer", _profile):
+			split = clampi(int(preferences.get_value("explorer", _profile)), split, 560)
 	if _navigation.custom_minimum_size.x != minimum: _navigation.custom_minimum_size.x = minimum
 	if _primary.split_offset != split: _primary.split_offset = split
 	# A profile switch can resize a child even when its host keeps the same size.
@@ -132,7 +178,14 @@ func configure_output_dock(split: VSplitContainer, dock: ProvidenceProblemsDock)
 	split.resized.connect(_resize_output)
 
 
+# On Issues the collapsed output strip repeats the findings list; it appears only
+# when View > Problems, Compiler Output or Source Evidence expands it.
+func _output_dock_shown(profile: String) -> bool:
+	return profile == "diagnostics" or profile == "issues" and _output_dock.is_node_ready() and _output_dock.is_expanded()
+
+
 func _set_output_expanded(expanded: bool) -> void:
+	if _profile == "issues": _output_dock.visible = expanded
 	_output_split.split_offset = maxi(360, int(_output_split.size.y) - 220) if expanded else 100000
 
 

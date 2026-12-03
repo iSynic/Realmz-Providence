@@ -73,3 +73,78 @@ fn dormant_timed_rows_need_a_rescheduling_caller_before_their_macro_is_reachable
             && reference.target == RebuiltV3ReachabilityTarget::Program(StableId("xap:-1".into()))
     }));
 }
+
+#[test]
+fn copied_application_door_items_become_roots_only_when_scenario_content_names_them() {
+    use crate::model::{ClassicSourceBlob, ProjectOrigin, TreasureRecord};
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../godot/bundled/realmz-reference");
+    let mut snapshot = ProjectSnapshot::new_authored(StableId("stock-door-item".into()));
+    snapshot.item_rules = crate::codecs::decode_standard_item_rules(
+        &std::fs::read(root.join("Data ID")).unwrap(),
+        &std::fs::read(root.join("Data ID.rsrc")).unwrap(),
+        BlobId("stock-items".into()),
+        BlobId("stock-item-names".into()),
+    )
+    .unwrap()
+    .rules
+    .into_iter()
+    .filter(|row| row.definition.classic_id == 662)
+    .collect();
+    // Castle items.c treats type 23 as a door item and runs Extra Action Point sp5.
+    let crown = &snapshot.item_rules[0].definition;
+    assert_eq!((crown.item_type, crown.special[4]), (23, 69));
+    let crown_root = |report: &RebuiltV3ReachabilityReport| {
+        report.unresolved_references.iter().any(|reference| {
+            reference.source == StableId("classic.item.662".into())
+                && reference.target
+                    == RebuiltV3ReachabilityTarget::Program(StableId("xap:69".into()))
+        })
+    };
+
+    let uncalled = derive_rebuilt_v3_reachability(&snapshot).expect("uncalled stock door item");
+    assert!(uncalled.references.is_empty() && uncalled.unresolved_references.is_empty());
+
+    snapshot.treasures.push(TreasureRecord {
+        identity: StableId("treasure:0".into()),
+        native_id: NativeRecordId(0),
+        item_ids: vec![662],
+        experience: 0,
+        gold: 0,
+        gems: 0,
+        jewelry: 0,
+        authored: true,
+    });
+    assert!(crown_root(
+        &derive_rebuilt_v3_reachability(&snapshot).unwrap()
+    ));
+    snapshot.treasures.clear();
+
+    snapshot.classic_sources.push(ClassicSourceBlob {
+        native_path: "Data ID".into(),
+        blob: BlobId("captured-items".into()),
+        byte_length: 80_000,
+    });
+    assert!(crown_root(
+        &derive_rebuilt_v3_reachability(&snapshot).unwrap()
+    ));
+    snapshot.classic_sources.clear();
+
+    snapshot.scenario_item_rules.push(door_item(69));
+    let owned = derive_rebuilt_v3_reachability(&snapshot).unwrap();
+    assert!(
+        owned
+            .unresolved_references
+            .iter()
+            .any(|reference| reference.source == StableId("scenario-item:800".into()))
+    );
+    assert!(!crown_root(&owned));
+    snapshot.scenario_item_rules.clear();
+
+    snapshot.origin = ProjectOrigin::Imported {
+        compatibility_annex: BlobId("annex".into()),
+    };
+    assert!(crown_root(
+        &derive_rebuilt_v3_reachability(&snapshot).unwrap()
+    ));
+}

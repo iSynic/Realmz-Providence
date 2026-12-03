@@ -1,4 +1,4 @@
-use crate::model::ProjectSnapshot;
+use crate::model::{ProjectSnapshot, StableId};
 use crate::references::FieldPath;
 use crate::references::ReferenceDescriptor;
 use crate::references::ResolutionState;
@@ -34,7 +34,36 @@ pub(super) fn diagnostics_with_references(
     diagnostics.extend(rogue_encounter_diagnostics(snapshot));
     diagnostics.extend(timed_encounter_diagnostics(snapshot));
     diagnostics.extend(source_preservation::diagnostics(snapshot));
+    if let Err(script_errors) = crate::safe_script::validate_all_scenario_actions(snapshot) {
+        for error in script_errors {
+            let entity = parse_script_diagnostic_entity(snapshot, &error.message);
+            diagnostics.push(Diagnostic {
+                code: "safe-action.compile-error".into(),
+                severity: Severity::Error,
+                message: error.message,
+                entity,
+                field: Some(FieldPath(format!("line:{}", error.line))),
+            });
+        }
+    }
     diagnostics
+}
+
+fn parse_script_diagnostic_entity(snapshot: &ProjectSnapshot, message: &str) -> Option<StableId> {
+    let rest = message.strip_prefix('[')?;
+    let scope = rest.split_once(']')?.0;
+    if scope.starts_with("status-effect:") {
+        return Some(StableId(scope.to_string()));
+    }
+    if let Some((prefix, owner_id)) = scope.split_once(':')
+        && matches!(prefix, "spell" | "item" | "monster")
+    {
+        return Some(StableId(owner_id.to_string()));
+    }
+    if snapshot.scenario_actions.iter().any(|a| a.id.0 == scope) {
+        return Some(StableId(format!("scenario-action:{scope}")));
+    }
+    None
 }
 
 pub(super) fn timed_encounter_diagnostics(snapshot: &ProjectSnapshot) -> Vec<Diagnostic> {

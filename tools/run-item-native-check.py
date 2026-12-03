@@ -39,13 +39,19 @@ def main():
                 adapter.close()
         command = [args.godot, "--headless", "--path", str(workspace / "godot"),
                    "--script", args.script, "--", destination]
-        result = subprocess.run(command, env=environment, capture_output=True,
-                                text=True, encoding="utf-8", timeout=90)
-        output = result.stdout + result.stderr
+        try:
+            result = subprocess.run(command, env=environment, capture_output=True,
+                                    text=True, encoding="utf-8", timeout=90)
+            output = result.stdout + result.stderr
+            process_code = result.returncode
+        except subprocess.TimeoutExpired as error:
+            decode = lambda value: value.decode("utf-8", errors="replace") if isinstance(value, bytes) else value or ""
+            output = decode(error.stdout) + decode(error.stderr) + "\nNative check exceeded its 90-second bound.\n"
+            process_code = 124
         print(output[-12000:])
-        print("Exit code:", result.returncode)
-        code = result.returncode or int(bool(re.search(r"SCRIPT ERROR:|(?:^|\n)ERROR:|WARNING:", output)))
-        receipt = {"exitCode": code, "processExitCode": result.returncode, "output": output, "script": args.script,
+        print("Exit code:", process_code)
+        code = process_code or int(bool(re.search(r"SCRIPT ERROR:|(?:^|\n)ERROR:|WARNING:", output)))
+        receipt = {"exitCode": code, "processExitCode": process_code, "output": output, "script": args.script,
                    "temporaryRoot": temporary, "retention": "Disposable project removed on completion."}
         (evidence / args.receipt).write_text(json.dumps(receipt, indent=2), encoding="utf-8")
         return code

@@ -117,11 +117,9 @@ func _publish_capture(editor: Control) -> void:
 func _open_capture_project(editor: Control) -> void:
 	var capture_project := OS.get_environment("PROVIDENCE_CAPTURE_PROJECT")
 	if capture_project.is_empty(): return
-	while editor._operations.busy:
-		await editor._operations.completed
+	await editor._operations.wait_until_idle()
 	await editor._project_session.open_project(capture_project)
-	while editor._operations.busy:
-		await editor._operations.completed
+	await editor._operations.wait_until_idle()
 	for _frame in range(4): await process_frame
 
 

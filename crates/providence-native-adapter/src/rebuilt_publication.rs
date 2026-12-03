@@ -175,23 +175,26 @@ pub(crate) fn write_rebuilt_archive_bytes(path: &Path, bytes: &[u8]) -> Result<u
             path.display()
         ));
     }
-    let temporary = NamedTempFile::new_in(parent).map_err(|error| {
-        format!(
-            "could not create temporary Rebuilt package beside {}: {error}",
-            path.display()
-        )
-    })?;
+    let temporary = NamedTempFile::new_in(providence_storage::extended_length_path(parent))
+        .map_err(|error| {
+            format!(
+                "could not create temporary Rebuilt package beside {}: {error}",
+                path.display()
+            )
+        })?;
     let mut file = temporary.reopen().map_err(|error| error.to_string())?;
     std::io::Write::write_all(&mut file, bytes).map_err(|error| error.to_string())?;
     file.sync_all().map_err(|error| error.to_string())?;
     drop(file);
-    temporary.persist_noclobber(path).map_err(|error| {
-        format!(
-            "could not publish Rebuilt package {}: {}",
-            path.display(),
-            error.error
-        )
-    })?;
+    temporary
+        .persist_noclobber(providence_storage::extended_length_path(path))
+        .map_err(|error| {
+            format!(
+                "could not publish Rebuilt package {}: {}",
+                path.display(),
+                error.error
+            )
+        })?;
     path.metadata()
         .map(|metadata| metadata.len())
         .map_err(|error| error.to_string())
@@ -226,24 +229,27 @@ pub(crate) fn publish_rebuilt_archive(
         ));
     }
 
-    let temporary = NamedTempFile::new_in(parent).map_err(|error| {
-        format!(
-            "could not create temporary Rebuilt package beside {}: {error}",
-            path.display()
-        )
-    })?;
+    let temporary = NamedTempFile::new_in(providence_storage::extended_length_path(parent))
+        .map_err(|error| {
+            format!(
+                "could not create temporary Rebuilt package beside {}: {error}",
+                path.display()
+            )
+        })?;
     let file = temporary.reopen().map_err(|error| error.to_string())?;
     let file =
         write_rebuilt_v3_archive(file, manifest, inputs).map_err(|error| error.to_string())?;
     file.sync_all().map_err(|error| error.to_string())?;
     drop(file);
-    temporary.persist_noclobber(path).map_err(|error| {
-        format!(
-            "could not publish Rebuilt package {}: {}",
-            path.display(),
-            error.error
-        )
-    })?;
+    temporary
+        .persist_noclobber(providence_storage::extended_length_path(path))
+        .map_err(|error| {
+            format!(
+                "could not publish Rebuilt package {}: {}",
+                path.display(),
+                error.error
+            )
+        })?;
     path.metadata()
         .map(|metadata| metadata.len())
         .map_err(|error| error.to_string())

@@ -179,7 +179,12 @@ pub(crate) fn settings_target_fields(
                 },
                 index: field.index,
                 kind,
-                value: words[usize::from(field.index)],
+                // A dungeon Code 13 range stores its record numbers negated.
+                value: if opcode == 13 && kind == ActionTargetKind::SameMapActionPoint {
+                    words[usize::from(field.index)].saturating_abs()
+                } else {
+                    words[usize::from(field.index)]
+                },
             })
             .collect::<Vec<_>>()
         })
@@ -465,12 +470,16 @@ pub(super) fn preview(
     kind: ActionTargetKind,
     value: i16,
 ) -> Option<ActionValuePreview> {
-    let lookup_value =
-        if kind == ActionTargetKind::Caste && query.action_identity == "realmz.action.86" {
-            value.checked_abs()?
-        } else {
-            value
-        };
+    // A dungeon Code 13 range stores its record numbers negated (FD-SCENARIO-030).
+    let lookup_value = if (kind == ActionTargetKind::Caste
+        && query.action_identity == "realmz.action.86")
+        || (kind == ActionTargetKind::SameMapActionPoint
+            && query.action_identity == "realmz.action.13")
+    {
+        value.checked_abs()?
+    } else {
+        value
+    };
     target_preview_with_application(
         snapshot,
         application,

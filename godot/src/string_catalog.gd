@@ -1,5 +1,6 @@
 extends ScrollContainer
 signal item_selected(index: int)
+signal item_activated(index: int)
 var _selected := -1
 var item_count: int:
     get: return %Rows.get_child_count()
@@ -10,6 +11,7 @@ func add_item(text: String) -> int:
     %Rows.add_child(row)
     set_item_text(index,text)
     row.pressed.connect(func(): grab_focus(); item_selected.emit(index))
+    row.gui_input.connect(func(event: InputEvent): if event is InputEventMouseButton and event.double_click: item_activated.emit(index))
     return index
 func clear() -> void:
     _selected = -1
@@ -19,6 +21,10 @@ func set_item_text(index: int, text: String) -> void:
     row.set_meta("text",text)
     row.get_node("Inset/Lines/Name").text = text.get_slice("\n",0)
     row.get_node("Inset/Lines/Context").text = text.get_slice("\n",1).strip_edges()
+func set_item_problem(index: int, problem: bool) -> void:
+    var context: Label = %Rows.get_child(index).get_node("Inset/Lines/Context")
+    if problem: context.add_theme_color_override("font_color", get_theme_color("problem", "Workbench"))
+    else: context.remove_theme_color_override("font_color")
 func get_item_text(index: int) -> String: return str(%Rows.get_child(index).get_meta("text"))
 func set_item_tooltip(index: int, text: String) -> void: %Rows.get_child(index).tooltip_text = text
 func select(index: int) -> void:

@@ -7,6 +7,7 @@ signal zoom_changed(percent: int)
 
 const THUMBNAIL_SIZE := 180.0
 const GRID_COLOR := Color("394b60")
+const FOCUS_COLOR := Color("9dcfff")
 var cells: Array = []
 var selected := Vector2i(-1, -1)
 var _extent := 48.0
@@ -19,7 +20,7 @@ var show_grid := true
 func _ready() -> void:
 	focus_mode = FOCUS_ALL
 	clip_contents = true
-	texture_filter = TEXTURE_FILTER_NEAREST
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	resized.connect(_resize)
 	focus_entered.connect(queue_redraw)
 	focus_exited.connect(func(): _panning = false; queue_redraw())
@@ -54,16 +55,18 @@ func fit_layout() -> void:
 	_fit_bounds(Rect2(0,0,16,8))
 
 
+# Placements that fill the whole layout make Fit placed the layout fit.
 func fit_assigned() -> void:
 	var bounds := assigned_bounds()
 	if not bounds.has_area(): return
-	_fit = "assigned"
+	_fit = "layout" if bounds == Rect2(0, 0, 16, 8) else "assigned"
 	_fit_bounds(bounds)
 
 
 func _fit_bounds(bounds: Rect2) -> void:
 	_extent = clampf(minf((size.x-24)/bounds.size.x,(size.y-56)/bounds.size.y),1.0,720.0)
-	_origin = size * .5 - bounds.get_center() * _extent
+	# Centred across, top-aligned under the zoom row so no band opens above the grid.
+	_origin = Vector2(size.x * .5 - bounds.get_center().x * _extent, 12.0 - bounds.position.y * _extent)
 	zoom_changed.emit(zoom_percent())
 	queue_redraw()
 
@@ -75,6 +78,7 @@ func _resize() -> void:
 
 
 func zoom_percent() -> int: return roundi(_extent / THUMBNAIL_SIZE * 100)
+func fit_mode() -> String: return _fit
 
 
 func zoom_by(factor: float, pointer: Vector2 = Vector2(-1,-1)) -> void:
@@ -123,7 +127,7 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 	elif event is InputEventMouseMotion and _panning:
 		if not event.button_mask & MOUSE_BUTTON_MASK_MIDDLE: _panning=false; return
-		_origin+=event.relative; _fit="manual"; queue_redraw(); accept_event()
+		_origin+=event.relative; _fit="manual"; zoom_changed.emit(zoom_percent()); queue_redraw(); accept_event()
 	elif event is InputEventKey and event.pressed:
 		_key(event)
 
@@ -137,11 +141,14 @@ func _key(event: InputEventKey) -> void:
 		cell_open_requested.emit(selected.y,selected.x); accept_event()
 
 
+# Scrolling a cell into view leaves the fitted view, so Fit layout becomes available.
 func _reveal(cell: Vector2i) -> void:
 	var rectangle := cell_rect(cell)
+	var before := _origin
 	for axis in 2:
 		if rectangle.position[axis]<0: _origin[axis]-=rectangle.position[axis]
 		elif rectangle.end[axis]>size[axis]: _origin[axis]-=rectangle.end[axis]-size[axis]
+	if _origin != before: _fit = "manual"; zoom_changed.emit(zoom_percent())
 	queue_redraw()
 
 
@@ -173,8 +180,10 @@ func _draw() -> void:
 				var mark := "?" if entry.get("identity","").is_empty() else "…" if entry.get("loading",true) else "!"
 				draw_string(get_theme_default_font(),rectangle.get_center()+Vector2(-4,5),mark,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("ffd37a"))
 		if cell==selected:
-			draw_rect(rectangle.grow(-1),Color("9dcfff") if has_focus() else Color("ffd37a"),false,2)
+			draw_rect(rectangle.grow(-1),FOCUS_COLOR if has_focus() else Color("ffd37a"),false,2)
 	if show_grid: _draw_grid()
+	# Keyboard focus rings the layout, even before a cell is selected.
+	if has_focus(): draw_rect(Rect2(_origin,Vector2(16,8)*_extent).grow(2),FOCUS_COLOR,false,2)
 
 
 func _draw_grid() -> void:

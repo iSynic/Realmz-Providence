@@ -13,6 +13,10 @@ var revision := 0
 var project_id := ""
 var connected := false
 var references: Array = []
+## The next Undo and Redo steps as the session described them for this editor;
+## empty when the last projection did not say.
+var undo_step: Dictionary = {}
+var redo_step: Dictionary = {}
 var _changes: ProvidenceDocumentChanges
 var _operations: ProvidenceEditorOperation
 var _problems
@@ -54,6 +58,7 @@ func attach(session: Dictionary) -> void:
 	connected = true
 	references.clear()
 	_dock.reset()
+	_take_steps(session)
 	history_changed.emit(bool(session.get("canUndo", false)), bool(session.get("canRedo", false)))
 
 
@@ -65,6 +70,7 @@ func clear() -> void:
 	connected = false
 	references.clear()
 	_dock.reset()
+	_take_steps({})
 	history_changed.emit(false, false)
 
 
@@ -74,6 +80,7 @@ func apply(projection: Dictionary, refresh_workbenches: bool = true) -> void:
 	var previous := revision
 	revision = int(projection.get("revision", revision))
 	if revision != previous and _project_backed.call(): authored_change.emit()
+	_take_steps(projection)
 	history_changed.emit(bool(projection.get("canUndo", false)), bool(projection.get("canRedo", false)))
 	_dock.merge_projection(projection)
 	var reference_changes: Array = projection.get("referenceChanges", [])
@@ -85,6 +92,13 @@ func apply(projection: Dictionary, refresh_workbenches: bool = true) -> void:
 		_refresh_validation.call_deferred(weakref(self), get_tree(), _generation)
 	status_changed.emit(_operations.label + " in progress · updating the view…" if _operations.busy else "Applied bounded delta · revision %d" % revision)
 	if refresh_workbenches: revision_changed.emit(revision)
+
+
+func _take_steps(projection: Dictionary) -> void:
+	var undo: Variant = projection.get("undoStep")
+	var redo: Variant = projection.get("redoStep")
+	undo_step = undo if undo is Dictionary else {}
+	redo_step = redo if redo is Dictionary else {}
 
 
 func _merge_references(changes: Array) -> void:

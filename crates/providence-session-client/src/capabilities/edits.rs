@@ -223,10 +223,14 @@ pub(super) const EDITS: &[(&str, &str, &str)] = &[
     ),
     (
         "history.undo",
-        "Undo the current shared history entry, including another client's change.",
-        "",
+        "Undo the current shared history entry. An entry another client or an earlier session made is refused with its label and origin; ask the person, then retry with confirmOtherClient true and a new operationId.",
+        "confirmOtherClient:boolean?",
     ),
-    ("history.redo", "Redo the current shared history entry.", ""),
+    (
+        "history.redo",
+        "Redo the current shared history entry. An entry another client or an earlier session made is refused with its label and origin; ask the person, then retry with confirmOtherClient true and a new operationId.",
+        "confirmOtherClient:boolean?",
+    ),
     (
         "start-location.set",
         "Set the declared scenario start location.",
@@ -274,7 +278,7 @@ pub(super) const EDITS: &[(&str, &str, &str)] = &[
     ),
     (
         "extra-action-point.create",
-        "Allocate a reusable XAP at the next slot or a source-required nativeId. Existing occupied identities and certified foreign suffixes are protected. Initializing a gap is limited to 256 new rows per step.",
+        "Allocate a reusable XAP at the next slot or a source-required nativeId. Existing occupied identities are protected. Initializing a gap is limited to 256 new rows per step.",
         "nativeId:integer?",
     ),
     (
@@ -286,6 +290,11 @@ pub(super) const EDITS: &[(&str, &str, &str)] = &[
         "extra-action-point.delete",
         "Delete a reusable XAP using native reference guards.",
         "source confirmed:boolean",
+    ),
+    (
+        "extra-action-point.discard-unused",
+        "Delete an XAP a Timed draft created only while it is still the blank point createdRevision made and nothing uses it; otherwise keep it and say why.",
+        "source createdRevision",
     ),
     (
         "extra-action-point.apply-draft",

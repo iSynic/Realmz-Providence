@@ -241,3 +241,15 @@ layout_mode = 2
 script = ExtResource("1")
 page_scene = "res://src/source_evidence_workbench.tscn"
 metadata/route_identity = "records.evidence"
+
+[node name="ScenarioActions" type="Control" parent="."]
+layout_mode = 2
+script = ExtResource("1")
+page_scene = "res://src/scenario_action_editor.tscn"
+metadata/route_identity = "scripts.scenario-actions"
+
+[node name="StatusEffects" type="Control" parent="."]
+layout_mode = 2
+script = ExtResource("1")
+page_scene = "res://src/status_effect_editor.tscn"
+metadata/route_identity = "rules.status-effects"

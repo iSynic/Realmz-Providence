@@ -5,6 +5,8 @@ signal cell_update_requested(row: int, column: int, target: Variant)
 signal layout_remove_requested
 signal map_open_requested(identity: String)
 signal previews_requested
+# The chosen map or selected cell changed; the Maps list hint depends on both.
+signal chooser_changed
 
 @onready var _status: Label = %LayoutStatus
 @onready var _grid: ProvidenceLandLayoutCanvas = %LayoutGrid
@@ -25,6 +27,7 @@ var _locked := false
 var catalog_revision := 0
 var _thumbnails: Dictionary = {}
 var _preview_generation := 0
+var _focused_elsewhere := false
 
 
 func _ready() -> void:
@@ -37,15 +40,49 @@ func _ready() -> void:
 	%LayoutFit.pressed.connect(_grid.fit_layout)
 	%LayoutFitAssigned.pressed.connect(_grid.fit_assigned)
 	%LayoutGridToggle.toggled.connect(_grid.set_grid_visible)
-	_grid.zoom_changed.connect(func(percent): %LayoutZoom.text="%d%%" % percent)
+	_grid.zoom_changed.connect(_present_zoom)
 	_grid.cell_selected.connect(_show_selected)
 	_grid.cell_open_requested.connect(func(row,column): _show_selected(row,column); _on_open_map_pressed())
 	resized.connect(_size_neighbors)
-	visibility_changed.connect(func(): if is_visible_in_tree(): previews_requested.emit())
+	visibility_changed.connect(_on_visibility_changed)
+	get_viewport().gui_focus_changed.connect(_note_focus)
 	for name in ["NorthNeighbor","EastNeighbor","SouthNeighbor","WestNeighbor","CenterNeighbor"]:
 		get_node("%" + name).cell_selected.connect(_select_neighbor)
 		get_node("%" + name).map_activated.connect(_open_neighbor)
 	_size_neighbors()
+	# The cell inspector uses the same titled frame as Land and Dungeon.
+	var pane := $LayoutWorkbench/LayoutInspectorPane
+	pane.mount(%LayoutCellBody, "cell"); pane.show_pane("cell", "Land Layout")
+	pane.align_header_with(%LayoutHeader)
+
+
+func _on_visibility_changed() -> void:
+	if not is_visible_in_tree(): return
+	_focused_elsewhere = false
+	previews_requested.emit()
+	_focus_grid.call_deferred()
+
+
+# Opening the route starts keyboard work on the grid, even though the sidebar item that
+# opened it still holds focus, unless the author has since moved focus outside this page,
+# such as by clicking the Maps list.
+func _focus_grid() -> void:
+	if is_visible_in_tree() and not _focused_elsewhere: _grid.grab_focus()
+
+
+func _note_focus(control: Control) -> void:
+	if is_visible_in_tree() and not is_ancestor_of(control): _focused_elsewhere = true
+
+
+# Zoom and pan emit zoom_changed, so Fit layout is disabled exactly while the whole layout fits.
+func _present_zoom(percent: int) -> void:
+	%LayoutZoom.text = "%d%%" % percent
+	%LayoutFit.disabled = _grid.fit_mode() == "layout"
+	%LayoutFit.tooltip_text = "Layout already fits" if %LayoutFit.disabled else "Fit the whole 8 × 16 layout"
+
+
+func has_selected_cell() -> bool: return _selected.x >= 0
+
 
 func focus_source(_identity: String, _slot: int, field: String) -> bool:
 	var regex := RegEx.new()
@@ -66,7 +103,7 @@ func set_projection(result: Dictionary) -> void:
 	_maps = (result.get("landMaps", []) as Array).duplicate(true)
 	var layout_value: Variant = result.get("layout")
 	_cells = ((layout_value as Dictionary).get("cells", []) as Array).duplicate(true) if layout_value is Dictionary else []
-	_status.text = "%d Land maps · %d findings" % [_maps.size(),int(result.get("diagnosticCount",0))]
+	_status.text = _layout_summary(int(result.get("diagnosticCount",0)))
 	_render_palette()
 	_render_grid()
 	_clear_layout.disabled = _cells.is_empty()
@@ -80,8 +117,8 @@ func set_projection(result: Dictionary) -> void:
 func clear() -> void:
 	_selected = Vector2i(-1, -1)
 	set_projection({"layout": null, "landMaps": [], "diagnosticCount": 0, "sourcePresent": false})
-	_selected_cell.text = "SELECT A LAYOUT CELL"
-	_selected_value.text = "No cell selected."
+	_selected_cell.text = "No cell selected"
+	_selected_value.text = "Select a grid cell to place, replace or open a Land map."
 	_place.disabled = true
 	_clear_cell.disabled = true
 	_open_map.disabled = true
@@ -95,16 +132,32 @@ func _render_palette() -> void:
 	_map_palette.clear()
 	for value in _maps:
 		var map := value as Dictionary
-		var caption := "Land %02d · %s" % [int(map.get("nativeIndex",0)),str(map.get("name","Unnamed Land"))]
-		if not %LayoutSearch.text.strip_edges().is_empty() and not caption.to_lower().contains(%LayoutSearch.text.strip_edges().to_lower()): continue
+		var caption := "Land %d · %s" % [int(map.get("nativeIndex",0)),str(map.get("name","Unnamed Land"))]
+		var query: String = %LayoutSearch.text.strip_edges().to_lower()
+		var padded := "land %02d · %s" % [int(map.get("nativeIndex",0)), str(map.get("name","")).to_lower()]
+		if not query.is_empty() and not caption.to_lower().contains(query) and not padded.contains(query): continue
 		_map_palette.add_item(caption,_thumbnail(str(map.identity)))
 		_map_palette.set_item_metadata(_map_palette.item_count - 1, str(map.get("identity", "")))
 		if str(map.get("identity", "")) == selected: _map_palette.select(_map_palette.item_count - 1)
 	if _map_palette.item_count > 0 and _map_palette.get_selected_items().is_empty():
 		_map_palette.select(0)
 	_map_palette.get_v_scroll_bar().value = scroll
-	%LayoutResultCount.text = "%d shown · %d maps" % [_map_palette.item_count,_maps.size()]
+	%LayoutResultCount.text = _count(_maps.size(), "map") if _map_palette.item_count == _maps.size() else "%d of %d maps" % [_map_palette.item_count,_maps.size()]
 	%LayoutNoResults.visible = _map_palette.item_count == 0
+	chooser_changed.emit()
+
+
+# The Maps list chooses which Land map to place; the palette keeps that choice for placement.
+func choose_map(identity: String) -> void:
+	if not %LayoutSearch.text.is_empty(): %LayoutSearch.text = ""; _render_palette()
+	for index in _map_palette.item_count:
+		if str(_map_palette.get_item_metadata(index)) == identity: _map_palette.select(index)
+	_set_control_state()
+
+
+func chosen_map() -> String:
+	var indices := _map_palette.get_selected_items()
+	return str(_map_palette.get_item_metadata(indices[0])) if not indices.is_empty() else ""
 
 
 func _render_grid() -> void:
@@ -121,13 +174,14 @@ func _show_selected(row: int, column: int) -> void:
 	_selected = Vector2i(column, row)
 	_grid.set_selected(_selected)
 	var encoded := int(_cells[row * 16 + column]) if row * 16 + column < _cells.size() else -32768
-	_selected_cell.text = "ROW %d · COLUMN %d" % [row + 1, column + 1]
+	_selected_cell.text = "Row %d · Column %d" % [row + 1, column + 1]
 	_selected_value.text = _cell_description(encoded)
 	_place.disabled = _map_palette.get_selected_items().is_empty()
 	_clear_cell.disabled = encoded == -32768
 	_open_map.disabled = _identity_for_encoded(encoded).is_empty()
 	_set_control_state()
 	_show_neighbors(); previews_requested.emit()
+	chooser_changed.emit()
 
 
 func _thumbnail(identity: String) -> Texture2D:
@@ -150,6 +204,8 @@ func present_thumbnail(identity: String, projection: Dictionary) -> void:
 	if projection.get("available",false):
 		var image := Image.new()
 		if image.load_png_from_buffer(Marshalls.base64_to_raw(str(projection.base64))) == OK and image.get_size() == Vector2i(180,180):
+			# Thumbnails are mostly drawn smaller than 180 px; mipmaps keep busy terrain from banding.
+			image.generate_mipmaps()
 			result.texture = ImageTexture.create_from_image(image)
 			var unresolved: Array = projection.get("unresolvedOverlayResourceIds",[])
 			result.reason = "Map preview" if unresolved.is_empty() else "%d special artwork references unavailable" % unresolved.size()
@@ -162,7 +218,7 @@ func present_thumbnail(identity: String, projection: Dictionary) -> void:
 
 
 func _show_neighbors() -> void:
-	%LayoutNeighbors.visible = %NeighborPreview.button_pressed
+	%LayoutNeighbors.visible = %NeighborPreview.button_pressed and _selected.x >= 0
 	var directions := {"NorthNeighbor":Vector2i.UP,"EastNeighbor":Vector2i.RIGHT,"SouthNeighbor":Vector2i.DOWN,"WestNeighbor":Vector2i.LEFT,"CenterNeighbor":Vector2i.ZERO}
 	for name in directions:
 		var button: Button = get_node("%" + name)
@@ -184,12 +240,13 @@ func _cell_preview(cell: Vector2i) -> Dictionary:
 	var thumbnail: Dictionary = _thumbnails.get(identity,{})
 	return {"cell":cell,"assigned":assigned,"identity":identity,"caption":_cell_description(encoded),"texture":thumbnail.get("texture"),
 		"loading":not loaded,"reason":str(thumbnail.get("reason","Loading map artwork…")) if not identity.is_empty() else "Choose a Land map to repair this cell" if assigned else "Place a Land map here",
-		"state":"Missing map" if assigned and identity.is_empty() else "Loading…" if not identity.is_empty() and not loaded else "Art failed" if not identity.is_empty() and thumbnail.get("texture")==null else "Unassigned"}
+		"state":"Missing map" if assigned and identity.is_empty() else "Loading…" if not identity.is_empty() and not loaded else "Art failed" if not identity.is_empty() and thumbnail.get("texture")==null else "Blank"}
 
 
 func _size_neighbors() -> void:
 	if not is_node_ready(): return
-	var extent := 64 if get_window().size.y<=900 else 88
+	var height := get_viewport().get_visible_rect().size.y
+	var extent := 64 if height<=900 else 80 if height<=1200 else 104
 	for child: Control in %LayoutNeighbors.get_children(): child.custom_minimum_size=Vector2(extent,extent)
 
 
@@ -325,4 +382,32 @@ func _set_control_state() -> void:
 	var index := _selected.y * 16 + _selected.x
 	_clear_cell.disabled = _locked or _selected.x < 0 or index >= _cells.size() or int(_cells[index]) in [-32768, 0]
 	_open_map.disabled = _locked or index<0 or index>=_cells.size() or _identity_for_encoded(int(_cells[index])).is_empty()
+	var chosen := _map_palette.get_selected_items()
+	_place.text = "Place %s here" % _map_palette.get_item_text(chosen[0]) if not chosen.is_empty() else "Choose a Land map in the Maps list"
+	# Without a selected cell the Maps list carries the only hint; a blank cell offers only placement.
+	var blank := _selected.x < 0 or index >= _cells.size() or int(_cells[index]) in [-32768, 0]
+	for control: Control in [_place, %NeighborPreview, _selected_value]: control.visible = _selected.x >= 0
+	for control: Control in [_clear_cell, _open_map]: control.visible = not blank
+	# A cell that already holds the chosen map has nothing to place.
+	if not blank and _identity_for_encoded(int(_cells[index])) == chosen_map(): _place.visible = false
 	_show_neighbors()
+
+
+func _layout_summary(problems: int) -> String:
+	var placed := 0
+	for value in _cells:
+		if int(value) not in [-32768, 0]: placed += 1
+	return "%s · %d placed · %s" % [_count(_maps.size(), "Land map"), placed, "no problems" if problems == 0 else _count(problems, "problem")]
+
+
+func status_summary() -> String:
+	return "8 × 16 layout · %d placed" % _cells.filter(func(value): return int(value) not in [-32768, 0]).size()
+
+
+static func _count(total: int, noun: String) -> String:
+	return "%d %s%s" % [total, noun, "" if total == 1 else "s"]
+
+
+# The inspector or placement review owns Apply on this route.
+func owns_apply_action() -> bool:
+	return true

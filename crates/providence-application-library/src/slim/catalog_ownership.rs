@@ -75,6 +75,72 @@ fn normalize_stock_record(
             normalized[field] = value.clone();
         }
     }
+    if let Some(hooks) = entry
+        .get("scriptHooks")
+        .filter(|value| value.as_object().is_some_and(|map| !map.is_empty()))
+    {
+        normalized["scriptHooks"] = hooks.clone();
+    }
     *entry = normalized;
     *entry != *application_entry
+}
+
+#[cfg(test)]
+mod tests {
+    use super::retain_non_application;
+    use serde_json::json;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn stock_spell_and_item_with_script_hooks_are_retained_during_slimming() {
+        let application = json!({
+            "spells": [
+                { "id": "classic.spell.1101", "classicId": 1101, "name": "Discover Magic I" },
+                { "id": "classic.spell.1102", "classicId": 1102, "name": "Enchanted Blade" }
+            ],
+            "items": [
+                { "id": "classic.item.1", "classicId": 1, "name": "Dagger" },
+                { "id": "classic.item.2", "classicId": 2, "name": "Dagger +2" }
+            ]
+        });
+        let mut scenario = json!({
+            "spells": [
+                {
+                    "id": "classic.spell.1101",
+                    "classicId": 1101,
+                    "name": "Discover Magic I",
+                    "scriptHooks": { "onCast": "scenario.demo.action.cast_dire_bear" }
+                },
+                { "id": "classic.spell.1102", "classicId": 1102, "name": "Enchanted Blade" }
+            ],
+            "items": [
+                {
+                    "id": "classic.item.1",
+                    "classicId": 1,
+                    "name": "Dagger",
+                    "scriptHooks": { "onUse": "scenario.demo.action.use_horn" }
+                },
+                { "id": "classic.item.2", "classicId": 2, "name": "Dagger +2" }
+            ]
+        });
+        let keys = BTreeSet::new();
+        let removed_spells =
+            retain_non_application(&mut scenario, &application, "spells", &keys).unwrap();
+        let removed_items =
+            retain_non_application(&mut scenario, &application, "items", &keys).unwrap();
+        assert_eq!(removed_spells, 1);
+        assert_eq!(removed_items, 1);
+        assert_eq!(scenario["spells"].as_array().unwrap().len(), 1);
+        assert_eq!(scenario["spells"][0]["id"], "classic.spell.1101");
+        assert_eq!(
+            scenario["spells"][0]["scriptHooks"]["onCast"],
+            "scenario.demo.action.cast_dire_bear"
+        );
+        assert_eq!(scenario["items"].as_array().unwrap().len(), 1);
+        assert_eq!(scenario["items"][0]["id"], "classic.item.1");
+        assert_eq!(
+            scenario["items"][0]["scriptHooks"]["onUse"],
+            "scenario.demo.action.use_horn"
+        );
+    }
 }

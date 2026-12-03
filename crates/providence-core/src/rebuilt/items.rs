@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -54,6 +54,8 @@ pub struct RebuiltV3ItemDefinition {
     pub special: [i32; 5],
     pub weight_per_charge: i32,
     pub drop_on_empty: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub script_hooks: Option<BTreeMap<String, StableId>>,
 }
 
 mod optional_stable_id_string {
@@ -345,6 +347,7 @@ fn project_item(
         special: item.special,
         weight_per_charge: item.weight_per_charge,
         drop_on_empty: item.drop_on_empty,
+        script_hooks: None,
     }
 }
 

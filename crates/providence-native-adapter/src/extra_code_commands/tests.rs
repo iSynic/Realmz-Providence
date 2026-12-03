@@ -185,7 +185,7 @@ fn action_settings_apply_save_reopen_and_history_use_the_portable_session_path()
             &mut reopened,
             Some(&store),
             "history.undo",
-            json!({"expectedRevision":1})
+            json!({"expectedRevision":1,"confirmOtherClient":true})
         )["ok"],
         true
     );
@@ -198,7 +198,7 @@ fn action_settings_apply_save_reopen_and_history_use_the_portable_session_path()
             &mut reopened_undo,
             Some(&store),
             "history.redo",
-            json!({"expectedRevision":2})
+            json!({"expectedRevision":2,"confirmOtherClient":true})
         )["ok"],
         true
     );

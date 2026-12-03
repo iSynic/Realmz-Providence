@@ -354,6 +354,7 @@ pub(super) fn target_kind_slug(kind: &TargetKind) -> &'static str {
         TargetKind::Treasure => "treasure",
         TargetKind::Shop => "shop",
         TargetKind::Landlook => "landlook",
+        TargetKind::StatusEffect => "status-effect",
     }
 }
 
@@ -373,6 +374,7 @@ pub(super) fn reference_target_identity(reference: &ReferenceDescriptor) -> Stab
             | TargetKind::Sound
             | TargetKind::ScenarioProgram
             | TargetKind::Landlook
+            | TargetKind::StatusEffect
     ) {
         return StableId(reference.target_id.clone());
     }
@@ -406,7 +408,9 @@ pub(super) fn reference_target_identity(reference: &ReferenceDescriptor) -> Stab
         | TargetKind::ScenarioProgram => {
             unreachable!("rule and item identities are already stable ids")
         }
-        TargetKind::Landlook => unreachable!("landlook identities are already stable ids"),
+        TargetKind::Landlook | TargetKind::StatusEffect => {
+            unreachable!("landlook and status-effect identities are already stable ids")
+        }
         TargetKind::SpecialLandTile => unreachable!("special-land identities are normalized above"),
         TargetKind::Treasure => "treasure",
         TargetKind::Shop => "shop",
@@ -468,7 +472,8 @@ fn classic_target_exists(
         | TargetKind::Picture
         | TargetKind::Sound
         | TargetKind::ScenarioProgram
-        | TargetKind::Landlook => false,
+        | TargetKind::Landlook
+        | TargetKind::StatusEffect => false,
         TargetKind::SpecialLandTile => false,
     }
 }
@@ -510,7 +515,9 @@ fn script_target_exists(
             .any(|encounter| encounter.native_id.0 == target_native_id as u32),
         TargetKind::ExtraActionPoint => snapshot.extra_action_points.iter().any(|row| {
             row.native_id.0 == target_native_id as u32
-                && !crate::session::extra_action_point_commands::extra_action_point_is_reusable(row)
+                && !crate::session::extra_action_point_commands::extra_action_point_is_reusable(
+                    snapshot, row,
+                )
         }),
         _ => false,
     }

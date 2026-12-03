@@ -140,6 +140,11 @@ impl EditorSession {
             original.chance_percent,
         )?;
         upsert_action_point(&mut self.snapshot, duplicate);
+        crate::session::script_owner_records::copy_script_owner(
+            &mut self.snapshot,
+            &original.identity,
+            &identity,
+        );
         let mut changed = vec![identity];
         append_changed_map(
             &mut changed,
@@ -187,6 +192,10 @@ impl EditorSession {
             chance_percent: 0,
             actions: Vec::new(),
         };
+        crate::session::script_owner_records::remove_script_owner(
+            &mut self.snapshot,
+            &original.identity,
+        );
         let mut changed = vec![original.identity];
         if let Some(coordinate) = original.coordinate {
             append_changed_map(
